@@ -14,6 +14,15 @@ import { detachComponentRow, saveRowsAsComponent } from '../library/manage';
 import { useComponents } from './hooks';
 import { StyleSection, ThemeSection } from './ThemeControls';
 
+
+/** Common language codes for the Language field's suggestions. */
+const LANG_CODES: [string, string][] = [
+  ['en', 'English'], ['en-GB', 'English (UK)'], ['en-US', 'English (US)'], ['ar', 'Arabic'], ['de', 'German'], ['es', 'Spanish'], ['fr', 'French'],
+  ['it', 'Italian'], ['nl', 'Dutch'], ['pt', 'Portuguese'], ['pt-BR', 'Portuguese (Brazil)'], ['pl', 'Polish'], ['sv', 'Swedish'], ['da', 'Danish'],
+  ['nb', 'Norwegian'], ['fi', 'Finnish'], ['tr', 'Turkish'], ['ru', 'Russian'], ['uk', 'Ukrainian'], ['he', 'Hebrew'], ['hi', 'Hindi'],
+  ['ur', 'Urdu'], ['fa', 'Persian'], ['zh-CN', 'Chinese (Simplified)'], ['zh-TW', 'Chinese (Traditional)'], ['ja', 'Japanese'], ['ko', 'Korean'],
+  ['id', 'Indonesian'], ['ms', 'Malay'], ['th', 'Thai'], ['vi', 'Vietnamese'],
+];
 export function Inspector() {
   const t = useT();
   const icon = useIcon();
@@ -193,6 +202,18 @@ function BodyPanel() {
         </Field>
         <Field label="Content width">
           <NumberInput value={b.width} min={320} max={900} step={10} unit="px" onChange={(width) => set({ width }, 'body-w')} />
+        </Field>
+        <Field label="Language" hint="Language code such as en, de or ar-AE; screen readers use it">
+          <input
+            className="mb-input"
+            list="mb-lang-codes"
+            value={b.lang ?? ''}
+            placeholder="en"
+            onChange={(e) => set({ lang: e.target.value.trim() || undefined }, 'body-lang')}
+          />
+          <datalist id="mb-lang-codes">
+            {LANG_CODES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+          </datalist>
         </Field>
         <Field label="Text direction">
           <Segmented value={b.direction} onChange={(direction) => set({ direction })} options={[{ value: 'ltr', label: 'Left to right' }, { value: 'rtl', label: 'Right to left' }]} />

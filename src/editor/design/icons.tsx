@@ -66,5 +66,8 @@ export const SVG_ICONS = {
   error: svg('error', <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5" /><path d="M12 16.5h.01" /></>),
   warning: svg('warning', <><path d="M10.3 4.2 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z" /><path d="M12 9.5v4" /><path d="M12 17h.01" /></>),
   info: svg('info', <><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5" /><path d="M12 7.5h.01" /></>),
+  keyboard: svg('keyboard', <><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" /></>),
+  history: svg('history', <><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v4h4" /><path d="M12 8v4l3 2" /></>),
+  search: svg('search', <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>),
   close: svg('close', <><path d="M6 6l12 12" /><path d="M18 6 6 18" /></>),
 } as const;

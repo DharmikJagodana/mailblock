@@ -44,6 +44,24 @@ Replace any icon with your own: an SVG component, an icon font glyph or a string
 
 `blocks` lists the blocks the palette offers, in order. Name built-in types directly and your own blocks as `custom:<kind>`. Blocks that are already in a design still render and stay editable.
 
+## Starters
+
+`starters` sets the layouts an empty email offers. Each is `{ id, name, description?, icon?, needsData?, rows: ({ schema, tokenPrefix }) => Row[] }`; build the rows with `createRow` and `createBlock` so every id is new. `DEFAULT_STARTERS` holds the built-in ones, so you can add to them:
+
+```ts
+import { DEFAULT_STARTERS } from '@mailblock/core/editor';
+import { createBlock, createRow } from '@mailblock/core/schema';
+
+const config = {
+  starters: [
+    ...DEFAULT_STARTERS,
+    { id: 'invoice', name: 'Invoice reminder', needsData: true, rows: () => [createRow([1], [[createBlock('heading', { html: 'Your invoice is due' })]])] },
+  ],
+};
+```
+
+`starters: false` shows only the drag hint, and `slots.emptyCanvas` replaces the whole screen.
+
 ## Panels
 
 | Option | What it does |
@@ -60,4 +78,4 @@ Replace any icon with your own: an SVG component, an icon font glyph or a string
 | `toolbarStart` | Left side of the top bar, before undo and redo |
 | `sidebarTop`, `sidebarBottom` | Above and below the sidebar's content |
 | `inspectorTop`, `inspectorBottom` | Above and below the inspector's sections |
-| `emptyCanvas` | Shown instead of the default hint when the email has no rows |
+| `emptyCanvas` | Shown instead of the starter screen when the email has no rows |

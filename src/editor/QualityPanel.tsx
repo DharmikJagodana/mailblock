@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { checkDesign, Issue } from '../quality/check';
 import { renderEmailInBrowser } from '../render/browser';
 import type { CustomBlockRenderer } from '../render/toMjml';
-import { findBlock, findRow, removeBlock, removeRow, updateBlockProps } from '../schema/ops';
-import type { EmailDesign } from '../schema/types';
+import { findBlock, findRow, removeBlock, removeRow, updateBlockProps, updateBody } from '../schema/ops';
+import type { BodyProps, EmailDesign } from '../schema/types';
 import { useEditor } from './context';
 import { useIcon, useT } from './config';
 import { BLOCK_META } from './meta';
@@ -57,7 +57,9 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
   };
   const applyFix = (i: Issue) => {
     const f = i.fix;
-    if (!f || !i.nodeId) return;
+    if (!f) return;
+    if (f.patch && i.nodeKind === 'body') return update((d) => updateBody(d, f.patch as Partial<BodyProps>));
+    if (!i.nodeId) return;
     if (f.remove) {
       update((d) => (i.nodeKind === 'row' ? removeRow(d, i.nodeId!) : removeBlock(d, i.nodeId!)));
       select({ kind: 'body' });
@@ -68,7 +70,8 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
     show(i);
     setTimeout(() => document.querySelector<HTMLElement>(`.mb-inspector [data-mb-field="${label}"] input, .mb-inspector [data-mb-field="${label}"] textarea`)?.focus(), 120);
   };
-  const field = (i: Issue) => (i.code === 'image-alt' ? 'Alt text' : i.code === 'preheader' ? 'Preheader' : null);
+  const FIELDS: Partial<Record<Issue['code'], [field: string, button: string]>> = { 'image-alt': ['Alt text', 'Add alt text'], preheader: ['Preheader', 'Add preheader'], lang: ['Language', 'Choose language'] };
+  const field = (i: Issue) => FIELDS[i.code]?.[0] ?? null;
   const plural = (n: number, one: string, many: string) => t(n === 1 ? one : many, { n });
 
   return (
@@ -98,7 +101,7 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
                 </button>
                 {(i.fix || fieldName) && (
                   <div className="mb-issue-actions">
-                    {fieldName && <button type="button" className="mb-btn" onClick={() => focusField(i, fieldName)}>{t(i.code === 'image-alt' ? 'Add alt text' : 'Add preheader')}</button>}
+                    {fieldName && <button type="button" className="mb-btn" onClick={() => focusField(i, fieldName)}>{t(FIELDS[i.code]![1])}</button>}
                     {i.fix && <button type="button" className="mb-btn" onClick={() => applyFix(i)}>{t(i.fix.label)}</button>}
                   </div>
                 )}
@@ -127,7 +130,7 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
             ))}
           </ul>
         )}
-        <p className="mb-hint mb-quality-note">{t('Checks alt text, link text and addresses, colour contrast (WCAG AA, including large-text rules and coloured text), heading order, image-to-text balance, merge tags and size against Gmail\'s 102 KB cutoff.')}</p>
+        <p className="mb-hint mb-quality-note">{t('Checks alt text, link text and addresses, colour contrast (WCAG AA, including large-text rules and coloured text), heading order, table headers, text size, button size, the email language, image-to-text balance, merge tags and size against Gmail\'s 102 KB cutoff.')}</p>
       </div>
     </aside>
   );

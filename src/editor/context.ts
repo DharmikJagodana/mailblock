@@ -71,6 +71,8 @@ export interface EditorCtx {
   /** Canvas width in px for the current viewport. */
   canvasWidth: number;
   schema: DataSchema | null;
+  /** Prefix for item merge tags ("item"). */
+  tokenPrefix: string;
   data: RenderData | null;
   mergeTags: MergeTag[];
   uploadImage?: (file: File) => Promise<string>;

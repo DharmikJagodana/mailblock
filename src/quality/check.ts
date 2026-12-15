@@ -24,7 +24,11 @@ export interface Issue {
     | 'heading-order'
     | 'timer-end'
     | 'empty-row'
-    | 'link-text';
+    | 'link-text'
+    | 'lang'
+    | 'table-header'
+    | 'small-text'
+    | 'tap-target';
   message: string;
   /** A one-click fix the editor can offer, when there is an obvious one. */
   fix?: IssueFix;
@@ -51,6 +55,38 @@ export interface CheckOptions {
   tokenPrefix?: string;
   /** Tags your send pipeline fills, e.g. ["unsubscribe_url"]. */
   knownTags?: string[];
+  /** The language you render with (renderEmail's `lang`); counts as set for the language check. */
+  lang?: string;
+}
+
+/** Text smaller than this is hard to read on phones (iOS enlarges anything under 13px). */
+export const MIN_TEXT_PX = 14;
+/** Buttons shorter than this are hard to tap (Apple and Android guidance); under 24px fails WCAG 2.5.8. */
+export const MIN_TAP_PX = 44;
+
+/** Top and bottom of a CSS padding shorthand, in px ("12px 24px" -> [12, 12]). */
+export function paddingY(p: string | undefined | null): [number, number] {
+  const v = String(p ?? '').trim().split(/\s+/).map((x) => parseFloat(x) || 0);
+  if (!v.length) return [0, 0];
+  return [v[0], v.length >= 3 ? v[2] : v[0]];
+}
+
+/** Rendered height of a button: line height (MJML's 120%) plus vertical padding. */
+export function buttonHeight(fontSize: number, innerPadding: string): number {
+  const [t, b] = paddingY(innerPadding);
+  return Math.round(fontSize * 1.2 + t + b);
+}
+
+/** A padding shorthand whose top and bottom are raised so the button reaches `target` px. */
+function tallerPadding(fontSize: number, innerPadding: string, target: number): string {
+  const v = String(innerPadding ?? '').trim().split(/\s+/).map((x) => parseFloat(x) || 0);
+  const [t, b] = paddingY(innerPadding);
+  const extra = Math.ceil((target - buttonHeight(fontSize, innerPadding)) / 2);
+  const top = t + extra;
+  const bottom = b + extra;
+  const right = v.length >= 2 ? v[1] : v[0] ?? 0;
+  const left = v.length >= 4 ? v[3] : right;
+  return `${top}px ${right}px ${bottom}px ${left}px`;
 }
 
 // ---- colour maths (WCAG 2.1) ----
@@ -147,6 +183,15 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
   let images = 0;
   let lastHeading = 0;
 
+  if (body.lang?.trim() && !/^[a-zA-Z]{2,3}([-_][a-zA-Z0-9]{2,8})*$/.test(body.lang.trim()))
+    push({ level: 'warning', code: 'lang', message: `Language "${body.lang}" isn't a language code such as en, de or pt-BR, so the email will be marked as English.`, nodeKind: 'body' });
+  else if (!body.lang?.trim() && !opts.lang?.trim())
+    push({ level: 'info', code: 'lang', message: 'No language set. Screen readers may read the email with the wrong voice and pronunciation.', nodeKind: 'body', fix: { label: 'Set to English', patch: { lang: 'en' } } });
+  const base = (body.lang ?? opts.lang ?? '').trim().toLowerCase().split(/[-_]/)[0];
+  if (['ar', 'he', 'fa', 'ur', 'yi', 'ps', 'ckb', 'dv'].includes(base) && body.direction !== 'rtl')
+    push({ level: 'warning', code: 'lang', message: 'This language is written right to left, but the email is set to left to right.', nodeKind: 'body', fix: { label: 'Switch to right to left', patch: { direction: 'rtl' } } });
+  if (body.fontSize && body.fontSize < MIN_TEXT_PX)
+    push({ level: body.fontSize < 12 ? 'warning' : 'info', code: 'small-text', message: `Default text size is ${body.fontSize}px; aim for at least ${MIN_TEXT_PX}px so it reads well on phones.`, nodeKind: 'body', fix: { label: `Make it ${MIN_TEXT_PX}px`, patch: { fontSize: MIN_TEXT_PX } } });
   if (!body.preheader?.trim()) push({ level: 'info', code: 'preheader', message: 'No preheader. Inboxes will show the first words of the email instead.', nodeKind: 'body' });
 
   const known = new Set(opts.knownTags ?? []);
@@ -175,6 +220,11 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
     const r = contrastRatio(blend(fg, bg), bg);
     const need = isLargeText(size, weight) ? 3 : 4.5;
     if (r !== null && r < need) push({ level: 'warning', code: 'contrast', message: `${what} contrast is ${r}:1 against its background; aim for at least ${need}:1.`, nodeId, nodeKind: 'block' });
+  };
+  /** Only text the block sizes itself; text that inherits the body size is covered by the body check. */
+  const small = (size: number | undefined, what: string, nodeId: string) => {
+    if (!size || size >= MIN_TEXT_PX) return;
+    push({ level: size < 12 ? 'warning' : 'info', code: 'small-text', message: `${what} is ${size}px; aim for at least ${MIN_TEXT_PX}px so it reads well on phones.`, nodeId, nodeKind: 'block', fix: { label: `Make it ${MIN_TEXT_PX}px`, patch: { fontSize: MIN_TEXT_PX } } });
   };
   // Inline colours inside rich text (spans the author coloured), and links.
   const inlineColors = (html: string) => [...String(html ?? '').matchAll(/(?<![-\w])color:\s*(#[0-9a-f]{3,8}|rgba?\([^)]*\))/gi)].map((m) => m[1]);
@@ -218,6 +268,10 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
             if (p) push({ level: 'error', code: p === 'empty' ? 'link-empty' : 'link-invalid', message: p === 'empty' ? `Button "${b.props.text}" has no link.` : `Button link "${b.props.href}" is not a valid URL.`, nodeId: id, nodeKind: 'block' });
             contrast(b.props.textColor, blend(b.props.buttonColor, bg), b.props.fontSize, b.props.fontWeight, 'Button text', id);
             if (VAGUE_LINK.test(b.props.text.trim())) push({ level: 'info', code: 'link-text', message: `Button text "${b.props.text}" doesn't say what happens; try something like "View your quote".`, nodeId: id, nodeKind: 'block' });
+            small(b.props.fontSize, 'Button text', id);
+            const h = buttonHeight(b.props.fontSize, b.props.innerPadding);
+            if (h < MIN_TAP_PX)
+              push({ level: h < 24 ? 'warning' : 'info', code: 'tap-target', message: `Button is about ${h}px tall; aim for at least ${MIN_TAP_PX}px so it's easy to tap.`, nodeId: id, nodeKind: 'block', fix: { label: `Make it ${MIN_TAP_PX}px tall`, patch: { innerPadding: tallerPadding(b.props.fontSize, b.props.innerPadding, MIN_TAP_PX) } } });
             checkTags(b.props.text + b.props.href, nested, id, 'block');
             break;
           }
@@ -229,6 +283,7 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
             const weight = b.type === 'heading' ? b.props.fontWeight ?? 700 : 400;
             const size = b.props.fontSize || body.fontSize || 14;
             contrast(color, bg, size, weight, blockLabel(b), id);
+            if (b.type === 'text') small(b.props.fontSize, 'Text', id);
             for (const c of inlineColors(b.props.html)) contrast(c, bg, size, weight, `Coloured text in this ${b.type}`, id);
             if (/<a\b/i.test(b.props.html) && body.linkColor) contrast(body.linkColor, bg, size, weight, 'Link', id);
             vagueLinks(b.props.html, id);
@@ -245,6 +300,7 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
           }
           case 'menu':
             contrast(b.props.color || body.textColor, bg, b.props.fontSize, 400, 'Menu text', id);
+            small(b.props.fontSize, 'Menu text', id);
             b.props.items.forEach((it) => {
               textChars += it.text.length;
               const p = linkProblem(it.href);
@@ -264,6 +320,11 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
             if (b.props.showHeader) contrast(b.props.headerColor || b.props.color || body.textColor, blend(b.props.headerBackground || bg, bg), b.props.fontSize, b.props.headerFontWeight, 'Table header', id);
             if (b.props.stripe && b.props.stripeColor) contrast(b.props.color || body.textColor, blend(b.props.stripeColor, bg), b.props.fontSize, 400, 'Striped table rows', id);
             b.props.rows.flat().forEach((cell) => vagueLinks(cell, id));
+            small(b.props.fontSize, 'Table text', id);
+            if (!b.props.showHeader && b.props.rows.length > 1 && (b.props.rows[0]?.length ?? 0) > 1)
+              push({ level: 'info', code: 'table-header', message: "Table has no header row, so screen readers can't say what each column holds.", nodeId: id, nodeKind: 'block', fix: { label: 'Show header row', patch: { showHeader: true } } });
+            else if (b.props.showHeader && b.props.headers.some((h) => !stripTags(h)))
+              push({ level: 'info', code: 'table-header', message: 'Some table header cells are empty; give every column a name.', nodeId: id, nodeKind: 'block' });
             textChars += 80;
             break;
           case 'field':

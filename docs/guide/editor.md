@@ -39,7 +39,7 @@ export function TemplateEditor({ design, schema, theme }) {
 | `onHistoryChange({ canUndo, canRedo })` | Called when undo or redo becomes available or unavailable, for your own buttons. |
 | `onSelectionChange(selection)` | Called when the user selects the body, a row, column, group or block. |
 | `viewport`, `defaultViewport`, `onViewportChange` | Canvas width: `'desktop'` (the email's width), `'mobile'` (375px) or `{ width: 820 }`. Below 480px the canvas shows the mobile layout (stacked columns, mobile-only blocks). `viewport` makes it controlled. |
-| `toolbar` | Which built-in top bar controls to show: `{ history, viewport, sampleData, check, preview }`, each `true` by default. `false` hides the bar, so your app can drive everything through the ref. |
+| `toolbar` | Which built-in top bar controls to show: `{ history, viewport, sampleData, check, versions, shortcuts, preview }`, each `true` by default. `false` hides the bar, so your app can drive everything through the ref. |
 | `toolbarExtra` | Your own controls on the right of the top bar. |
 | `dataSchema` | Fields of the record the email is about. Fills the field, repeater, condition and merge tag pickers. |
 | `sampleData` | Data shown on the canvas and in preview. Defaults to generated sample values. |
@@ -53,6 +53,7 @@ export function TemplateEditor({ design, schema, theme }) {
 | `canLock` | Whether this user may lock and unlock rows and blocks (default `true`). When `false`, locked content can't be edited, moved, deleted or dropped into. |
 | `knownTags` | Merge tags your send pipeline fills, so the quality check doesn't flag them. |
 | `components`, `onEditComponent` | Your component store, for linked rows (see Central components). |
+| `versions`, `onRestoreVersion` | Saved versions of this email, for the History panel (see Version history below). |
 | `themes`, `theme` | Your theme store, or one theme object to draw and export with (see Themes). |
 | `config` | Text (translations, keyed by English), icons, which blocks and panels show, and slots for your own UI. See [Configuring the editor](https://dharmikjagodana.github.io/mailblock/guide/config). |
 | `appearance` | The editor's own look: `{ theme: 'light' \| 'dark' \| 'system' \| 'your-name', tokens, density: 'compact' }`. Everything is styled from `--mb-*` design tokens, so you can also theme it with plain CSS. See [Styling the editor](https://dharmikjagodana.github.io/mailblock/guide/design-system). |
@@ -69,12 +70,34 @@ export function TemplateEditor({ design, schema, theme }) {
 | `getViewport()`, `setViewport(viewport)` | Desktop, mobile or a custom width. |
 | `getSelection()`, `select(selection)` | Selection. |
 | `openPreview()`, `closePreview()`, `openCheck()`, `closeCheck()` | The preview (HTML, plain text, dark mode) and the check panel. |
+| `openHistory()`, `closeHistory()`, `reloadHistory()`, `openShortcuts()` | The version history panel (reload its list after you save a version) and the keyboard shortcuts dialog. |
 
 The same work is available without React: `exportJson`, `importJson` (from a string or an object, repairs old shapes and reports problems), `renderEmail` / `renderEmailInBrowser` with `{ theme }` and the functional API.
 
 **Editor features:** undo and redo, desktop, mobile and custom-width views, drag and drop from the palette and within the canvas, a Layers tree, copy, cut, paste and duplicate (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D), Alt+↑ / Alt+↓ to move, a Check panel that lists problems and jumps to them, image crop and resize before upload, 1 to 4 column layouts, inline rich text with a merge tag menu, a properties panel for every node, keyboard undo and redo (Ctrl+Z, Ctrl+Shift+Z), Delete to remove, a preview that renders the real HTML with its size (Gmail clips at 102 KB), an HTML view to copy, a plain-text view, Liquid and Handlebars template views, and light, dark and inverted previews.
 
 **Keyboard and accessibility:** every block on the canvas can be reached with Tab. Arrow ↑ / ↓ moves between blocks, Enter edits (text on the canvas, anything else in the inspector), Escape leaves text editing, and Delete removes the focused block. Links inside the email stay out of the Tab order. Adding, deleting, undoing and redoing are announced to screen readers; a deleted block shows an Undo toast, and a new block scrolls into view and flashes. On narrow screens the side panels open as dialogs that hold focus until closed. Touch drags start after a short press, so swipes still scroll. The editor's colour tokens meet WCAG AA contrast in light and dark.
+
+**Starting and finding things:** an empty email shows a starter screen with ready-made layouts (Announcement, Newsletter, and Item update when there's a data schema) and "Start blank". Add your own with `config.starters`, or turn it off with `starters: false`. The Blocks tab has a search box that also knows other words for each block ("cta" finds Button, "loop" finds the repeating list); Enter adds the first match, and `/` jumps to the search from anywhere. `?` or the keyboard button opens a list of every shortcut (⌘ on Mac, Ctrl elsewhere).
+
+Keyboard shortcuts only act while the editor is in use (focus inside it, or a click in it last), so keys typed elsewhere in your app never edit the email.
+
+**Phones:** below 600px the side panels are bottom sheets with a grip; drag one down to close it. While someone types in a field or text block on a touch screen, a Done bar sits on top of the keyboard to close it.
+
+## Version history
+
+The editor doesn't store versions, but it shows the ones your app keeps. Pass a `VersionSource` (`list()` and `get(version)`), or wrap your template store:
+
+```tsx
+import { EmailEditor, templateVersions } from '@mailblock/core/editor';
+
+const versions = useMemo(() => templateVersions(store, templateId), [store, templateId, savedCount]);
+<EmailEditor versions={versions} onRestoreVersion={(v) => toast(`Restored v${v}`)} />
+```
+
+The History button lists versions newest first, with their tags, date, note and author. Pick one to see what changed since it ("Button text changed in row 2", "Row 3 added"), compare it side by side with the current email on desktop or mobile, and restore it. Restoring is a normal edit: it can be undone, and nothing is saved until your app saves. Call `ref.current.reloadHistory()` after you save a new version so the list shows it. Clicking a change selects that row or block on the canvas. Read-only editors show history without Restore, and people who can't unlock (`canLock={false}`) can't restore a version that changes locked content. Change summaries are in English.
+
+The same comparison works without the editor: `diffDesigns(before, after)` from `@mailblock/core/schema` returns `{ kind: 'added' | 'removed' | 'changed' | 'moved', node, id, row, props, summary }[]`, matching rows and blocks by id.
 
 **Blocks:** heading, text, image, button, divider, spacer, social icons, menu, video (thumbnail that links out), static table, HTML, countdown timer, data field, and repeating table or list.
 

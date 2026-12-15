@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CustomBlockDef, EmailEditor, EmailEditorHandle, FontOption, SavedRow } from '../src/editor';
+import { CustomBlockDef, EmailEditor, EmailEditorHandle, FontOption, SavedRow, templateVersions } from '../src/editor';
+import { createDesign } from '../src/schema/defaults';
 import '../src/editor/styles.css';
 import type { EmailDesign } from '../src/schema/types';
 import { dealSchema, renderData } from '../test/fixtures/deal';
@@ -54,7 +55,10 @@ function Root() {
 
 function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>['store']; linked: EmailDesign }) {
   const ref = useRef<EmailEditorHandle>(null);
-  const [initial] = useState(() => load(linked));
+  // ?empty=1 starts from an empty email (the starter screen).
+  const [initial] = useState(() => (new URLSearchParams(location.search).get('empty') ? createDesign() : load(linked)));
+  const [historyKey, setHistoryKey] = useState(0);
+  const versions = React.useMemo(() => templateVersions(store, 'welcome'), [store, historyKey]);
   const [saved, setSaved] = useState<SavedRow[]>(() => JSON.parse(localStorage.getItem(ROWS_KEY) || '[]'));
   const [json, setJson] = useState<string | null>(null);
   const [admin, setAdmin] = useState(true);
@@ -72,6 +76,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
         value={initial}
         onChange={(d) => localStorage.setItem(KEY, JSON.stringify(d))}
         themes={store}
+        versions={versions}
         dataSchema={dealSchema}
         sampleData={renderData}
         mergeTags={[{ value: 'unsubscribe_url', label: 'Unsubscribe link', group: 'Sending' }]}
@@ -120,6 +125,18 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
               <span className="mb-toggle-track" />
               <span>Brand admin</span>
             </label>
+            <button
+              type="button"
+              className="mb-btn"
+              onClick={async () => {
+                const d = ref.current?.getDesign();
+                if (!d) return;
+                await store.createTemplateVersion('welcome', d, { note: 'Saved from the playground', createdBy: 'You' });
+                setHistoryKey((k) => k + 1);
+              }}
+            >
+              Save version
+            </button>
             <button type="button" className="mb-btn" onClick={() => setJson(ref.current?.exportJson() ?? '')}>
               Design JSON
             </button>

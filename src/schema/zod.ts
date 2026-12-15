@@ -65,6 +65,7 @@ export const BodyPropsSchema = z.strictObject({
   linkUnderline: z.boolean(),
   preheader: z.string().describe('Inbox preview text; merge tags allowed'),
   direction: z.enum(['ltr', 'rtl']),
+  lang: z.string().max(35).optional(),
   customCss: z.string(),
   webFonts: z.array(WebFontSchema).optional(),
   darkMode: DarkModeSchema.nullable().optional(),

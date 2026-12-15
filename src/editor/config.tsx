@@ -10,13 +10,15 @@
 import React, { createContext, useContext } from 'react';
 import type { BlockType } from '../schema/types';
 import { SVG_ICONS } from './design/icons';
+import type { StarterTemplate } from './Starter';
 
 export type IconName =
   | BlockType
   | 'undo' | 'redo' | 'desktop' | 'mobile' | 'customWidth' | 'check' | 'preview'
   | 'drag' | 'moveUp' | 'moveDown' | 'duplicate' | 'delete' | 'saveRow' | 'lock' | 'linked'
   | 'group' | 'expand' | 'collapse' | 'data'
-  | 'blocks' | 'settings' | 'close' | 'error' | 'warning' | 'info';
+  | 'blocks' | 'settings' | 'close' | 'error' | 'warning' | 'info'
+  | 'keyboard' | 'history' | 'search';
 
 export const DEFAULT_ICONS: Record<IconName, React.ReactNode> = SVG_ICONS;
 
@@ -53,6 +55,12 @@ export interface EditorConfig {
   inspector?: false | { hiddenSections?: string[] };
   /** Your own UI in fixed places. */
   slots?: EditorSlots;
+  /**
+   * Layouts an empty email offers to start from. Default: Announcement,
+   * Newsletter and (with a data schema) Item update. false shows only the
+   * drag hint. slots.emptyCanvas replaces the whole screen.
+   */
+  starters?: StarterTemplate[] | false;
 }
 
 export type Translate = (text: string, vars?: Record<string, string | number>) => string;

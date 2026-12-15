@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import { ROW_LAYOUTS } from '../schema/defaults';
 import type { BlockType } from '../schema/types';
@@ -13,9 +13,11 @@ export interface SidebarProps {
   onAddRow: (cells: number[]) => void;
   onAddSaved: (id: string) => void;
   onAddGroup: () => void;
+  /** Bumped by the editor ("/" key) to focus the block search. */
+  searchTick?: number;
 }
 
-export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup }: SidebarProps) {
+export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup, searchTick = 0 }: SidebarProps) {
   const config = useConfig();
   const t = useT();
   const icon = useIcon();
@@ -37,8 +39,20 @@ export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup }: Sideba
         return k in BLOCK_META && k !== 'custom' ? [builtIn(k as BlockType)] : [];
       })
     : [...(Object.keys(BLOCK_META) as BlockType[]).filter((k) => k !== 'custom').map(builtIn), ...customs.map(custom)];
-  const content = entries.filter((e) => e.group === 'content');
-  const data = entries.filter((e) => e.group === 'data');
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!searchTick) return;
+    if (tabs.includes('blocks')) setTab('blocks');
+    const id = setTimeout(() => searchRef.current?.focus(), 60);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchTick]);
+  const q = query.trim().toLowerCase();
+  const matches = (e: Entry) => !q || e.label.toLowerCase().includes(q) || (BLOCK_ALIASES[e.key] ?? '').includes(q) || e.key.toLowerCase().includes(q);
+  const shown = entries.filter(matches);
+  const content = shown.filter((e) => e.group === 'content');
+  const data = shown.filter((e) => e.group === 'data');
   const TAB_LABEL: Record<SidebarTab, string> = { blocks: 'Blocks', rows: 'Rows', layers: 'Layers' };
   return (
     <aside className="mb-sidebar">
@@ -56,6 +70,23 @@ export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup }: Sideba
         <Layers />
       ) : tab === 'blocks' ? (
         <div className="mb-palette">
+          <div className="mb-search" role="search">
+            <input
+              ref={searchRef}
+              type="search"
+              className="mb-input mb-palette-search"
+              placeholder={t('Search blocks')}
+              aria-label={t('Search blocks')}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && shown[0]) (e.preventDefault(), shown[0].add(), setQuery(''));
+                else if (e.key === 'Escape' && query) (e.stopPropagation(), setQuery(''));
+              }}
+            />
+          </div>
+          {q && !shown.length && <div className="mb-muted mb-center">{t('No blocks match "{q}".', { q: query.trim() })}</div>}
+          {q && shown.length > 0 && <div className="mb-sr-only" role="status">{t(shown.length === 1 ? '1 block found. Press Enter to add it.' : '{n} blocks found. Press Enter to add the first.', { n: shown.length })}</div>}
           {content.length > 0 && (
             <>
               <div className="mb-palette-title">{t('Content')}</div>
@@ -121,6 +152,24 @@ export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup }: Sideba
     </aside>
   );
 }
+
+/** Other words people search for, per block. */
+const BLOCK_ALIASES: Record<string, string> = {
+  heading: 'title headline h1 h2',
+  text: 'paragraph copy body words rich',
+  image: 'picture photo logo banner img',
+  button: 'cta call to action link',
+  divider: 'line separator rule hr',
+  spacer: 'space gap empty padding',
+  social: 'icons facebook instagram linkedin x twitter',
+  menu: 'navigation nav links',
+  video: 'youtube vimeo play',
+  table: 'grid rows columns cells',
+  html: 'code custom raw',
+  field: 'merge tag value column data',
+  repeater: 'list loop repeat subitems children line items',
+  timer: 'countdown clock deadline',
+};
 
 function PaletteItem({ id, icon, label, onClick, wide }: { id: string; icon: React.ReactNode; label: string; onClick: () => void; wide?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id });

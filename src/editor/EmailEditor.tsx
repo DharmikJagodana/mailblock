@@ -26,6 +26,10 @@ import type { ComponentStore, ThemeStore } from '../library/types';
 import { applyTheme, designUsesTokens, resolveTheme } from '../theme/apply';
 import type { ResolvedTheme, ThemeContent } from '../theme/types';
 import { useResolvedTheme } from './hooks';
+import { HistoryPanel, type VersionSource } from './VersionHistory';
+import { ShortcutsDialog } from './Shortcuts';
+import { versionLabel } from '../library/versions';
+import { useSheetSwipe, useTypingBar } from './mobile';
 
 export interface EmailEditorProps {
   /** Initial design. Changing it later replaces the design and clears history. */
@@ -62,6 +66,14 @@ export interface EmailEditorProps {
   components?: ComponentStore | null;
   /** Called when the user clicks "Edit component" on a linked row. */
   onEditComponent?: (componentId: string, version: number) => void;
+  /**
+   * Saved versions of this email. Enables the History panel: compare any
+   * version with the current email, side by side, and restore it (an undoable
+   * edit). Use templateVersions(store, templateId) with a TemplateStore.
+   */
+  versions?: VersionSource | null;
+  /** Called after the user restores a version (the design has changed; save it as you would any edit). */
+  onRestoreVersion?: (version: number) => void;
   /**
    * Your theme store. Enables the theme picker, variants and surfaces, and
    * draws the canvas in the design's theme.
@@ -122,6 +134,10 @@ export interface ToolbarOptions {
   sampleData?: boolean;
   check?: boolean;
   preview?: boolean;
+  /** The History button (only shown when `versions` is set). */
+  versions?: boolean;
+  /** The keyboard shortcuts button. */
+  shortcuts?: boolean;
 }
 
 /** Width below which emails switch to their mobile layout (stacked columns, mobile-only blocks). */
@@ -165,6 +181,13 @@ export interface EmailEditorHandle {
   /** Open or close the accessibility and email client check panel. */
   openCheck: () => void;
   closeCheck: () => void;
+  /** Open or close the version history panel (needs the versions prop). */
+  openHistory: () => void;
+  closeHistory: () => void;
+  /** Show the keyboard shortcuts dialog. */
+  openShortcuts: () => void;
+  /** Load the version list again, e.g. after your app saved a new version. */
+  reloadHistory: () => void;
 }
 
 const collision: CollisionDetection = (args) => {
@@ -173,11 +196,18 @@ const collision: CollisionDetection = (args) => {
 };
 
 export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
-  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = 'desktop', onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, themes = null, theme: themeProp = null } = props;
+  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = 'desktop', onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, versions = null, onRestoreVersion, themes = null, theme: themeProp = null } = props;
   const cfg = useMemo(() => resolveConfig(config), [config]);
   const customBlocks = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, d])), [customList]);
   const renderers = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, { toHtml: d.toHtml, toMjml: d.toMjml }])), [customList]);
-  const [checkOpen, setCheckOpen] = useState(false);
+  /** The right-hand panel when it isn't the inspector. */
+  const [panel, setPanel] = useState<'check' | 'history' | null>(null);
+  const checkOpen = panel === 'check';
+  const setCheckOpen = (open: boolean) => setPanel(open ? 'check' : null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [historyTick, setHistoryTick] = useState(0);
+  /** Bumped to move focus into the palette search. */
+  const [searchTick, setSearchTick] = useState(0);
   const history = useHistory<EmailDesign>(normalizeDesign(value ?? createDesign()).design, onChange);
   const design = history.value;
   const [selection, setSelectionState] = useState<Selection>({ kind: 'body' });
@@ -336,9 +366,13 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     select: setSelection,
     openPreview: () => setPreview(true),
     closePreview: () => setPreview(false),
-    openCheck: () => setCheckOpen(true),
-    closeCheck: () => setCheckOpen(false),
-  }), [design, history, renderWith, viewport, setViewport, selection, setSelection]);
+    openCheck: () => setPanel('check'),
+    closeCheck: () => setPanel((p) => (p === 'check' ? null : p)),
+    openHistory: () => versions && setPanel('history'),
+    closeHistory: () => setPanel((p) => (p === 'history' ? null : p)),
+    openShortcuts: () => setShortcutsOpen(true),
+    reloadHistory: () => setHistoryTick((n) => n + 1),
+  }), [versions, design, history, renderWith, viewport, setViewport, selection, setSelection]);
 
   const isLocked = useCallback(
     (id: string) => {
@@ -473,10 +507,23 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     }
   };
 
+  // Keys act only when the editor is in use: focus inside it, or nothing focused after a click in it.
+  // Keys typed in the host page around the editor are left alone.
+  const engaged = useRef(false);
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      engaged.current = !!rootRef.current?.contains(e.target as Node);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, []);
+
   // Keyboard: undo / redo / delete selected / escape.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
+      const inEditor = !!rootRef.current?.contains(el) || ((el === document.body || el === document.documentElement) && engaged.current);
+      if (!inEditor) return;
       const typing = el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z' && !typing) {
@@ -549,11 +596,18 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
           update((d) => removeGroup(d, selection.id));
           setSelection({ kind: 'body' });
         }
+      } else if (e.key === '?' && !typing && !mod) {
+        e.preventDefault();
+        setShortcutsOpen(true);
+      } else if (e.key === '/' && !typing && !mod && !readOnly && config?.sidebar !== false) {
+        e.preventDefault();
+        if (rootRef.current && rootRef.current.offsetWidth <= 960) setDrawer('sidebar');
+        setSearchTick((n) => n + 1);
       } else if (e.key === 'Escape' && !typing) setSelection({ kind: 'body' });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [history, undo, redo, selection, update, readOnly, design, isLocked, components, onEditComponent]);
+  }, [config, history, undo, redo, selection, update, readOnly, design, isLocked, components, onEditComponent]);
 
   const ctx: EditorCtx = {
     design,
@@ -563,6 +617,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     device,
     canvasWidth,
     schema: dataSchema,
+    tokenPrefix,
     data,
     mergeTags,
     uploadImage: onUploadImage,
@@ -581,11 +636,22 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   };
 
   const { t, icon } = cfg;
+  const restoreVersion = (version: number, d: EmailDesign) => {
+    fromHistory.current = true; // announce it ourselves, not as adds and deletes
+    update(() => normalizeDesign(d).design);
+    setSelection({ kind: 'body' });
+    announce(t('Restored {v}', { v: versionLabel(version) }), true);
+    onRestoreVersion?.(version);
+  };
+  const closeDrawer = useCallback(() => setDrawer(null), []);
+  const swipe = useSheetSwipe(closeDrawer);
+  const typingBar = useTypingBar(rootRef);
   const allKnownTags = useMemo(() => [...(knownTags ?? []), ...(extraTags ?? []).map((x) => x.value)], [knownTags, extraTags]);
   // A quick check (no rendering) for the count on the Check button.
   const problemCount = useMemo(() => (show('check') ? checkDesign(view, { schema: dataSchema, tokenPrefix, knownTags: allKnownTags }).filter((i) => i.level !== 'info') : []), [view, dataSchema, tokenPrefix, allKnownTags, toolbar]);
   const errorCount = problemCount.filter((i) => i.level === 'error').length;
   const slots = config?.slots ?? {};
+  const panelTitle = checkOpen ? t('Check') : panel === 'history' ? t('Version history') : t('Settings');
   const hasSidebar = !readOnly && config?.sidebar !== false;
   const hasInspector = !readOnly && config?.inspector !== false;
   const tokenStyle = useMemo(() => (appearance?.tokens ? (tokensToCssVars(appearance.tokens) as React.CSSProperties) : null), [appearance?.tokens]);
@@ -642,9 +708,19 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               </label>
             )}
             {show('check') && (
-              <button type="button" className={`mb-btn mb-btn-ghost${checkOpen ? ' is-active' : ''}`} onClick={() => { setCheckOpen(!checkOpen); setDrawer(checkOpen ? null : 'inspector'); }} title={t('Accessibility and quality check')} aria-pressed={checkOpen}>
+              <button type="button" className={`mb-btn mb-btn-ghost${checkOpen ? ' is-active' : ''}`} onClick={() => { setPanel(checkOpen ? null : 'check'); setDrawer(checkOpen ? null : 'inspector'); }} title={t('Accessibility and quality check')} aria-pressed={checkOpen}>
                 {icon('check')}<span className="mb-btn-label">{t('Check')}</span>
                 {problemCount.length > 0 && <span className={`mb-count${errorCount ? ' is-error' : ''}`} aria-label={t(problemCount.length === 1 ? '1 problem' : '{n} problems', { n: problemCount.length })}>{problemCount.length}</span>}
+              </button>
+            )}
+            {show('versions') && versions && (
+              <button type="button" className={`mb-btn mb-btn-ghost${panel === 'history' ? ' is-active' : ''}`} onClick={() => { const open = panel !== 'history'; setPanel(open ? 'history' : null); setDrawer(open ? 'inspector' : null); }} title={t('Version history')} aria-pressed={panel === 'history'}>
+                {icon('history')}<span className="mb-btn-label">{t('History')}</span>
+              </button>
+            )}
+            {show('shortcuts') && (
+              <button type="button" className="mb-btn mb-btn-ghost mb-shortcuts-btn" onClick={() => setShortcutsOpen(true)} title={t('Keyboard shortcuts (?)')} aria-label={t('Keyboard shortcuts')}>
+                {icon('keyboard')}
               </button>
             )}
             {hasInspector && (
@@ -659,24 +735,32 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
         <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragLabel(null)}>
           <div className={`mb-main${drawer ? ` has-drawer is-${drawer}-open` : ''}`}>
             {hasSidebar && (
-              <div className={`mb-drawer mb-drawer-start${drawer === 'sidebar' ? ' is-open' : ''}`} {...(drawer === 'sidebar' ? { role: 'dialog', 'aria-modal': true, 'aria-label': t('Add content'), onKeyDown: trapFocus } : {})}>
+              <div className={`mb-drawer mb-drawer-start${drawer === 'sidebar' ? ' is-open' : ''}`} {...swipe} {...(drawer === 'sidebar' ? { role: 'dialog', 'aria-modal': true, 'aria-label': t('Add content'), onKeyDown: trapFocus } : {})}>
                 <div className="mb-drawer-head">
                   <span>{t('Add content')}</span>
                   <button type="button" className="mb-icon-btn" onClick={() => setDrawer(null)} aria-label={t('Close')}>{icon('close')}</button>
                 </div>
-                <Sidebar onAddBlock={(x) => { addBlock(x); setDrawer(null); }} onAddRow={(c) => { addRow(c); setDrawer(null); }} onAddSaved={(id) => { addSaved(id); setDrawer(null); }} onAddGroup={() => { addGroup(); setDrawer(null); }} />
+                <div className="mb-sheet-grip" aria-hidden="true" />
+                <Sidebar searchTick={searchTick} onAddBlock={(x) => { addBlock(x); setDrawer(null); }} onAddRow={(c) => { addRow(c); setDrawer(null); }} onAddSaved={(id) => { addSaved(id); setDrawer(null); }} onAddGroup={() => { addGroup(); setDrawer(null); }} />
               </div>
             )}
             <EditorContext.Provider value={{ ...ctx, design: view }}>
               <Canvas />
             </EditorContext.Provider>
-            {(checkOpen || hasInspector) && (
-              <div className={`mb-drawer mb-drawer-end${drawer === 'inspector' ? ' is-open' : ''}`} {...(drawer === 'inspector' ? { role: 'dialog', 'aria-modal': true, 'aria-label': checkOpen ? t('Check') : t('Settings'), onKeyDown: trapFocus } : {})}>
+            {(panel || hasInspector) && (
+              <div className={`mb-drawer mb-drawer-end${drawer === 'inspector' ? ' is-open' : ''}`} {...swipe} {...(drawer === 'inspector' ? { role: 'dialog', 'aria-modal': true, 'aria-label': panelTitle, onKeyDown: trapFocus } : {})}>
+                <div className="mb-sheet-grip" aria-hidden="true" />
                 <div className="mb-drawer-head">
-                  <span>{checkOpen ? t('Check') : t('Settings')}</span>
+                  <span>{panelTitle}</span>
                   <button type="button" className="mb-icon-btn" onClick={() => setDrawer(null)} aria-label={t('Close')}>{icon('close')}</button>
                 </div>
-                {checkOpen ? <QualityPanel tokenPrefix={tokenPrefix} knownTags={allKnownTags} renderers={renderers} onClose={() => { setCheckOpen(false); setDrawer(null); }} /> : <Inspector />}
+                {checkOpen ? (
+                  <QualityPanel tokenPrefix={tokenPrefix} knownTags={allKnownTags} renderers={renderers} onClose={() => { setPanel(null); setDrawer(null); }} />
+                ) : panel === 'history' && versions ? (
+                  <HistoryPanel source={versions} reloadKey={historyTick} canRestore={!readOnly} render={renderWith} onRestore={restoreVersion} onClose={() => { setPanel(null); setDrawer(null); }} />
+                ) : (
+                  <Inspector />
+                )}
               </div>
             )}
             {drawer && <div className="mb-drawer-backdrop" onClick={() => setDrawer(null)} aria-hidden="true" />}
@@ -687,9 +771,15 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               </div>
             )}
             <div className="mb-sr-only" role="status" aria-live="polite">{notice?.text ?? ''}</div>
+            {typingBar && (
+              <div className="mb-typing-bar" style={{ bottom: typingBar.bottom }}>
+                <button type="button" className="mb-btn mb-btn-primary" onMouseDown={(e) => e.preventDefault()} onClick={typingBar.done}>{t('Done')}</button>
+              </div>
+            )}
           </div>
           <DragOverlay dropAnimation={null}>{dragLabel ? <div className="mb-drag-overlay">{dragLabel}</div> : null}</DragOverlay>
         </DndContext>
+        {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
         {preview && <Preview design={design} theme={theme} data={sample ? { ...sample, itemPrefixes: sample.itemPrefixes ?? [tokenPrefix] } : null} tokenPrefix={tokenPrefix} customBlocks={renderers} onClose={() => setPreview(false)} />}
       </div>
     </EditorContext.Provider>

@@ -54,6 +54,8 @@ export interface BodyProps {
   preheader: string;
   /** Text direction for RTL languages. */
   direction: 'ltr' | 'rtl';
+  /** Language of the content as a BCP 47 tag ("en", "de-CH"); the html lang attribute. Screen readers use it. */
+  lang?: string;
   /** Free CSS appended to the <head> (power users). */
   customCss: string;
   /** Web fonts loaded in the head (clients that support them; others use the fallback stack). */

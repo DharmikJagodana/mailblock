@@ -24,7 +24,7 @@ Plain data types are read from a `dataSchema` when given, else guessed (numbers,
 
 ## Client-ready HTML
 
- The output is table-based (MJML) with `lang`/`dir`, `role="presentation"` tables, `role="article"` wrapper, a title, alt on every image, Outlook (MSO) fixes (DPI, exact line heights, web-font fallback so Outlook never shows Times New Roman, VML row backgrounds), Apple Mail fixes (no auto-reformatting, no auto-linked dates and phone numbers), a preheader with filler so the body doesn't leak into the inbox preview, mobile stacking, and dark-mode CSS for clients that support it.
+ The output is table-based (MJML) with `lang` (the `lang` option, else `body.lang`, else the data locale, else "en") and `dir`, `role="presentation"` tables, `role="article"` wrapper, a title, alt on every image, Outlook (MSO) fixes (DPI, exact line heights, web-font fallback so Outlook never shows Times New Roman, VML row backgrounds), Apple Mail fixes (no auto-reformatting, no auto-linked dates and phone numbers), a preheader with filler so the body doesn't leak into the inbox preview, mobile stacking, and dark-mode CSS for clients that support it.
 
 ## Email client support
 
@@ -61,7 +61,7 @@ import { checkDesign } from '@mailblock/core/quality';
 const issues = checkDesign(design, { html, schema }); // [{ level, code, message, nodeId, fix? }]
 ```
 
-The check covers images (source, alt text, alt text that looks like a file name), links (empty, invalid, vague text such as "click here"), WCAG AA contrast for text, headings, buttons, menus, tables, coloured spans and links (large text is 24px, or 18.66px bold, and needs 3:1; everything else needs 4.5:1; rgba colours are blended with their background), heading order, empty rows, image-to-text balance, the preheader, countdown end times, merge tags and Gmail's size cutoff. Mark an image `decorative: true` to render it with an empty alt and skip the alt check.
+The check covers images (source, alt text, alt text that looks like a file name), links (empty, invalid, vague text such as "click here"), WCAG AA contrast for text, headings, buttons, menus, tables, coloured spans and links (large text is 24px, or 18.66px bold, and needs 3:1; everything else needs 4.5:1; rgba colours are blended with their background), heading order, empty rows, tables without a header row, text under 14px, buttons under 44px tall (under 24px fails WCAG 2.5.8), a missing or malformed email language (and right-to-left languages such as Arabic set to left to right), image-to-text balance, the preheader, countdown end times, merge tags and Gmail's size cutoff. Mark an image `decorative: true` to render it with an empty alt and skip the alt check.
 
 Some issues carry a `fix` the editor offers as a button: `{ label, patch }` merges props into the block (for example `{ decorative: true }` or `{ level: 2 }`), and `{ label, remove: true }` removes the row or block.
 
