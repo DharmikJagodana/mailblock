@@ -3,11 +3,13 @@ import { checkDesign, Issue } from '../quality/check';
 import { renderEmailInBrowser } from '../render/browser';
 import type { CustomBlockRenderer } from '../render/toMjml';
 import { useEditor } from './context';
+import { useIcon, useT } from './config';
 import { checkClientSupport, CLIENTS } from '../compat';
 
 const ICON: Record<Issue['level'], string> = { error: '⛔', warning: '⚠', info: 'ℹ' };
 
 export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { onClose: () => void; tokenPrefix: string; knownTags: string[]; renderers: Record<string, CustomBlockRenderer> }) {
+  const t = useT();
   const { design, view, schema, data, select, components, theme } = useEditor();
   const [html, setHtml] = useState<string | undefined>();
   useEffect(() => {
@@ -30,8 +32,8 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
   return (
     <aside className="mb-inspector mb-quality">
       <div className="mb-inspector-head">
-        <span>Check</span>
-        <button type="button" className="mb-link-btn" onClick={onClose}>Close</button>
+        <span>{t('Check')}</span>
+        <button type="button" className="mb-link-btn" onClick={onClose}>{t('Close')}</button>
       </div>
       <div className="mb-inspector-body">
         <div className="mb-quality-summary">
@@ -39,7 +41,7 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
           <span className="is-warning">{counts.warning} warnings</span>
           <span className="is-info">{counts.info} tips</span>
         </div>
-        {!issues.length && <div className="mb-muted mb-center">No problems found.</div>}
+        {!issues.length && <div className="mb-muted mb-center">{t('No problems found.')}</div>}
         <ul className="mb-issues">
           {issues.map((i, k) => (
             <li key={k} className={`is-${i.level}`}>
@@ -58,11 +60,11 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
             </li>
           ))}
         </ul>
-        <h4 className="mb-quality-sub">Email clients</h4>
+        <h4 className="mb-quality-sub">{t('Email clients')}</h4>
         {!compat ? (
-          <div className="mb-muted">Rendering…</div>
+          <div className="mb-muted">{t('Rendering…')}</div>
         ) : !compat.issues.length ? (
-          <div className="mb-muted">Nothing that Outlook, Gmail, Apple Mail, Yahoo or Samsung Email would drop.</div>
+          <div className="mb-muted">{t('Nothing that Outlook, Gmail, Apple Mail, Yahoo or Samsung Email would drop.')}</div>
         ) : (
           <ul className="mb-issues">
             {compat.issues.map((i, k) => (
@@ -79,7 +81,7 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
             ))}
           </ul>
         )}
-        <p className="mb-hint mb-quality-note">Checks alt text, links, colour contrast (WCAG AA), image-to-text balance, merge tags and size against Gmail's 102 KB cutoff.</p>
+        <p className="mb-hint mb-quality-note">{t('Checks alt text, links, colour contrast (WCAG AA), image-to-text balance, merge tags and size against Gmail\'s 102 KB cutoff.')}</p>
       </div>
     </aside>
   );

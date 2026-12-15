@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { insertComponent, instantiate } from '../api/components';
 import { getComponentAt } from '../library/manage';
 import { useEditor } from './context';
+import { useIcon, useT } from './config';
 import { useComponents } from './hooks';
 
 /** Central components from your store, inserted as a live link or as an editable copy. */
 export function ComponentLibrary() {
+  const t = useT();
   const { components, update, select, selection, design, readOnly } = useEditor();
   const list = useComponents(components);
   const [error, setError] = useState('');
@@ -14,11 +16,11 @@ export function ComponentLibrary() {
   return (
     <>
       <div className="mb-palette-title">
-        Components <button type="button" className="mb-link-btn" onClick={list.reload}>Refresh</button>
+        Components <button type="button" className="mb-link-btn" onClick={list.reload}>{t('Refresh')}</button>
       </div>
-      {list.loading && <p className="mb-hint">Loading…</p>}
+      {list.loading && <p className="mb-hint">{t('Loading…')}</p>}
       {list.error && <p className="mb-error">{list.error.message}</p>}
-      {list.data && !list.data.length && <p className="mb-hint">No components yet. Select rows and choose “Save as component”.</p>}
+      {list.data && !list.data.length && <p className="mb-hint">{t('No components yet. Select rows and choose “Save as component”.')}</p>}
       <div className="mb-component-list">
         {(list.data ?? []).map((c) => (
           <div key={c.id} className="mb-component-item">
@@ -34,7 +36,7 @@ export function ComponentLibrary() {
                 <button
                   type="button"
                   className="mb-btn"
-                  title="Insert a live link: changes to the component reach this template"
+                  title={t('Insert a live link: changes to the component reach this template')}
                   onClick={() => {
                     let id = '';
                     update((d) => {
@@ -45,12 +47,12 @@ export function ComponentLibrary() {
                     setTimeout(() => id && select({ kind: 'row', id }));
                   }}
                 >
-                  Link
+                  {t('Link')}
                 </button>
                 <button
                   type="button"
                   className="mb-btn"
-                  title="Insert an editable copy of the latest version"
+                  title={t('Insert an editable copy of the latest version')}
                   onClick={async () => {
                     setError('');
                     try {
@@ -66,7 +68,7 @@ export function ComponentLibrary() {
                     }
                   }}
                 >
-                  Copy
+                  {t('Copy')}
                 </button>
               </div>
             )}

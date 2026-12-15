@@ -2,10 +2,11 @@ import React from 'react';
 import { moveBlock, moveRow, rowRuns } from '../schema/ops';
 import type { Block, Row } from '../schema/types';
 import { useEditor } from './context';
+import { useIcon, useT } from './config';
 import { BLOCK_META } from './meta';
 
-function blockName(b: Block, custom: (k: string) => string | undefined): string {
-  const base = b.type === 'custom' ? custom(b.props.kind) ?? 'Custom' : BLOCK_META[b.type]?.label ?? b.type;
+function blockName(b: Block, custom: (k: string) => string | undefined, t: (s: string) => string = (s) => s): string {
+  const base = t(b.type === 'custom' ? custom(b.props.kind) ?? 'Custom' : BLOCK_META[b.type]?.label ?? b.type);
   const p = b.props as any;
   const text =
     b.type === 'text' || b.type === 'heading' ? String(p.html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() :
@@ -18,6 +19,8 @@ function blockName(b: Block, custom: (k: string) => string | undefined): string 
 
 /** Tree of rows, columns and blocks; click to select, arrows to reorder. */
 export function Layers() {
+  const t = useT();
+  const icon = useIcon();
   const { design, selection, select, update, customBlocks, isLocked, readOnly } = useEditor();
   const sel = (kind: string, id: string) => selection.kind === kind && 'id' in selection && selection.id === id;
   const rowItem = (row: Row, index: number) => (
@@ -31,8 +34,8 @@ export function Layers() {
         </button>
         {!readOnly && !isLocked(row.id) && (
           <span className="mb-layer-actions">
-            <button type="button" title="Move up" disabled={index === 0} onClick={() => update((d) => moveRow(d, row.id, index - 1))}>↑</button>
-            <button type="button" title="Move down" disabled={index === design.rows.length - 1} onClick={() => update((d) => moveRow(d, row.id, index + 2))}>↓</button>
+            <button type="button" title={t('Move up')} disabled={index === 0} onClick={() => update((d) => moveRow(d, row.id, index - 1))}>{icon('moveUp')}</button>
+            <button type="button" title={t('Move down')} disabled={index === design.rows.length - 1} onClick={() => update((d) => moveRow(d, row.id, index + 2))}>{icon('moveDown')}</button>
           </span>
         )}
       </div>
@@ -51,15 +54,15 @@ export function Layers() {
                 <li key={b.id}>
                   <div className={`mb-layer${sel('block', b.id) ? ' is-active' : ''}`}>
                     <button type="button" className="mb-layer-name" onClick={() => select({ kind: 'block', id: b.id })}>
-                      <span className="mb-layer-icon">{b.type === 'custom' ? customBlocks[b.props.kind]?.icon ?? '✦' : BLOCK_META[b.type]?.icon}</span>
-                      {blockName(b, (k) => customBlocks[k]?.label)}
+                      <span className="mb-layer-icon">{b.type === 'custom' ? customBlocks[b.props.kind]?.icon ?? icon('custom') : icon(b.type)}</span>
+                      {blockName(b, (k) => customBlocks[k]?.label, t)}
                       {b.condition?.rules?.length ? <span className="mb-layer-tag">if</span> : null}
                       {b.locked && ' 🔒'}
                     </button>
                     {!readOnly && !isLocked(b.id) && (
                       <span className="mb-layer-actions">
-                        <button type="button" title="Move up" disabled={bi === 0} onClick={() => update((d) => moveBlock(d, b.id, c.id, bi - 1))}>↑</button>
-                        <button type="button" title="Move down" disabled={bi === c.blocks.length - 1} onClick={() => update((d) => moveBlock(d, b.id, c.id, bi + 2))}>↓</button>
+                        <button type="button" title={t('Move up')} disabled={bi === 0} onClick={() => update((d) => moveBlock(d, b.id, c.id, bi - 1))}>{icon('moveUp')}</button>
+                        <button type="button" title={t('Move down')} disabled={bi === c.blocks.length - 1} onClick={() => update((d) => moveBlock(d, b.id, c.id, bi + 2))}>{icon('moveDown')}</button>
                       </span>
                     )}
                   </div>
@@ -89,8 +92,8 @@ export function Layers() {
           );
         })}
       </ul>
-      {!design.rows.length && <p className="mb-hint">No rows yet.</p>}
-      <p className="mb-hint">Shortcuts: Ctrl+C / Ctrl+X / Ctrl+V copy, cut and paste, Ctrl+D duplicates, Alt+↑ / Alt+↓ move, Delete removes, Ctrl+Z undo.</p>
+      {!design.rows.length && <p className="mb-hint">{t('No rows yet.')}</p>}
+      <p className="mb-hint">{t('Shortcuts: Ctrl+C / Ctrl+X / Ctrl+V copy, cut and paste, Ctrl+D duplicates, Alt+↑ / Alt+↓ move, Delete removes, Ctrl+Z undo.')}</p>
     </div>
   );
 }

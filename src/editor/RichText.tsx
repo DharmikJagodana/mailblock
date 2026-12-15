@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { sanitizeRichText } from '../render/sanitize';
 import { useEditor } from './context';
+import { useIcon, useT } from './config';
 
 interface Props {
   html: string;
@@ -65,6 +66,7 @@ export function RichText({ html, onChange, style, tag = 'div', inline }: Props) 
 }
 
 function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLElement>; onChange: () => void; inline?: boolean }) {
+  const t = useT();
   const { mergeTags } = useEditor();
   const [tagsOpen, setTagsOpen] = useState(false);
   const [filter, setFilter] = useState('');
@@ -109,18 +111,18 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
 
   return (
     <div className="mb-rt-toolbar" onMouseDown={saveSelection}>
-      <button type="button" title="Bold" onMouseDown={cmd('bold')}><b>B</b></button>
-      <button type="button" title="Italic" onMouseDown={cmd('italic')}><i>I</i></button>
-      <button type="button" title="Underline" onMouseDown={cmd('underline')}><u>U</u></button>
-      <button type="button" title="Strikethrough" onMouseDown={cmd('strikeThrough')}><s>S</s></button>
-      <button type="button" title="Link" onMouseDown={link}>🔗</button>
+      <button type="button" title={t('Bold')} onMouseDown={cmd('bold')}><b>B</b></button>
+      <button type="button" title={t('Italic')} onMouseDown={cmd('italic')}><i>I</i></button>
+      <button type="button" title={t('Underline')} onMouseDown={cmd('underline')}><u>U</u></button>
+      <button type="button" title={t('Strikethrough')} onMouseDown={cmd('strikeThrough')}><s>S</s></button>
+      <button type="button" title={t('Link')} onMouseDown={link}>🔗</button>
       {!inline && (
         <>
-          <button type="button" title="Bulleted list" onMouseDown={cmd('insertUnorderedList')}>•≡</button>
-          <button type="button" title="Numbered list" onMouseDown={cmd('insertOrderedList')}>1≡</button>
+          <button type="button" title={t('Bulleted list')} onMouseDown={cmd('insertUnorderedList')}>•≡</button>
+          <button type="button" title={t('Numbered list')} onMouseDown={cmd('insertOrderedList')}>1≡</button>
         </>
       )}
-      <button type="button" title="Clear formatting" onMouseDown={cmd('removeFormat')}>⌫</button>
+      <button type="button" title={t('Clear formatting')} onMouseDown={cmd('removeFormat')}>⌫</button>
       {mergeTags.length > 0 && (
         <div className="mb-tags">
           <button
@@ -136,7 +138,7 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
           </button>
           {tagsOpen && (
             <div className="mb-tags-menu" onMouseDown={(e) => e.stopPropagation()}>
-              <input className="mb-input" autoFocus placeholder="Search" value={filter} onChange={(e) => setFilter(e.target.value)} />
+              <input className="mb-input" autoFocus placeholder={t('Search')} value={filter} onChange={(e) => setFilter(e.target.value)} />
               <div className="mb-tags-list">
                 {groups.map((g) => (
                   <div key={g}>
@@ -151,7 +153,7 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
                       ))}
                   </div>
                 ))}
-                {!shown.length && <div className="mb-muted">No matches</div>}
+                {!shown.length && <div className="mb-muted">{t('No matches')}</div>}
               </div>
             </div>
           )}

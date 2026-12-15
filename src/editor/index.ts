@@ -5,3 +5,6 @@ export * from './design/tokens';
 export type { MergeTag, SavedRow, Selection, CustomBlockDef, CustomField, FontOption } from './context';
 export { useHistory } from './history';
 export * from './hooks';
+export { DEFAULT_ICONS, createTranslator, useT, useIcon, useConfig, T } from './config';
+export type { EditorConfig, EditorSlots, IconName, SidebarTab, Translate } from './config';
+export { EDITOR_MESSAGES } from './messages';

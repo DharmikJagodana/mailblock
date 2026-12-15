@@ -6,6 +6,7 @@ import type { TemplateLanguage } from '../render/template';
 import type { RenderData } from '../data/types';
 import type { EmailDesign } from '../schema/types';
 import { useEditor } from './context';
+import { useIcon, useT } from './config';
 import type { ResolvedTheme } from '../theme/types';
 
 type Tab = 'email' | 'html' | 'text' | 'template';
@@ -38,6 +39,7 @@ export function Preview({
   customBlocks?: Record<string, CustomBlockRenderer>;
   onClose: () => void;
 }) {
+  const t = useT();
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [theme, setTheme] = useState<Theme>('light');
   const { components } = useEditor();
@@ -87,7 +89,7 @@ export function Preview({
   const copyText = tab === 'html' ? result?.html : tab === 'text' ? result?.text : tab === 'template' ? template?.html : undefined;
 
   return (
-    <div className="mb-modal" role="dialog" aria-modal="true" aria-label="Preview" onClick={onClose}>
+    <div className="mb-modal" role="dialog" aria-modal="true" aria-label={t('Preview')} onClick={onClose}>
       <div className="mb-modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="mb-modal-head">
           <div className="mb-segmented">
@@ -100,42 +102,42 @@ export function Preview({
           {tab === 'email' && (
             <>
               <div className="mb-segmented">
-                <button type="button" className={device === 'desktop' ? 'is-active' : ''} onClick={() => setDevice('desktop')}>Desktop</button>
-                <button type="button" className={device === 'mobile' ? 'is-active' : ''} onClick={() => setDevice('mobile')}>Mobile</button>
+                <button type="button" className={device === 'desktop' ? 'is-active' : ''} onClick={() => setDevice('desktop')}>{t('Desktop')}</button>
+                <button type="button" className={device === 'mobile' ? 'is-active' : ''} onClick={() => setDevice('mobile')}>{t('Mobile')}</button>
               </div>
-              <div className="mb-segmented" title="Dark: the email's own dark colours (Apple Mail, iOS). Inverted: clients that flip colours themselves (Gmail app, Outlook.com).">
-                <button type="button" className={theme === 'light' ? 'is-active' : ''} onClick={() => setTheme('light')}>Light</button>
-                <button type="button" className={theme === 'dark' ? 'is-active' : ''} onClick={() => setTheme('dark')}>Dark</button>
-                <button type="button" className={theme === 'inverted' ? 'is-active' : ''} onClick={() => setTheme('inverted')}>Inverted</button>
+              <div className="mb-segmented" title={t('Dark: the email\'s own dark colours (Apple Mail, iOS). Inverted: clients that flip colours themselves (Gmail app, Outlook.com).')}>
+                <button type="button" className={theme === 'light' ? 'is-active' : ''} onClick={() => setTheme('light')}>{t('Light')}</button>
+                <button type="button" className={theme === 'dark' ? 'is-active' : ''} onClick={() => setTheme('dark')}>{t('Dark')}</button>
+                <button type="button" className={theme === 'inverted' ? 'is-active' : ''} onClick={() => setTheme('inverted')}>{t('Inverted')}</button>
               </div>
             </>
           )}
           {tab === 'template' && (
             <div className="mb-segmented">
-              <button type="button" className={lang === 'liquid' ? 'is-active' : ''} onClick={() => setLang('liquid')}>Liquid</button>
-              <button type="button" className={lang === 'handlebars' ? 'is-active' : ''} onClick={() => setLang('handlebars')}>Handlebars</button>
+              <button type="button" className={lang === 'liquid' ? 'is-active' : ''} onClick={() => setLang('liquid')}>{t('Liquid')}</button>
+              <button type="button" className={lang === 'handlebars' ? 'is-active' : ''} onClick={() => setLang('handlebars')}>{t('Handlebars')}</button>
             </div>
           )}
           {data && tab !== 'template' && (
             <label className="mb-toggle">
               <input type="checkbox" checked={withData} onChange={(e) => setWithData(e.target.checked)} />
               <span className="mb-toggle-track" />
-              <span>Sample data</span>
+              <span>{t('Sample data')}</span>
             </label>
           )}
           <span className="mb-spacer-flex" />
           {result && (
-            <span className={`mb-size${result.sizeKb > 92 ? ' is-warn' : ''}`} title="Gmail clips emails over 102 KB">
+            <span className={`mb-size${result.sizeKb > 92 ? ' is-warn' : ''}`} title={t('Gmail clips emails over 102 KB')}>
               {result.sizeKb.toFixed(1)} KB
             </span>
           )}
           {copyText != null && (
             <button type="button" className="mb-btn" onClick={() => navigator.clipboard?.writeText(copyText)}>
-              Copy
+              {t('Copy')}
             </button>
           )}
           <button type="button" className="mb-btn" onClick={onClose}>
-            Close
+            {t('Close')}
           </button>
         </div>
         {result && (result.warnings.length > 0 || result.errors.length > 0) && (
@@ -147,10 +149,10 @@ export function Preview({
         )}
         <div className="mb-modal-body">
           {error && <div className="mb-error">{error}</div>}
-          {!result && !error && <div className="mb-muted mb-center">Rendering…</div>}
+          {!result && !error && <div className="mb-muted mb-center">{t('Rendering…')}</div>}
           {result && tab === 'email' && (
             <iframe
-              title="Email preview"
+              title={t('Email preview')}
               className="mb-preview-frame"
               style={{ width: device === 'mobile' ? 375 : '100%', colorScheme: theme === 'light' ? 'light' : 'dark' }}
               srcDoc={shown}

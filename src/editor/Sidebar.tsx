@@ -6,6 +6,7 @@ import { useEditor } from './context';
 import { Layers } from './Layers';
 import { ComponentLibrary } from './ComponentLibrary';
 import { BLOCK_META } from './meta';
+import { useConfig, useIcon, useT, type SidebarTab } from './config';
 
 export interface SidebarProps {
   onAddBlock: (type: BlockType | `custom:${string}`) => void;
@@ -15,58 +16,79 @@ export interface SidebarProps {
 }
 
 export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup }: SidebarProps) {
-  const [tab, setTab] = useState<'blocks' | 'rows' | 'layers'>('blocks');
+  const config = useConfig();
+  const t = useT();
+  const icon = useIcon();
+  const tabs: SidebarTab[] = (config.sidebar && config.sidebar.tabs) || ['blocks', 'rows', 'layers'];
+  const [tabState, setTab] = useState<SidebarTab>((config.sidebar && config.sidebar.defaultTab) || tabs[0] || 'blocks');
+  const tab = tabs.includes(tabState) ? tabState : tabs[0];
   const { savedRows, schema, customBlocks } = useEditor();
-  const types = (Object.keys(BLOCK_META) as BlockType[]).filter((t) => t !== 'custom');
   const customs = Object.values(customBlocks);
+  // Palette entries in config order (or the default order), with their group.
+  type Entry = { key: string; id: string; icon: React.ReactNode; label: string; group: 'content' | 'data'; add: () => void };
+  const builtIn = (t2: BlockType): Entry => ({ key: t2, id: `palette-block:${t2}`, icon: icon(t2), label: t(BLOCK_META[t2].label), group: BLOCK_META[t2].group, add: () => onAddBlock(t2) });
+  const custom = (c: (typeof customs)[number]): Entry => ({ key: `custom:${c.kind}`, id: `palette-block:custom:${c.kind}`, icon: c.icon ?? icon('custom'), label: t(c.label), group: c.group === 'data' ? 'data' : 'content', add: () => onAddBlock(`custom:${c.kind}`) });
+  const entries: Entry[] = config.blocks
+    ? config.blocks.flatMap((k) => {
+        if (k.startsWith('custom:')) {
+          const c = customBlocks[k.slice(7)];
+          return c ? [custom(c)] : [];
+        }
+        return k in BLOCK_META && k !== 'custom' ? [builtIn(k as BlockType)] : [];
+      })
+    : [...(Object.keys(BLOCK_META) as BlockType[]).filter((k) => k !== 'custom').map(builtIn), ...customs.map(custom)];
+  const content = entries.filter((e) => e.group === 'content');
+  const data = entries.filter((e) => e.group === 'data');
+  const TAB_LABEL: Record<SidebarTab, string> = { blocks: 'Blocks', rows: 'Rows', layers: 'Layers' };
   return (
     <aside className="mb-sidebar">
-      <div className="mb-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'blocks'} className={tab === 'blocks' ? 'is-active' : ''} onClick={() => setTab('blocks')}>
-          Blocks
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'rows'} className={tab === 'rows' ? 'is-active' : ''} onClick={() => setTab('rows')}>
-          Rows
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'layers'} className={tab === 'layers' ? 'is-active' : ''} onClick={() => setTab('layers')}>
-          Layers
-        </button>
-      </div>
+      {config.slots?.sidebarTop}
+      {tabs.length > 1 && (
+        <div className="mb-tabs" role="tablist">
+          {tabs.map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-active' : ''} onClick={() => setTab(k)}>
+              {t(TAB_LABEL[k])}
+            </button>
+          ))}
+        </div>
+      )}
       {tab === 'layers' ? (
         <Layers />
       ) : tab === 'blocks' ? (
         <div className="mb-palette">
-          <div className="mb-palette-title">Content</div>
-          <div className="mb-palette-grid">
-            {types.filter((t) => BLOCK_META[t].group === 'content').map((t) => (
-              <PaletteItem key={t} id={`palette-block:${t}`} icon={BLOCK_META[t].icon} label={BLOCK_META[t].label} onClick={() => onAddBlock(t)} />
-            ))}
-            {customs.filter((c) => c.group !== 'data').map((c) => (
-              <PaletteItem key={c.kind} id={`palette-block:custom:${c.kind}`} icon={c.icon ?? '✦'} label={c.label} onClick={() => onAddBlock(`custom:${c.kind}`)} />
-            ))}
-          </div>
-          <div className="mb-palette-title">Data{schema?.name ? ` · ${schema.name}` : ''}</div>
-          <div className="mb-palette-grid">
-            {types.filter((t) => BLOCK_META[t].group === 'data').map((t) => (
-              <PaletteItem key={t} id={`palette-block:${t}`} icon={BLOCK_META[t].icon} label={BLOCK_META[t].label} onClick={() => onAddBlock(t)} wide />
-            ))}
-            {customs.filter((c) => c.group === 'data').map((c) => (
-              <PaletteItem key={c.kind} id={`palette-block:custom:${c.kind}`} icon={c.icon ?? '✦'} label={c.label} onClick={() => onAddBlock(`custom:${c.kind}`)} wide />
-            ))}
-          </div>
-          <p className="mb-hint">Drag onto the email, or click to add below the selection.</p>
+          {content.length > 0 && (
+            <>
+              <div className="mb-palette-title">{t('Content')}</div>
+              <div className="mb-palette-grid">
+                {content.map((e) => (
+                  <PaletteItem key={e.key} id={e.id} icon={e.icon} label={e.label} onClick={e.add} />
+                ))}
+              </div>
+            </>
+          )}
+          {data.length > 0 && (
+            <>
+              <div className="mb-palette-title">{t('Data')}{schema?.name ? ` · ${schema.name}` : ''}</div>
+              <div className="mb-palette-grid">
+                {data.map((e) => (
+                  <PaletteItem key={e.key} id={e.id} icon={e.icon} label={e.label} onClick={e.add} wide />
+                ))}
+              </div>
+            </>
+          )}
+          <p className="mb-hint">{t('Drag onto the email, or click to add below the selection.')}</p>
         </div>
       ) : (
         <div className="mb-palette">
           <ComponentLibrary />
-          <div className="mb-palette-title">Column layouts</div>
+          <div className="mb-palette-title">{t('Column layouts')}</div>
           <div className="mb-layouts">
             {ROW_LAYOUTS.map((cells) => (
               <PaletteItem
                 key={cells.join('-')}
                 id={`palette-row:${cells.join(',')}`}
                 onClick={() => onAddRow(cells)}
-                label={cells.length === 1 ? '1 column' : `${cells.length} columns`}
+                label={cells.length === 1 ? t('1 column') : t('{n} columns', { n: cells.length })}
                 icon={
                   <span className="mb-layout-preview">
                     {cells.map((c, i) => (
@@ -78,23 +100,24 @@ export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup }: Sideba
               />
             ))}
           </div>
-          <div className="mb-palette-title">Containers</div>
+          <div className="mb-palette-title">{t('Containers')}</div>
           <div className="mb-layouts">
-            <PaletteItem id="palette-group" icon="⟳" label="Repeating group of rows" onClick={onAddGroup} wide />
+            <PaletteItem id="palette-group" icon={icon('group')} label={t('Repeating group of rows')} onClick={onAddGroup} wide />
           </div>
-          <p className="mb-hint">Several rows that repeat together per item, e.g. three rows per product.</p>
+          <p className="mb-hint">{t('Several rows that repeat together per item, e.g. three rows per product.')}</p>
           {savedRows.length > 0 && (
             <>
-              <div className="mb-palette-title">Saved rows</div>
+              <div className="mb-palette-title">{t('Saved rows')}</div>
               <div className="mb-layouts">
                 {savedRows.map((s) => (
-                  <PaletteItem key={s.id} id={`palette-saved-row:${s.id}`} icon="☆" label={s.name} onClick={() => onAddSaved(s.id)} wide />
+                  <PaletteItem key={s.id} id={`palette-saved-row:${s.id}`} icon={icon('saveRow')} label={s.name} onClick={() => onAddSaved(s.id)} wide />
                 ))}
               </div>
             </>
           )}
         </div>
       )}
+      {config.slots?.sidebarBottom}
     </aside>
   );
 }

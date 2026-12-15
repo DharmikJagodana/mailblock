@@ -3,6 +3,7 @@ import { setSurface, setTheme, setThemeOverrides, setVariant, resetStyle } from 
 import { tokenizeDesign } from '../theme/tokenize';
 import type { Block, Column, EmailDesign, Row, RowGroup } from '../schema/types';
 import { useEditor } from './context';
+import { useIcon, useT } from './config';
 import { ColorInput, Field, Section, Select } from './controls';
 import { useThemes, useThemeVersions } from './hooks';
 
@@ -10,6 +11,7 @@ const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/([a
 
 /** Theme picker, version, and this template's own token changes. Shown in Email settings. */
 export function ThemeSection() {
+  const t = useT();
   const { design, update, themes, theme } = useEditor();
   const list = useThemes(themes);
   const ref = design.theme ?? null;
@@ -26,7 +28,7 @@ export function ThemeSection() {
   const tokenColor = (name: string) => (theme ? String(theme.tokens.color[name] ?? '') : '');
   const setColor = (name: string, value: string) => update((d) => setThemeOverrides(d, { overrides: { color: { [name]: value || null } } }).design, `theme-${name}`);
   return (
-    <Section title="Theme">
+    <Section title={t('Theme')}>
       {themes && (
         <Field label="Theme" hint="Colours, fonts and spacing come from the theme unless a part sets its own.">
           <Select
@@ -43,7 +45,7 @@ export function ThemeSection() {
       )}
       {ref && theme && (
         <>
-          <p className="mb-hint">Change brand colours for this email only:</p>
+          <p className="mb-hint">{t('Change brand colours for this email only:')}</p>
           {['primary', 'accent', 'text', 'link', 'background'].map((name) => (
             <Field key={name} label={`${label(name)}${overrides[name] ? ' (changed here)' : ''}`}>
               <ColorInput value={String(overrides[name] ?? tokenColor(name))} onChange={(v) => setColor(name, v)} allowEmpty={!!overrides[name]} noTokens />
@@ -62,7 +64,7 @@ export function ThemeSection() {
               setNote(r.replaced ? `${r.replaced} fixed values now follow the theme.` : 'No fixed values match the theme.');
             }}
           >
-            Convert colours and fonts to theme tokens
+            {t('Convert colours and fonts to theme tokens')}
           </button>
           {note && <p className="mb-hint">{note}</p>}
         </>
@@ -75,6 +77,7 @@ type Node = { kind: 'row'; node: Row } | { kind: 'column'; node: Column } | { ki
 
 /** Variant and surface pickers for the selected row, column, group or block. */
 export function StyleSection({ target }: { target: Node }) {
+  const t = useT();
   const { update, theme } = useEditor();
   if (!theme) return null;
   const el = target.kind === 'block' ? target.node.type : target.kind;
@@ -86,13 +89,13 @@ export function StyleSection({ target }: { target: Node }) {
   const implicit = target.kind === 'block' && target.node.type === 'heading' ? `h${target.node.props.level}` : 'theme default';
   if (!variants.length && target.kind === 'block' && target.node.type !== 'heading') {
     return (
-      <Section title="Theme style">
+      <Section title={t('Theme style')}>
         <ResetButton id={id} />
       </Section>
     );
   }
   return (
-    <Section title="Theme style">
+    <Section title={t('Theme style')}>
       {variants.length > 0 && (
         <Field label="Variant" hint="A style preset from the theme. Changing the theme restyles every part that uses it.">
           <Select
@@ -112,14 +115,14 @@ export function StyleSection({ target }: { target: Node }) {
       {surface !== null && (
         <Field label="Surface" hint="Background and the text, heading and link colours that read well on it.">
           <div className="mb-surfaces">
-            <button type="button" className={`mb-surface${!surface ? ' is-active' : ''}`} onClick={() => update((d) => setSurface(d, { id, surface: null }).design)} title="From the theme or the row around it">
+            <button type="button" className={`mb-surface${!surface ? ' is-active' : ''}`} onClick={() => update((d) => setSurface(d, { id, surface: null }).design)} title={t('From the theme or the row around it')}>
               <span className="mb-surface-chip mb-surface-chip-none" />
-              Auto
+              {t('Auto')}
             </button>
             {surfaces.map((s) => (
               <button key={s} type="button" className={`mb-surface${surface === s ? ' is-active' : ''}`} onClick={() => update((d) => setSurface(d, { id, surface: s }).design)}>
                 <span className="mb-surface-chip" style={{ background: theme.surfaces[s].background, color: theme.surfaces[s].text, borderColor: theme.surfaces[s].border }}>
-                  Aa
+                  {t('Aa')}
                 </span>
                 {label(s)}
               </button>
@@ -133,10 +136,11 @@ export function StyleSection({ target }: { target: Node }) {
 }
 
 function ResetButton({ id }: { id: string }) {
+  const t = useT();
   const { update } = useEditor();
   return (
-    <button type="button" className="mb-btn" title="Clear this part's own colours, fonts and sizes so the theme decides" onClick={() => update((d) => resetStyle(d, { id }).design)}>
-      Use theme style
+    <button type="button" className="mb-btn" title={t('Clear this part\'s own colours, fonts and sizes so the theme decides')} onClick={() => update((d) => resetStyle(d, { id }).design)}>
+      {t('Use theme style')}
     </button>
   );
 }
