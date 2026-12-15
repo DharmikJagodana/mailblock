@@ -8,5 +8,5 @@ export default defineConfig({
   clean: true,
   target: 'node18',
   platform: 'node',
-  external: [/^@mailblocks\/core/, /^@modelcontextprotocol\/sdk/, 'mjml', 'zod'],
+  external: [/^@mailblock\/core/, /^@modelcontextprotocol\/sdk/, 'mjml', 'zod'],
 });

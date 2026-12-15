@@ -14,8 +14,8 @@ import {
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { applyOperations, contentFields, getOutline, MailblocksError, OPERATIONS, OPERATIONS_BY_NAME, runOperation } from '@mailblocks/core/api';
-import { checkClientSupport } from '@mailblocks/core/compat';
+import { applyOperations, contentFields, getOutline, MailblocksError, OPERATIONS, OPERATIONS_BY_NAME, runOperation } from '@mailblock/core/api';
+import { checkClientSupport } from '@mailblock/core/compat';
 import {
   findComponentUsages,
   findThemeUsages,
@@ -29,12 +29,12 @@ import {
   tagComponentVersion,
   tagTemplateVersion,
   tagThemeVersion,
-} from '@mailblocks/core/library';
-import { checkDesign } from '@mailblocks/core/quality';
-import { renderJson } from '@mailblocks/core/render/node';
-import { RenderRequestSchema } from '@mailblocks/core/render';
-import { normalizeDesign, validateDesign, type EmailDesign } from '@mailblocks/core/schema';
-import { BASE_THEME, ThemeContentSchema } from '@mailblocks/core/theme';
+} from '@mailblock/core/library';
+import { checkDesign } from '@mailblock/core/quality';
+import { renderJson } from '@mailblock/core/render/node';
+import { RenderRequestSchema } from '@mailblock/core/render';
+import { normalizeDesign, validateDesign, type EmailDesign } from '@mailblock/core/schema';
+import { BASE_THEME, ThemeContentSchema } from '@mailblock/core/theme';
 import { checkId, type FileLibrary } from './fileStore';
 import { GUIDE, PROMPTS } from './prompts';
 

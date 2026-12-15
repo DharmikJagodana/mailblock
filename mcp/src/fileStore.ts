@@ -26,11 +26,11 @@ import type {
   ThemeStore,
   ThemeVersion,
   VersionInfo,
-} from '@mailblocks/core/library';
-import { checkTagName } from '@mailblocks/core/library';
-import { MailblocksError } from '@mailblocks/core/api';
-import type { EmailDesign } from '@mailblocks/core/schema';
-import type { ThemeContent } from '@mailblocks/core/theme';
+} from '@mailblock/core/library';
+import { checkTagName } from '@mailblock/core/library';
+import { MailblocksError } from '@mailblock/core/api';
+import type { EmailDesign } from '@mailblock/core/schema';
+import type { ThemeContent } from '@mailblock/core/theme';
 
 export interface Draft {
   id: string;

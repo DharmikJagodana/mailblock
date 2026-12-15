@@ -5,7 +5,7 @@
 One request shape for every caller (REST, queue worker, MCP, CLI): a design or stored template, plain JSON data, optional content changes and theme.
 
 ```ts
-import { renderJson } from '@mailblocks/core/render/node';
+import { renderJson } from '@mailblock/core/render/node';
 
 const r = await renderJson(
   {
@@ -28,7 +28,7 @@ Plain data types are read from a `dataSchema` when given, else guessed (numbers,
 
 ## Email client support
 
- `checkClientSupport(html)` from `@mailblocks/core/compat` reports what Outlook (Windows, new, Mac, mobile), Gmail (web, apps), Apple Mail and iOS, Yahoo/AOL, Samsung Email and Thunderbird would drop or change: SVG/WebP/data: images, rgba colours, rounded corners, web fonts, dark mode, flex/grid/position, video, forms, scripts, Gmail's 16 KB style and 102 KB clipping limits, missing alt and lang. The editor's Check panel shows it too.
+ `checkClientSupport(html)` from `@mailblock/core/compat` reports what Outlook (Windows, new, Mac, mobile), Gmail (web, apps), Apple Mail and iOS, Yahoo/AOL, Samsung Email and Thunderbird would drop or change: SVG/WebP/data: images, rgba colours, rounded corners, web fonts, dark mode, flex/grid/position, video, forms, scripts, Gmail's 16 KB style and 102 KB clipping limits, missing alt and lang. The editor's Check panel shows it too.
 
 ## Content for AI
 
@@ -37,8 +37,8 @@ Plain data types are read from a `dataSchema` when given, else guessed (numbers,
 ## Render a design directly
 
 ```ts
-import { renderEmail } from '@mailblocks/core/render/node';        // Node, uses mjml
-// import { renderEmailInBrowser } from '@mailblocks/core/render/browser'; // browser, loads mjml-browser on demand
+import { renderEmail } from '@mailblock/core/render/node';        // Node, uses mjml
+// import { renderEmailInBrowser } from '@mailblock/core/render/browser'; // browser, loads mjml-browser on demand
 
 const { html, warnings, errors, sizeKb } = await renderEmail(design, { data });
 ```
@@ -49,7 +49,7 @@ const { html, warnings, errors, sizeKb } = await renderEmail(design, { data });
 // Liquid or Handlebars instead of filled HTML
 const { html: template } = await renderEmail(design, { templateLanguage: 'liquid' });
 // Shape your data for that template
-import { toTemplateData } from '@mailblocks/core/render';
+import { toTemplateData } from '@mailblock/core/render';
 const vars = toTemplateData(data); // fields as <id> (text), <id>_html, <id>_raw, <id>_number
 ```
 
@@ -57,7 +57,7 @@ Handlebars output uses the helpers `eq`, `ne`, `contains`, `gt`, `gte`, `lt`, `l
 
 ```ts
 // Quality check
-import { checkDesign } from '@mailblocks/core/quality';
+import { checkDesign } from '@mailblock/core/quality';
 const issues = checkDesign(design, { html, schema }); // [{ level, code, message, nodeId }]
 ```
 

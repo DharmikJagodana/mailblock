@@ -1,4 +1,4 @@
-# @mailblocks/mcp
+# @mailblock/mcp
 
 An [MCP](https://modelcontextprotocol.io) server for [mailblocks](https://github.com/DharmikJagodana/mailblock). It lets Claude, Cursor, VS Code and any other MCP client design, theme, write, check and render HTML emails. Templates, components and themes are versioned and tagged.
 
@@ -17,7 +17,7 @@ mailblocks-data/
 Claude Code:
 
 ```bash
-claude mcp add mailblocks -- npx -y @mailblocks/mcp --dir ./mailblocks-data
+claude mcp add mailblocks -- npx -y @mailblock/mcp --dir ./mailblocks-data
 ```
 
 Claude Desktop, Cursor, VS Code and others (`mcpServers` in the client's config file):
@@ -27,7 +27,7 @@ Claude Desktop, Cursor, VS Code and others (`mcpServers` in the client's config 
   "mcpServers": {
     "mailblocks": {
       "command": "npx",
-      "args": ["-y", "@mailblocks/mcp", "--dir", "/absolute/path/to/mailblocks-data"]
+      "args": ["-y", "@mailblock/mcp", "--dir", "/absolute/path/to/mailblocks-data"]
     }
   }
 }
@@ -43,7 +43,7 @@ Run the server once over Streamable HTTP. Then everyone's assistant uses the sam
 
 ```bash
 MAILBLOCKS_TOKEN=$(openssl rand -hex 32) \
-  npx @mailblocks/mcp --http --host 0.0.0.0 --port 3000 --dir /data/mailblocks
+  npx @mailblock/mcp --http --host 0.0.0.0 --port 3000 --dir /data/mailblocks
 ```
 
 Clients connect to `https://<your-host>/mcp` with the header `Authorization: Bearer <token>`.
@@ -131,17 +131,17 @@ The server works with any store that implements the mailblocks store interfaces,
 
 ```ts
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { createMailblocksServer, createFileLibrary } from '@mailblocks/mcp';
+import { createMailblocksServer, createFileLibrary } from '@mailblock/mcp';
 
 const server = createMailblocksServer(createFileLibrary('./mailblocks-data'));
 await server.connect(new StdioServerTransport());
 
 // or over HTTP
-import { createHttpServer } from '@mailblocks/mcp';
+import { createHttpServer } from '@mailblock/mcp';
 createHttpServer(myStore, { token: process.env.MAILBLOCKS_TOKEN, host: '0.0.0.0' }).listen(3000, '0.0.0.0');
 ```
 
-`createMailblocksServer` takes a `FileLibrary`-shaped object: `ComponentStore`, `TemplateStore` and `ThemeStore` from `@mailblocks/core/library`, plus `DraftStore` (`getDraft`, `saveDraft`, `listDrafts`).
+`createMailblocksServer` takes a `FileLibrary`-shaped object: `ComponentStore`, `TemplateStore` and `ThemeStore` from `@mailblock/core/library`, plus `DraftStore` (`getDraft`, `saveDraft`, `listDrafts`).
 
 ## License
 

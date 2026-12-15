@@ -4,13 +4,13 @@ mailblocks has two packages:
 
 | Package | What it is |
 | --- | --- |
-| [`@mailblocks/core`](https://www.npmjs.com/package/@mailblocks/core) | The design format, editor, renderer, themes, components, quality and client checks. |
-| [`@mailblocks/mcp`](/mcp) | An MCP server so Claude, Cursor or any MCP client can design and render emails. |
+| [`@mailblock/core`](https://www.npmjs.com/package/@mailblock/core) | The design format, editor, renderer, themes, components, quality and client checks. |
+| [`@mailblock/mcp`](/mcp) | An MCP server so Claude, Cursor or any MCP client can design and render emails. |
 
 ## Install
 
 ```bash
-npm install @mailblocks/core
+npm install @mailblock/core
 # the editor also needs React 18 or 19
 npm install react react-dom
 ```
@@ -18,8 +18,8 @@ npm install react react-dom
 ## Build an email in code
 
 ```ts
-import { createDesign, addRow, setContent } from '@mailblocks/core/api';
-import { renderJson } from '@mailblocks/core/render/node';
+import { createDesign, addRow, setContent } from '@mailblock/core/api';
+import { renderJson } from '@mailblock/core/render/node';
 
 let { design } = createDesign();
 design = addRow(design, {
@@ -41,8 +41,8 @@ console.log(r.subject, r.sizeKb, r.html);
 ## Add the editor to your app
 
 ```tsx
-import { EmailEditor } from '@mailblocks/core/editor';
-import '@mailblocks/core/editor/styles.css';
+import { EmailEditor } from '@mailblock/core/editor';
+import '@mailblock/core/editor/styles.css';
 
 <EmailEditor value={design} onChange={save} />
 ```

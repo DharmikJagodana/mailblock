@@ -2,8 +2,8 @@
 
 ```tsx
 import { useRef } from 'react';
-import { EmailEditor, type EmailEditorHandle } from '@mailblocks/core/editor';
-import '@mailblocks/core/editor/styles.css';
+import { EmailEditor, type EmailEditorHandle } from '@mailblock/core/editor';
+import '@mailblock/core/editor/styles.css';
 
 export function TemplateEditor({ design, schema, onSave }) {
   const ref = useRef<EmailEditorHandle>(null);

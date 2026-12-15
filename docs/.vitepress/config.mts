@@ -17,7 +17,7 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/guide/getting-started' },
       { text: 'MCP server', link: '/mcp' },
-      { text: 'npm', link: 'https://www.npmjs.com/package/@mailblocks/core' },
+      { text: 'npm', link: 'https://www.npmjs.com/package/@mailblock/core' },
     ],
     sidebar: [
       {

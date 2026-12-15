@@ -8,8 +8,8 @@ A linked row stands for a central component and is resolved every time the email
 - **Templates are versioned the same way**, with their own tags (e.g. `"production"`).
 
 ```ts
-import { insertComponent, setComponentVersion } from '@mailblocks/core/api';
-import { saveRowsAsComponent, tagComponentVersion, loadTemplate, findComponentUsages } from '@mailblocks/core/library';
+import { insertComponent, setComponentVersion } from '@mailblock/core/api';
+import { saveRowsAsComponent, tagComponentVersion, loadTemplate, findComponentUsages } from '@mailblock/core/library';
 
 await saveRowsAsComponent(store, design, { rowIds: [footerRowId], componentId: 'brand-footer', name: 'Brand footer', link: true });
 await tagComponentVersion(store, 'brand-footer', 'stable', 'v1');
@@ -23,8 +23,8 @@ const usages = await findComponentUsages(store, store, 'brand-footer'); // which
 
 | Module | Functions |
 | --- | --- |
-| `@mailblocks/core/api` (pure) | `insertComponent`, `setComponentVersion`, `setComponentVersionEverywhere`, `setComponentOverrides`, `listComponentRefs`, `componentFromRows`, `linkRows`, `detachComponent`, `instantiate` |
-| `@mailblocks/core/library` (your store) | `resolveVersion`, `resolveDesign`, `getComponentAt`, `getTemplateAt`, `publishComponent`, `saveRowsAsComponent`, `tagComponentVersion`, `tagTemplateVersion`, `saveTemplate`, `loadTemplate`, `findComponentUsages`, `detachComponentRow`, `createMemoryLibrary` |
-| `@mailblocks/core/editor` (React) | `useComponents`, `useComponent`, `useComponentVersions`, `useComponentVersion`, `useTemplates`, `useTemplate`, `useTemplateVersions`, `useTemplateVersion`, `useAsync` |
+| `@mailblock/core/api` (pure) | `insertComponent`, `setComponentVersion`, `setComponentVersionEverywhere`, `setComponentOverrides`, `listComponentRefs`, `componentFromRows`, `linkRows`, `detachComponent`, `instantiate` |
+| `@mailblock/core/library` (your store) | `resolveVersion`, `resolveDesign`, `getComponentAt`, `getTemplateAt`, `publishComponent`, `saveRowsAsComponent`, `tagComponentVersion`, `tagTemplateVersion`, `saveTemplate`, `loadTemplate`, `findComponentUsages`, `detachComponentRow`, `createMemoryLibrary` |
+| `@mailblock/core/editor` (React) | `useComponents`, `useComponent`, `useComponentVersions`, `useComponentVersion`, `useTemplates`, `useTemplate`, `useTemplateVersions`, `useTemplateVersion`, `useAsync` |
 
 In the editor, pass `components={store}`: the Rows tab lists components to insert as a link or a copy, linked rows show their version, and the panel picks the version, fills slots, detaches, or saves rows as a new component or a new version. `onEditComponent` lets your app open a component for editing.

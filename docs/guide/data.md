@@ -3,7 +3,7 @@
 The renderer reads one item:
 
 ```ts
-import type { RenderData } from '@mailblocks/core';
+import type { RenderData } from '@mailblock/core';
 
 const data: RenderData = {
   item: {

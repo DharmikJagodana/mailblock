@@ -14,8 +14,8 @@
     "types": ["node", "vitest/globals"],
     "baseUrl": ".",
     "paths": {
-      "@mailblocks/core": ["../src/index.ts"],
-      "@mailblocks/core/*": ["../src/*"]
+      "@mailblock/core": ["../src/index.ts"],
+      "@mailblock/core/*": ["../src/*"]
     }
   },
   "include": ["src", "test"]

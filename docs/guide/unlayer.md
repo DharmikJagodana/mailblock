@@ -1,7 +1,7 @@
 # Import from Unlayer
 
 ```ts
-import { importUnlayerDesign } from '@mailblocks/core/importers';
+import { importUnlayerDesign } from '@mailblock/core/importers';
 const { design, warnings, stats } = importUnlayerDesign(unlayerJson);
 ```
 

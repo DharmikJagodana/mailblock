@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { OPERATIONS } from '@mailblocks/core/api';
+import { OPERATIONS } from '@mailblock/core/api';
 import { createFileLibrary, createMailblocksServer } from '../src';
 
 let dir: string;

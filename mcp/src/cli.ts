@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * mailblocks-mcp: run the MCP server over stdio (default) or Streamable HTTP.
- *   npx @mailblocks/mcp --dir ./email-library
- *   npx @mailblocks/mcp --http --port 3000 --token $TOKEN
+ *   npx @mailblock/mcp --dir ./email-library
+ *   npx @mailblock/mcp --http --port 3000 --token $TOKEN
  */
 import { resolve } from 'node:path';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';

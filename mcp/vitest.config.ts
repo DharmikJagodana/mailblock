@@ -6,8 +6,8 @@ const core = fileURLToPath(new URL('../src/', import.meta.url));
 export default defineConfig({
   resolve: {
     alias: [
-      { find: /^@mailblocks\/core$/, replacement: core + 'index.ts' },
-      { find: /^@mailblocks\/core\/(.*)$/, replacement: core + '$1' },
+      { find: /^@mailblock\/core$/, replacement: core + 'index.ts' },
+      { find: /^@mailblock\/core\/(.*)$/, replacement: core + '$1' },
     ],
   },
   test: { globals: true, environment: 'node', include: ['test/**/*.test.ts'] },
