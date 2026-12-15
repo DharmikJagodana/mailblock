@@ -37,6 +37,54 @@ The folder can also come from `MAILBLOCKS_DIR`. Without either, it is `./mailblo
 
 Then ask, for example: *"Design an order confirmation email for Acme, with our header component and the stable Acme theme, then render it with this order JSON."*
 
+## Share one server with your team (HTTP)
+
+Run the server once over Streamable HTTP. Then everyone's assistant uses the same templates, components and themes:
+
+```bash
+MAILBLOCKS_TOKEN=$(openssl rand -hex 32) \
+  npx @mailblocks/mcp --http --host 0.0.0.0 --port 3000 --dir /data/mailblocks
+```
+
+Clients connect to `https://<your-host>/mcp` with the header `Authorization: Bearer <token>`.
+
+Claude Code:
+
+```bash
+claude mcp add --transport http mailblocks https://mail-mcp.example.com/mcp --header "Authorization: Bearer $MAILBLOCKS_TOKEN"
+```
+
+Clients that take a URL (`mcpServers` config):
+
+```json
+{
+  "mcpServers": {
+    "mailblocks": {
+      "type": "http",
+      "url": "https://mail-mcp.example.com/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+| Option | Env | Default | What it does |
+| --- | --- | --- | --- |
+| `--http` | | off | Serve HTTP instead of stdio. |
+| `--port` | `PORT` | 3000 | Port. |
+| `--host` | `MAILBLOCKS_HOST` | 127.0.0.1 | Interface to listen on. |
+| `--token` | `MAILBLOCKS_TOKEN` | none | Bearer token. It is required on any host other than localhost. |
+| `--allowed-host` | `MAILBLOCKS_ALLOWED_HOSTS` | none | Public host names to accept, comma-separated. Other `Host` headers are refused. |
+| `--allowed-origin` | `MAILBLOCKS_ALLOWED_ORIGINS` | none | Browser origins allowed by CORS. Without one, browser requests are refused. |
+
+How it works:
+
+- **Stateless.** Each request is handled on its own, so the server needs no sticky sessions. `GET /healthz` is there for load balancers.
+- **One change at a time.** Changes from all clients are applied in order, so two people saving the same template get version 3 and version 4, never two version 3s.
+- **Run one instance per data folder.** That ordering only holds within one process. To run several instances, give them a database-backed store (see *Use your own store*).
+- **Put it behind HTTPS.** For example, use a reverse proxy or your platform's load balancer, because the token must not travel in plain text.
+- **Local use without a token.** Without a token, the server only listens on 127.0.0.1 and only accepts `localhost` Host headers. This protects it from DNS rebinding.
+
 ## Tools
 
 **Design (47 tools).** Every operation of the mailblocks API is a tool that works on a draft and saves it. Each change returns the new outline, so the assistant always knows the row, column and block ids.
@@ -82,12 +130,15 @@ A version can be `"latest"`, a number, `"v3"` or a tag such as `"stable"`. A tem
 The server works with any store that implements the mailblocks store interfaces, such as a database or an API:
 
 ```ts
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createMailblocksServer, createFileLibrary } from '@mailblocks/mcp';
 
 const server = createMailblocksServer(createFileLibrary('./mailblocks-data'));
 await server.connect(new StdioServerTransport());
+
+// or over HTTP
+import { createHttpServer } from '@mailblocks/mcp';
+createHttpServer(myStore, { token: process.env.MAILBLOCKS_TOKEN, host: '0.0.0.0' }).listen(3000, '0.0.0.0');
 ```
 
 `createMailblocksServer` takes a `FileLibrary`-shaped object: `ComponentStore`, `TemplateStore` and `ThemeStore` from `@mailblocks/core/library`, plus `DraftStore` (`getDraft`, `saveDraft`, `listDrafts`).

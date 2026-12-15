@@ -58,7 +58,25 @@ function summary(draftId: string, design: EmailDesign, extra: Record<string, unk
   return { draftId, ...extra, outline: getOutline(design) };
 }
 
-export function createMailblocksServer(store: FileLibrary): Server {
+/** Runs one change at a time, so two clients saving the same template can't both get version 3. */
+export type WriteLock = <T>(fn: () => Promise<T>) => Promise<T>;
+
+export function createWriteLock(): WriteLock {
+  let tail: Promise<unknown> = Promise.resolve();
+  return (fn) => {
+    const run = tail.then(fn, fn);
+    tail = run.catch(() => undefined);
+    return run;
+  };
+}
+
+export interface MailblocksServerOptions {
+  /** Share one lock between servers that use the same store (the HTTP mode does). */
+  lock?: WriteLock;
+}
+
+export function createMailblocksServer(store: FileLibrary, options: MailblocksServerOptions = {}): Server {
+  const lock = options.lock ?? createWriteLock();
   const loadDraft = async (id: string) => {
     const d = await store.getDraft(checkId(id, 'draftId'));
     if (!d) throw new MailblocksError('not_found', `No draft "${id}". Use list_drafts, create_design or open_template.`);
@@ -327,7 +345,8 @@ export function createMailblocksServer(store: FileLibrary): Server {
     const t = byName.get(req.params.name);
     if (!t) return { isError: true, content: [{ type: 'text', text: `Unknown tool "${req.params.name}".` }] };
     try {
-      const result = await t.run(req.params.arguments ?? {});
+      const args = req.params.arguments ?? {};
+      const result = t.annotations?.readOnlyHint ? await t.run(args) : await lock(() => t.run(args));
       return { content: [{ type: 'text', text: typeof result === 'string' ? result : JSON.stringify(result, null, 2) }], ...(result && typeof result === 'object' && !Array.isArray(result) ? { structuredContent: result as Record<string, unknown> } : {}) };
     } catch (e) {
       const code = e instanceof MailblocksError ? e.code : e instanceof z.ZodError ? 'invalid_input' : 'error';
