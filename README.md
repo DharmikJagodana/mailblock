@@ -307,7 +307,7 @@ npm run build      # dist/ with ESM, CJS and type definitions
 2. Merge to main, then publish a GitHub release tagged `v<version>`.
 3. The Release workflow type checks, tests, builds and publishes both packages to npm with provenance. Versions already on npm are skipped.
 
-The workflow needs a repository secret `NPM_TOKEN` with publish rights on the `@mailblock` scope.
+Publishing uses npm trusted publishing: each package on npmjs.com lists this repo and `release.yml` as its trusted publisher, so no token is needed. A package without one, such as a brand-new package, falls back to the `NPM_TOKEN` secret.
 
 ## License
 

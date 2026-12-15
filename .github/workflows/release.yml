@@ -1,7 +1,9 @@
 name: Release
 
 # Publishes @mailblock/core and @mailblock/mcp when a GitHub release is published.
-# Needs a repository secret NPM_TOKEN (an npm "Automation" or granular token with publish rights on the @mailblock scope).
+# Auth: npm trusted publishing (OIDC) for packages that have this repo and release.yml set as a
+# trusted publisher on npmjs.com; no token needed. Packages without one (e.g. a brand-new package)
+# fall back to the NPM_TOKEN secret, a granular token with "bypass 2FA" and publish rights on @mailblock.
 # A version that is already on npm is skipped, so a release can bump just one package.
 
 on:
@@ -11,7 +13,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # npm provenance
+  id-token: write # npm trusted publishing (OIDC) and provenance
 
 concurrency:
   group: release
@@ -27,6 +29,8 @@ jobs:
           node-version: 22
           cache: npm
           registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
+      - run: npm install -g npm@latest && npm --version
       - run: npm ci --no-audit --no-fund
 
       - name: Check the release tag matches the core version
