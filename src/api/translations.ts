@@ -20,7 +20,16 @@ const RTL = new Set(['ar', 'he', 'fa', 'ur', 'yi', 'ps', 'ckb', 'dv', 'sd', 'ug'
 export const isRtlLanguage = (code: string) => RTL.has(code.trim().toLowerCase().split(/[-_]/)[0]);
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
-const empty = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && !v.replace(/<[^>]+>/g, '').trim()) || (Array.isArray(v) && !v.length);
+/** Text with every tag removed (repeated until none is left), for checks and labels; never used as HTML. */
+export function textOnly(html: string): string {
+  let out = html;
+  for (let prev = ''; prev !== out; ) {
+    prev = out;
+    out = out.replace(/<[^<>]*>/g, '');
+  }
+  return out.replace(/[<>]/g, '');
+}
+const empty = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && !textOnly(v).trim()) || (Array.isArray(v) && !v.length);
 const LANG = /^[a-zA-Z]{2,3}([-_][a-zA-Z0-9]{2,8})*$/;
 
 export function defaultLanguage(design: EmailDesign): string {

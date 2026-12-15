@@ -311,12 +311,21 @@ function listOf(item: DataItem, src: DataSource | undefined, key: string): DataI
   return listItems(item.fields?.[key]);
 }
 
+/** name@host.tld, checked without a backtracking regular expression. */
+function looksLikeEmail(v: string): boolean {
+  if (/\s/.test(v)) return false;
+  const parts = v.split('@');
+  if (parts.length !== 2 || !parts[0]) return false;
+  const dot = parts[1].lastIndexOf('.');
+  return dot > 0 && dot < parts[1].length - 1;
+}
+
 function typeProblem(type: string, fv: FieldValue): string | null {
   const t = String(fv.text ?? '').trim();
   if (!t) return null;
   if (['number', 'rating', 'progress'].includes(type) && fv.number === undefined && !/^-?[\d.,\s]+%?$/.test(t)) return `should be a number, got "${t}"`;
   if (type === 'date' && !fv.date && isNaN(Date.parse(t))) return `should be a date, got "${t}"`;
-  if (type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fv.email ?? t)) return `should be an email address, got "${t}"`;
+  if (type === 'email' && !looksLikeEmail(fv.email ?? t)) return `should be an email address, got "${t}"`;
   return null;
 }
 

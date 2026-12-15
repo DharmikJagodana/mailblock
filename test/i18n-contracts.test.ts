@@ -189,3 +189,12 @@ describe('editing in a language', () => {
     expect(msgs.some((m) => m.includes('{{item.name}}'))).toBe(true);
   });
 });
+
+describe('textOnly', () => {
+  it('leaves no tag behind, even when tags are nested to dodge one pass', async () => {
+    const { textOnly } = await import('../src/api/translations');
+    expect(textOnly('<p>Hi <b>there</b></p>')).toBe('Hi there');
+    const out = textOnly('<scr<script>ipt>alert(1)</script>');
+    expect(out).not.toMatch(/[<>]/);
+  });
+});

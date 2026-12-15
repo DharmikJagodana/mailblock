@@ -8,7 +8,7 @@ import type { EmailDesign } from '../src/schema/types';
 import { dealSchema, renderData } from '../test/fixtures/deal';
 import { demoDesign } from './demo';
 import { demoLibrary } from './library';
-import { addLanguage, setTranslation, translatableFields } from '../src/api/translations';
+import { addLanguage, setTranslation, textOnly, translatableFields } from '../src/api/translations';
 
 /** A German version with some fields translated, to show the Languages panel (the rest shows as to do). */
 const GERMAN: Record<string, string> = {
@@ -23,7 +23,7 @@ function withGerman(d: EmailDesign): EmailDesign {
   let out = addLanguage(d, { language: 'de', name: 'Deutsch' }).design;
   const content: Record<string, string> = {};
   for (const f of translatableFields(out)) {
-    const text = typeof f.value === 'string' ? f.value.replace(/<[^>]+>/g, '') : '';
+    const text = typeof f.value === 'string' ? textOnly(f.value) : '';
     if (GERMAN[text]) content[f.key] = typeof f.value === 'string' && f.value.startsWith('<p>') ? `<p>${GERMAN[text]}</p>` : GERMAN[text];
   }
   return setTranslation(out, { language: 'de', content }).design;

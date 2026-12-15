@@ -15,6 +15,7 @@ import {
   setTranslation,
   translationStatus,
   type TranslationField,
+  textOnly,
 } from '../api/translations';
 import type { EmailDesign } from '../schema/types';
 import { useIcon, useT } from './config';
@@ -24,9 +25,7 @@ import { LanguageInput, MergeTagInput } from './inputs';
 import { Segmented } from './controls';
 
 const plain = (v: unknown) =>
-  String(typeof v === 'string' ? v : JSON.stringify(v ?? ''))
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<[^>]+>/g, '')
+  textOnly(String(typeof v === 'string' ? v : JSON.stringify(v ?? '')).replace(/<br\s*\/?>/gi, ' '))
     .replace(/&nbsp;/g, ' ')
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ')
