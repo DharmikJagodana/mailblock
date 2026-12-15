@@ -1,0 +1,98 @@
+/** Countdown timer helpers: parse the end time, work out what is left, draw a static countdown. */
+import { escapeHtml } from '../data/format';
+import type { TimerProps } from '../schema/types';
+
+export interface Remaining {
+  days: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  expired: boolean;
+}
+
+/** Minutes a zone is ahead of UTC at a given instant (e.g. Asia/Dubai → 240). */
+export function zoneOffsetMinutes(at: Date, timeZone: string): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }).formatToParts(at);
+    const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+    const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+    return Math.round((asUtc - at.getTime()) / 60000);
+  } catch {
+    return 0;
+  }
+}
+
+/** Parse "2026-12-31", "2026-12-31T18:00", or a full ISO string. Times without an offset are read in `timeZone`. */
+export function parseEnd(endAt: string, timeZone = ''): Date | null {
+  const s = String(endAt ?? '').trim();
+  if (!s) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(s);
+  if (m) {
+    const utc = Date.UTC(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 23, m[5] ? +m[5] : 59, m[6] ? +m[6] : m[4] ? 0 : 59);
+    if (!timeZone) return new Date(utc);
+    const guess = new Date(utc);
+    return new Date(utc - zoneOffsetMinutes(guess, timeZone) * 60000);
+  }
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+export function remaining(end: Date, now: Date = new Date()): Remaining {
+  let ms = Math.max(0, end.getTime() - now.getTime());
+  const expired = ms <= 0;
+  const days = Math.floor(ms / 86400000);
+  ms -= days * 86400000;
+  const hours = Math.floor(ms / 3600000);
+  ms -= hours * 3600000;
+  const minutes = Math.floor(ms / 60000);
+  ms -= minutes * 60000;
+  return { days, hours, minutes, seconds: Math.floor(ms / 1000), expired };
+}
+
+/** Fill the {placeholders} of a timer image URL. */
+export function timerImageUrl(p: TimerProps, end: Date | null): string {
+  const enc = encodeURIComponent;
+  const labels = [p.showDays ? p.labels.days : '', p.labels.hours, p.labels.minutes, p.showSeconds ? p.labels.seconds : ''].filter(Boolean).join(',');
+  return p.imageUrl
+    .replace(/\{end\}/g, end ? enc(end.toISOString()) : '')
+    .replace(/\{bg\}/g, enc(p.digitBackground.replace('#', '')))
+    .replace(/\{color\}/g, enc(p.digitColor.replace('#', '')))
+    .replace(/\{labelColor\}/g, enc(p.labelColor.replace('#', '')))
+    .replace(/\{fontSize\}/g, String(p.fontSize))
+    .replace(/\{labels\}/g, enc(labels));
+}
+
+/** A table of digit boxes: the countdown as it stands when the email is rendered. */
+export function timerHtml(p: TimerProps, r: Remaining | null): string {
+  if (r?.expired) return `<div style="text-align:${p.align};color:${escapeHtml(p.labelColor)};">${escapeHtml(p.expiredText)}</div>`;
+  const pad = (n: number | null) => (n === null ? '--' : String(n).padStart(2, '0'));
+  const units: [number | null, string][] = [];
+  if (p.showDays) units.push([r ? r.days : null, p.labels.days]);
+  units.push([r ? (p.showDays ? r.hours : r.days * 24 + r.hours) : null, p.labels.hours]);
+  units.push([r ? r.minutes : null, p.labels.minutes]);
+  if (p.showSeconds) units.push([r ? r.seconds : null, p.labels.seconds]);
+  const cells = units
+    .map(
+      ([n, label]) =>
+        `<td style="padding:0 4px;text-align:center;vertical-align:top;"><div style="background:${escapeHtml(p.digitBackground)};color:${escapeHtml(
+          p.digitColor
+        )};font-size:${p.fontSize}px;font-weight:700;line-height:1;padding:12px 10px;border-radius:6px;min-width:${Math.round(
+          p.fontSize * 1.6
+        )}px;font-variant-numeric:tabular-nums;">${pad(n)}</div><div style="color:${escapeHtml(p.labelColor)};font-size:${Math.max(
+          10,
+          Math.round(p.fontSize * 0.4)
+        )}px;padding-top:6px;text-transform:uppercase;letter-spacing:.05em;">${escapeHtml(label)}</div></td>`
+    )
+    .join('');
+  const margin = p.align === 'left' ? '0 auto 0 0' : p.align === 'right' ? '0 0 0 auto' : '0 auto';
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:${margin};border-collapse:separate;"><tr>${cells}</tr></table>`;
+}

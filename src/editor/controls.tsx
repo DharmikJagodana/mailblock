@@ -1,0 +1,421 @@
+import React, { useRef, useState } from 'react';
+import type { Align, Border, Padding } from '../schema/types';
+import { FONT_STACKS } from '../schema/defaults';
+import { useEditor } from './context';
+
+export function Section({ title, children, defaultOpen = true }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="mb-section">
+      <button type="button" className="mb-section-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span>{title}</span>
+        <span className="mb-chevron">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && <div className="mb-section-body">{children}</div>}
+    </div>
+  );
+}
+
+export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+  return (
+    <label className="mb-field">
+      <span className="mb-label">{label}</span>
+      {children}
+      {hint && <span className="mb-hint">{hint}</span>}
+    </label>
+  );
+}
+
+export function TextInput({ value, onChange, placeholder, multiline }: { value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean }) {
+  return multiline ? (
+    <textarea className="mb-input mb-textarea" value={value ?? ''} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+  ) : (
+    <input className="mb-input" value={value ?? ''} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+  );
+}
+
+export function NumberInput({ value, onChange, min, max, step = 1, unit }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; unit?: string }) {
+  const { theme } = useEditor();
+  const tok = typeof value === 'string' ? TOKEN.exec(value) : null;
+  if (tok) {
+    const n = Number(theme?.tokens[tok[1]]?.[tok[2]]);
+    return (
+      <div className="mb-color">
+        <span className="mb-token-chip" title="Follows the theme">{tok[1]}.{tok[2]}{Number.isFinite(n) ? ` · ${n}${unit ?? ''}` : ''}</span>
+        <button type="button" className="mb-icon-btn" title="Use a fixed value" onClick={() => onChange(Number.isFinite(n) ? n : 0)}>×</button>
+      </div>
+    );
+  }
+  return (
+    <div className="mb-number">
+      <button type="button" onClick={() => onChange(clamp((value || 0) - step, min, max))} aria-label="Decrease">−</button>
+      <input
+        type="number"
+        value={Number.isFinite(value) ? value : 0}
+        min={min}
+        max={max}
+        step={step}
+        onChange={(e) => onChange(clamp(parseFloat(e.target.value) || 0, min, max))}
+      />
+      {unit && <span className="mb-unit">{unit}</span>}
+      <button type="button" onClick={() => onChange(clamp((value || 0) + step, min, max))} aria-label="Increase">+</button>
+    </div>
+  );
+}
+
+function clamp(n: number, min?: number, max?: number) {
+  if (min !== undefined && n < min) return min;
+  if (max !== undefined && n > max) return max;
+  return Math.round(n * 100) / 100;
+}
+
+const TOKEN = /^\{([a-zA-Z][\w-]*)\.([\w-]+)\}$/;
+
+/**
+ * Colour picker. With a theme, it also offers the theme's colour tokens:
+ * picking one stores "{color.primary}", so the value follows the theme.
+ */
+export function ColorInput({ value, onChange, allowEmpty = true, noTokens }: { value: string; onChange: (v: string) => void; allowEmpty?: boolean; noTokens?: boolean }) {
+  const { theme } = useEditor();
+  const tok = TOKEN.exec(value || '');
+  const resolved = tok && theme ? String(theme.tokens[tok[1]]?.[tok[2]] ?? '') : value;
+  const shown = resolved && TOKEN.test(resolved) && theme ? String(theme.tokens.color[TOKEN.exec(resolved)![2]] ?? '') : resolved;
+  const hex = /^#[0-9a-f]{6}$/i.test(shown || '') ? shown : '#ffffff';
+  const colors = !noTokens && theme ? Object.keys(theme.tokens.color) : [];
+  const colorOf = (name: string) => {
+    const v = String(theme?.tokens.color[name] ?? '');
+    const m = TOKEN.exec(v);
+    return m ? String(theme?.tokens.color[m[2]] ?? '') : v;
+  };
+  return (
+    <div className="mb-color-wrap">
+      <div className="mb-color">
+        <input type="color" value={hex} onChange={(e) => onChange(e.target.value)} aria-label="Pick colour" />
+        {tok ? (
+          <span className="mb-token-chip" title={`Theme colour: ${shown}`}>
+            <span className="mb-token-dot" style={{ background: shown }} />
+            {tok[2]}
+          </span>
+        ) : (
+          <input className="mb-input" value={value ?? ''} placeholder={allowEmpty ? (theme ? 'theme' : 'none') : '#000000'} onChange={(e) => onChange(e.target.value)} />
+        )}
+        {(allowEmpty || tok) && value && (
+          <button type="button" className="mb-icon-btn" onClick={() => onChange(allowEmpty ? '' : shown || '#000000')} title={tok ? 'Use a fixed colour' : 'Clear'}>×</button>
+        )}
+      </div>
+      {colors.length > 0 && (
+        <div className="mb-token-swatches" role="list" aria-label="Theme colours">
+          {colors.map((name) => (
+            <button
+              key={name}
+              type="button"
+              role="listitem"
+              className={`mb-swatch${tok?.[2] === name ? ' is-active' : ''}`}
+              style={{ background: colorOf(name) }}
+              title={`${name} (${colorOf(name)})`}
+              onClick={() => onChange(`{color.${name}}`)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Select<T extends string | number>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+  return (
+    <select
+      className="mb-input"
+      value={String(value)}
+      onChange={(e) => {
+        const o = options.find((x) => String(x.value) === e.target.value);
+        if (o) onChange(o.value);
+      }}
+    >
+      {options.map((o) => (
+        <option key={String(o.value)} value={String(o.value)}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="mb-toggle">
+      <input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} />
+      <span className="mb-toggle-track" />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: React.ReactNode; title?: string }[] }) {
+  return (
+    <div className="mb-segmented" role="radiogroup">
+      {options.map((o) => (
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} title={o.title} className={value === o.value ? 'is-active' : ''} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function AlignInput({ value, onChange, justify }: { value: string; onChange: (v: Align) => void; justify?: boolean }) {
+  const opts: { value: Align; label: string; title: string }[] = [
+    { value: 'left', label: '⟸', title: 'Left' },
+    { value: 'center', label: '⟺', title: 'Center' },
+    { value: 'right', label: '⟹', title: 'Right' },
+  ];
+  if (justify) opts.push({ value: 'justify' as Align, label: '☰', title: 'Justify' });
+  return <Segmented value={value as Align} onChange={onChange} options={opts} />;
+}
+
+/** CSS padding shorthand editor: all sides, or each side. */
+export function PaddingInput({ value, onChange }: { value: Padding; onChange: (v: Padding) => void }) {
+  const parts = String(value || '0px').trim().split(/\s+/).map((p) => parseFloat(p) || 0);
+  const [t, r, b, l] =
+    parts.length === 1 ? [parts[0], parts[0], parts[0], parts[0]] : parts.length === 2 ? [parts[0], parts[1], parts[0], parts[1]] : parts.length === 3 ? [parts[0], parts[1], parts[2], parts[1]] : parts;
+  const same = t === r && r === b && b === l;
+  const [more, setMore] = useState(!same);
+  const set = (v: number[]) => onChange(v.every((x) => x === v[0]) ? `${v[0]}px` : v.map((x) => `${x}px`).join(' '));
+  return (
+    <div className="mb-padding">
+      {!more ? (
+        <NumberInput value={t} min={0} onChange={(n) => set([n, n, n, n])} unit="px" />
+      ) : (
+        <div className="mb-padding-grid">
+          {(['Top', 'Right', 'Bottom', 'Left'] as const).map((side, i) => (
+            <label key={side}>
+              <span>{side}</span>
+              <input
+                type="number"
+                min={0}
+                value={[t, r, b, l][i]}
+                onChange={(e) => {
+                  const v = [t, r, b, l];
+                  v[i] = Math.max(0, parseFloat(e.target.value) || 0);
+                  set(v);
+                }}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+      <button type="button" className="mb-link-btn" onClick={() => setMore(!more)}>
+        {more ? 'Same on all sides' : 'Each side'}
+      </button>
+    </div>
+  );
+}
+
+export function BorderInput({ value, onChange }: { value: Border | null; onChange: (v: Border | null) => void }) {
+  const b = value ?? { width: 0, style: 'solid' as const, color: '#d9dce1' };
+  return (
+    <div className="mb-border">
+      <NumberInput value={b.width} min={0} max={20} unit="px" onChange={(width) => onChange(width ? { ...b, width } : null)} />
+      <Select value={b.style} onChange={(style) => onChange({ ...b, style })} options={[{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }, { value: 'dotted', label: 'Dotted' }]} />
+      <ColorInput value={b.color} onChange={(color) => onChange({ ...b, color })} allowEmpty={false} />
+    </div>
+  );
+}
+
+export function FontSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { fonts, update } = useEditor();
+  const options = [{ value: '', label: 'Email default' }, ...fonts.map((f) => ({ value: f.value, label: f.label })), ...FONT_STACKS.filter((s) => !fonts.some((f) => f.value === s.value))];
+  if (value && !options.some((o) => o.value === value)) options.push({ value, label: value.split(',')[0] });
+  return (
+    <Select
+      value={value || ''}
+      onChange={(v) => {
+        const f = fonts.find((x) => x.value === v);
+        if (f?.url) {
+          const name = f.value.split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+          update((d) => {
+            const list = d.body.webFonts ?? [];
+            if (list.some((w) => w.url === f.url)) return d;
+            return { ...d, body: { ...d.body, webFonts: [...list, { name, url: f.url! }] } };
+          });
+        }
+        onChange(v);
+      }}
+      options={options}
+    />
+  );
+}
+
+const ASPECTS: { value: string; label: string; ratio: number | null }[] = [
+  { value: 'free', label: 'Original', ratio: null },
+  { value: '1', label: '1:1', ratio: 1 },
+  { value: '4/3', label: '4:3', ratio: 4 / 3 },
+  { value: '3/2', label: '3:2', ratio: 3 / 2 },
+  { value: '16/9', label: '16:9', ratio: 16 / 9 },
+  { value: '3/1', label: 'Banner 3:1', ratio: 3 },
+];
+
+/** Crop to an aspect ratio and scale down before upload, so emails don't carry 4000 px photos. */
+export function CropModal({ file, onDone, onCancel, maxWidth = 1200 }: { file: File; onDone: (f: File) => void; onCancel: () => void; maxWidth?: number }) {
+  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [aspect, setAspect] = useState('free');
+  const [zoom, setZoom] = useState(1);
+  const [x, setX] = useState(50);
+  const [y, setY] = useState(50);
+  const [width, setWidth] = useState(maxWidth);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  React.useEffect(() => {
+    const url = URL.createObjectURL(file);
+    const i = new Image();
+    i.onload = () => {
+      setImg(i);
+      setWidth(Math.min(maxWidth, i.naturalWidth));
+    };
+    i.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file, maxWidth]);
+
+  const box = React.useMemo(() => {
+    if (!img) return null;
+    const W = img.naturalWidth;
+    const H = img.naturalHeight;
+    const ratio = ASPECTS.find((a) => a.value === aspect)?.ratio ?? W / H;
+    let cw = W;
+    let ch = W / ratio;
+    if (ch > H) {
+      ch = H;
+      cw = H * ratio;
+    }
+    cw /= zoom;
+    ch /= zoom;
+    const sx = ((W - cw) * x) / 100;
+    const sy = ((H - ch) * y) / 100;
+    const outW = Math.round(Math.min(width, cw));
+    const outH = Math.round((outW * ch) / cw);
+    return { sx, sy, cw, ch, outW, outH };
+  }, [img, aspect, zoom, x, y, width]);
+
+  React.useEffect(() => {
+    const c = canvasRef.current;
+    if (!c || !img || !box) return;
+    c.width = box.outW;
+    c.height = box.outH;
+    const g = c.getContext('2d');
+    if (!g) return;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, box.sx, box.sy, box.cw, box.ch, 0, 0, box.outW, box.outH);
+  }, [img, box]);
+
+  const save = () => {
+    const c = canvasRef.current;
+    if (!c) return;
+    const type = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+    c.toBlob(
+      (blob) => {
+        if (!blob) return onDone(file);
+        const name = file.name.replace(/\.[^.]+$/, '') + (type === 'image/png' ? '.png' : '.jpg');
+        onDone(new File([blob], name, { type }));
+      },
+      type,
+      0.85
+    );
+  };
+
+  return (
+    <div className="mb-modal" role="dialog" aria-modal="true" aria-label="Crop image" onClick={onCancel}>
+      <div className="mb-modal-panel mb-crop" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-modal-head">
+          <strong>Crop and resize</strong>
+          <span className="mb-spacer-flex" />
+          {img && box && (
+            <span className="mb-muted">
+              {img.naturalWidth}×{img.naturalHeight} → {box.outW}×{box.outH}
+            </span>
+          )}
+        </div>
+        <div className="mb-crop-body">
+          <div className="mb-crop-stage">{img ? <canvas ref={canvasRef} /> : <div className="mb-muted">Loading…</div>}</div>
+          <div className="mb-crop-controls">
+            <Field label="Shape">
+              <Select value={aspect} onChange={setAspect} options={ASPECTS.map((a) => ({ value: a.value, label: a.label }))} />
+            </Field>
+            <Field label="Zoom">
+              <input type="range" min={1} max={4} step={0.05} value={zoom} onChange={(e) => setZoom(+e.target.value)} />
+            </Field>
+            <Field label="Horizontal position">
+              <input type="range" min={0} max={100} value={x} onChange={(e) => setX(+e.target.value)} />
+            </Field>
+            <Field label="Vertical position">
+              <input type="range" min={0} max={100} value={y} onChange={(e) => setY(+e.target.value)} />
+            </Field>
+            <Field label="Max width" hint="Twice the shown width looks sharp on retina screens">
+              <NumberInput value={width} min={100} max={img?.naturalWidth ?? 4000} step={50} unit="px" onChange={setWidth} />
+            </Field>
+          </div>
+        </div>
+        <div className="mb-modal-foot">
+          <button type="button" className="mb-btn" onClick={() => onDone(file)}>
+            Use original
+          </button>
+          <span className="mb-spacer-flex" />
+          <button type="button" className="mb-btn" onClick={onCancel}>
+            Cancel
+          </button>
+          <button type="button" className="mb-btn mb-btn-primary" onClick={save} disabled={!img}>
+            Crop and upload
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ImageInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const { uploadImage } = useEditor();
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [pending, setPending] = useState<File | null>(null);
+  const upload = async (f: File) => {
+    setPending(null);
+    if (!uploadImage) return;
+    setBusy(true);
+    setError('');
+    try {
+      onChange(await uploadImage(f));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Upload failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mb-image-input">
+      <TextInput value={value} onChange={onChange} placeholder="https://… or {{item.photo}}" />
+      {uploadImage && (
+        <>
+          <button type="button" className="mb-btn" disabled={busy} onClick={() => ref.current?.click()}>
+            {busy ? 'Uploading…' : 'Upload image'}
+          </button>
+          <input
+            ref={ref}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f) return;
+              // Animated GIFs and SVGs would lose animation or vectors on a canvas.
+              if (f.type === 'image/gif' || f.type === 'image/svg+xml') upload(f);
+              else setPending(f);
+            }}
+          />
+        </>
+      )}
+      {pending && <CropModal file={pending} onDone={upload} onCancel={() => setPending(null)} />}
+      {error && <span className="mb-error">{error}</span>}
+    </div>
+  );
+}

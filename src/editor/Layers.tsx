@@ -1,0 +1,96 @@
+import React from 'react';
+import { moveBlock, moveRow, rowRuns } from '../schema/ops';
+import type { Block, Row } from '../schema/types';
+import { useEditor } from './context';
+import { BLOCK_META } from './meta';
+
+function blockName(b: Block, custom: (k: string) => string | undefined): string {
+  const base = b.type === 'custom' ? custom(b.props.kind) ?? 'Custom' : BLOCK_META[b.type]?.label ?? b.type;
+  const p = b.props as any;
+  const text =
+    b.type === 'text' || b.type === 'heading' ? String(p.html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() :
+    b.type === 'button' ? p.text :
+    b.type === 'field' ? p.path :
+    b.type === 'image' ? p.alt :
+    '';
+  return text ? `${base}: ${text.slice(0, 28)}${text.length > 28 ? '…' : ''}` : base;
+}
+
+/** Tree of rows, columns and blocks; click to select, arrows to reorder. */
+export function Layers() {
+  const { design, selection, select, update, customBlocks, isLocked, readOnly } = useEditor();
+  const sel = (kind: string, id: string) => selection.kind === kind && 'id' in selection && selection.id === id;
+  const rowItem = (row: Row, index: number) => (
+    <li key={row.id}>
+      <div className={`mb-layer${sel('row', row.id) ? ' is-active' : ''}`}>
+        <button type="button" className="mb-layer-name" onClick={() => select({ kind: 'row', id: row.id })}>
+          ▤ {row.name || `Row ${index + 1}`} <span className="mb-muted">({row.cells.length} col)</span>
+          {row.repeat && <span className="mb-layer-tag">repeats</span>}
+          {row.condition?.rules?.length ? <span className="mb-layer-tag">if</span> : null}
+          {row.locked && ' 🔒'}
+        </button>
+        {!readOnly && !isLocked(row.id) && (
+          <span className="mb-layer-actions">
+            <button type="button" title="Move up" disabled={index === 0} onClick={() => update((d) => moveRow(d, row.id, index - 1))}>↑</button>
+            <button type="button" title="Move down" disabled={index === design.rows.length - 1} onClick={() => update((d) => moveRow(d, row.id, index + 2))}>↓</button>
+          </span>
+        )}
+      </div>
+      <ul>
+        {row.columns.map((c, ci) => (
+          <li key={c.id}>
+            {row.columns.length > 1 && (
+              <div className={`mb-layer${sel('column', c.id) ? ' is-active' : ''}`}>
+                <button type="button" className="mb-layer-name mb-muted" onClick={() => select({ kind: 'column', id: c.id })}>
+                  Column {ci + 1}
+                </button>
+              </div>
+            )}
+            <ul>
+              {c.blocks.map((b, bi) => (
+                <li key={b.id}>
+                  <div className={`mb-layer${sel('block', b.id) ? ' is-active' : ''}`}>
+                    <button type="button" className="mb-layer-name" onClick={() => select({ kind: 'block', id: b.id })}>
+                      <span className="mb-layer-icon">{b.type === 'custom' ? customBlocks[b.props.kind]?.icon ?? '✦' : BLOCK_META[b.type]?.icon}</span>
+                      {blockName(b, (k) => customBlocks[k]?.label)}
+                      {b.condition?.rules?.length ? <span className="mb-layer-tag">if</span> : null}
+                      {b.locked && ' 🔒'}
+                    </button>
+                    {!readOnly && !isLocked(b.id) && (
+                      <span className="mb-layer-actions">
+                        <button type="button" title="Move up" disabled={bi === 0} onClick={() => update((d) => moveBlock(d, b.id, c.id, bi - 1))}>↑</button>
+                        <button type="button" title="Move down" disabled={bi === c.blocks.length - 1} onClick={() => update((d) => moveBlock(d, b.id, c.id, bi + 2))}>↓</button>
+                      </span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+  return (
+    <div className="mb-layers">
+      <ul>
+        {rowRuns(design).map((run) => {
+          if (!run.group) return rowItem(run.rows[0], run.start);
+          const g = design.groups![run.group];
+          return (
+            <li key={run.group + run.start}>
+              <div className={`mb-layer mb-layer-group${sel('group', g.id) ? ' is-active' : ''}`}>
+                <button type="button" className="mb-layer-name" onClick={() => select({ kind: 'group', id: g.id })}>
+                  ⟳ {g.name || 'Repeating group'}
+                </button>
+              </div>
+              <ul>{run.rows.map((r, i) => rowItem(r, run.start + i))}</ul>
+            </li>
+          );
+        })}
+      </ul>
+      {!design.rows.length && <p className="mb-hint">No rows yet.</p>}
+      <p className="mb-hint">Shortcuts: Ctrl+C / Ctrl+X / Ctrl+V copy, cut and paste, Ctrl+D duplicates, Alt+↑ / Alt+↓ move, Delete removes, Ctrl+Z undo.</p>
+    </div>
+  );
+}

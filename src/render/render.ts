@@ -1,0 +1,135 @@
+import { resolveDesign, type ResolvedUse } from '../library/resolve';
+import type { ComponentSource, ThemeSource } from '../library/types';
+import { loadTheme } from '../library/themes';
+import { applyTheme, designUsesTokens } from '../theme/apply';
+import type { ResolvedTheme, ThemeContent } from '../theme/types';
+import type { RenderData } from '../data/types';
+import type { EmailDesign } from '../schema/types';
+import { toMjml, ToMjmlOptions } from './toMjml';
+import { htmlToText } from './text';
+
+/** An MJML compiler: `mjml` on the server, `mjml-browser` in the editor. */
+export type MjmlCompiler = (
+  mjml: string,
+  options?: Record<string, unknown>
+) => Promise<{ html: string; errors?: { message?: string; formattedMessage?: string }[] }> | { html: string; errors?: unknown[] };
+
+export interface RenderOptions extends ToMjmlOptions {
+  data?: RenderData | null;
+  /**
+   * Strip indentation and line breaks between tags (default true). Cuts the
+   * HTML by about a quarter without changing how it looks.
+   */
+  compact?: boolean;
+  /** Where linked components are loaded from. Without it, linked rows are left out with a warning. */
+  components?: ComponentSource;
+  /** What to do when a linked component or version is missing. Default "error". */
+  onMissingComponent?: 'error' | 'skip';
+  /** Where themes are loaded from, for designs that point at one (design.theme). */
+  themes?: ThemeSource;
+  /** Subject line. Also used as the HTML title when no title is given. */
+  subject?: string;
+  /** Use this theme instead of loading design.theme (e.g. a preview of another theme). */
+  theme?: ResolvedTheme | ThemeContent | null;
+}
+
+export interface RenderResult {
+  /** Linked components that went into the email, with the version each one used. */
+  components: ResolvedUse[];
+  /** The theme versions that styled the email, base first. Empty without a theme. */
+  theme: { themeId: string; version: number }[];
+  html: string;
+  /** Plain-text version for the text/plain part. */
+  text: string;
+  mjml: string;
+  warnings: string[];
+  errors: string[];
+  /** Size of the HTML in KB. Gmail clips messages over ~102 KB. */
+  sizeKb: number;
+}
+
+export const GMAIL_CLIP_KB = 102;
+
+export async function renderWith(compile: MjmlCompiler, design: EmailDesign, opts: RenderOptions = {}): Promise<RenderResult> {
+  let resolveWarnings: string[] = [];
+  let components: ResolvedUse[] = [];
+  if (opts.components && design.rows.some((r) => r.component)) {
+    const r = await resolveDesign(design, opts.components, { onMissing: opts.onMissingComponent });
+    design = r.design;
+    resolveWarnings = r.warnings;
+    components = r.used;
+  }
+  let theme: ResolvedTheme | ThemeContent | null = opts.theme ?? null;
+  if (!theme && design.theme?.themeId) {
+    if (opts.themes) theme = await loadTheme(opts.themes, design.theme);
+    else resolveWarnings.push(`The design uses theme "${design.theme.themeId}" but no themes option was given; the base theme is used.`);
+  }
+  let themeUsed: { themeId: string; version: number }[] = [];
+  if (theme || design.theme || designUsesTokens(design)) {
+    const t = applyTheme(design, theme);
+    design = t.design;
+    resolveWarnings.push(...t.warnings);
+    themeUsed = t.theme.sources;
+  }
+  const { mjml, warnings: mjmlWarnings } = toMjml(design, { ...opts, title: opts.title ?? opts.subject });
+  const warnings = [...resolveWarnings, ...mjmlWarnings];
+  const out = await compile(mjml, { validationLevel: 'soft', keepComments: false });
+  out.html = finalizeHtml(out.html, design);
+  if (opts.compact !== false) out.html = compactHtml(out.html);
+  const errors = ((out.errors ?? []) as { formattedMessage?: string; message?: string }[]).map(
+    (e) => e.formattedMessage || e.message || String(e)
+  );
+  const sizeKb = Math.round((byteLength(out.html) / 1024) * 10) / 10;
+  if (sizeKb > GMAIL_CLIP_KB * 0.9) {
+    warnings.push(`Email is ${sizeKb} KB; Gmail clips messages over ${GMAIL_CLIP_KB} KB. Lower repeater limits or remove content.`);
+  }
+  return { html: out.html, text: htmlToText(out.html), mjml, warnings, errors, sizeKb, components, theme: themeUsed };
+}
+
+function byteLength(s: string): number {
+  if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s).length;
+  return s.length;
+}
+
+/**
+ * Remove whitespace that only exists for readability: line breaks and
+ * indentation between tags, empty style attributes. Text inside <pre> and
+ * <textarea> is left alone, and runs of spaces inside text become one space,
+ * as browsers would show them anyway.
+ */
+export function compactHtml(html: string): string {
+  const keep: string[] = [];
+  const masked = html.replace(/<(pre|textarea)\b[\s\S]*?<\/\1>/gi, (m) => {
+    keep.push(m);
+    return `\u0000${keep.length - 1}\u0000`;
+  });
+  const out = masked
+    .replace(/>\s*\n\s*</g, '><')
+    .replace(/\n\s*/g, ' ')
+    .replace(/\sstyle=""/g, '')
+    .replace(/[ \t]{2,}/g, ' ');
+  return out.replace(/\u0000(\d+)\u0000/g, (_m, i) => keep[Number(i)]);
+}
+
+const WEB_SAFE = /^(arial|helvetica|verdana|tahoma|trebuchet ms|georgia|times new roman|times|courier new|courier|lucida sans unicode|lucida grande|segoe ui|sans-serif|serif|monospace|system-ui)$/i;
+
+/**
+ * Last touches MJML doesn't make:
+ * - Outlook on Windows shows Times New Roman when a font stack starts with a
+ *   web font, so it gets the stack without web fonts.
+ * - Outlook gets exact line heights.
+ */
+export function finalizeHtml(html: string, design: EmailDesign): string {
+  const extra: string[] = ['table, td, div, p, a, h1, h2, h3, h4, li { mso-line-height-rule: exactly; }'];
+  const webFonts = (design.body.webFonts ?? []).map((f) => f.name.toLowerCase());
+  if (webFonts.length) {
+    const stack = design.body.fontFamily
+      .split(',')
+      .map((f) => f.trim())
+      .filter((f) => f && !webFonts.includes(f.replace(/['"]/g, '').toLowerCase()) && WEB_SAFE.test(f.replace(/['"]/g, '')));
+    const safe = stack.length ? stack.join(', ') : 'Arial, Helvetica, sans-serif';
+    extra.push(`body, table, td, th, div, p, a, span, li, h1, h2, h3, h4 { font-family: ${safe} !important; }`);
+  }
+  const block = `<!--[if mso]><style type="text/css">${extra.join(' ')}</style><![endif]-->`;
+  return html.includes('</head>') ? html.replace('</head>', `${block}</head>`) : html;
+}

@@ -1,0 +1,535 @@
+/**
+ * mailblocks email design format (schema version 1).
+ *
+ * A design is a tree: body > rows > columns > blocks. Every node has a stable
+ * `id` and a `props` object with its content and style. Blocks may be bound to
+ * item data (field and repeater blocks), and rows/blocks may carry a display
+ * condition or a "repeat for each" source.
+ *
+ * The format is plain JSON so it can be stored in any database next to the template,
+ * diffed for version history and rendered on the server at send time.
+ */
+
+export const SCHEMA_VERSION = 1 as const;
+
+export type Device = 'desktop' | 'mobile';
+export type Align = 'left' | 'center' | 'right';
+export type VAlign = 'top' | 'middle' | 'bottom';
+
+/** CSS-style padding, e.g. "10px" or "10px 20px". */
+export type Padding = string;
+
+export interface Border {
+  width: number;
+  style: 'solid' | 'dashed' | 'dotted';
+  color: string;
+}
+
+export interface WebFont {
+  /** Family name as used in font stacks, e.g. "Inter". */
+  name: string;
+  /** Stylesheet URL, e.g. a Google Fonts css2 link. */
+  url: string;
+}
+
+export interface DarkModeColors {
+  backgroundColor: string;
+  contentBackgroundColor: string;
+  textColor: string;
+  linkColor: string;
+}
+
+export interface BodyProps {
+  /** Content width in px (Unlayer default 600). */
+  width: number;
+  backgroundColor: string;
+  /** Default background behind rows' content area. */
+  contentBackgroundColor: string;
+  fontFamily: string;
+  fontSize: number;
+  textColor: string;
+  linkColor: string;
+  linkUnderline: boolean;
+  /** Hidden inbox preview text. Supports merge tags. */
+  preheader: string;
+  /** Text direction for RTL languages. */
+  direction: 'ltr' | 'rtl';
+  /** Free CSS appended to the <head> (power users). */
+  customCss: string;
+  /** Web fonts loaded in the head (clients that support them; others use the fallback stack). */
+  webFonts?: WebFont[];
+  /** Colours used when the reader's mail app is in dark mode (Apple Mail, Outlook apps, some others). */
+  darkMode?: DarkModeColors | null;
+}
+
+/** Where a repeater or a repeated row takes its array from. */
+/**
+ * Where a repeater gets its items from.
+ * - children: the item's child items (subtasks, order lines...).
+ * - related: items linked through a relation field (linked records,
+ *   dependency); falls back to mirrored values when the items are not loaded.
+ * - list: one entry per value in a list field (people, files, tags, dropdown
+ *   labels, mirrored values).
+ * - updates: the item's updates / comments.
+ */
+export type DataSource =
+  | { kind: 'children' }
+  | { kind: 'related'; field: string }
+  | { kind: 'list'; field: string }
+  | { kind: 'updates' };
+
+export type ConditionOp =
+  | 'eq'
+  | 'neq'
+  | 'contains'
+  | 'notContains'
+  | 'empty'
+  | 'notEmpty'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'isDone'
+  | 'isNotDone';
+
+export interface ConditionRule {
+  /** A data path, e.g. "item.status", "item.name", "company.name". */
+  path: string;
+  op: ConditionOp;
+  value?: string;
+}
+
+export interface Condition {
+  match: 'all' | 'any';
+  rules: ConditionRule[];
+}
+
+export interface SortSpec {
+  path: string;
+  dir: 'asc' | 'desc';
+}
+
+export interface RepeatSpec {
+  source: DataSource;
+  filter?: Condition | null;
+  sort?: SortSpec | null;
+  /** Max items rendered; 0 = no limit. */
+  limit: number;
+  /** Text shown under a cut list, e.g. "and {{count}} more". Empty = none. */
+  moreText: string;
+}
+
+export interface Visibility {
+  /** Hide the node on this device (CSS media query). */
+  hideOn?: Device | null;
+  condition?: Condition | null;
+}
+
+export interface RowProps {
+  backgroundColor: string;
+  contentBackgroundColor: string;
+  backgroundImage: string;
+  padding: Padding;
+  /** Columns stack on mobile (default). false keeps them side by side. */
+  stackOnMobile: boolean;
+  /** Section background spans the full email width. */
+  fullWidth: boolean;
+  borderRadius: number;
+}
+
+/**
+ * Which version of a component or template to use: "latest", a version
+ * number (3), "v3", or any tag the owner set ("stable", "black-friday").
+ */
+export type VersionSpec = string | number;
+
+/** A row that stands for a central component, resolved when the email renders. */
+export interface ComponentRef {
+  componentId: string;
+  /** Default "latest". */
+  version: VersionSpec;
+  /** Values for the component's slots, by slot id. */
+  overrides?: Record<string, unknown>;
+}
+
+/** Which theme a template uses, at which version, with optional local token changes. */
+export interface ThemeRef {
+  themeId: string;
+  /** "latest", a number, "v3" or a tag. Default "latest". */
+  version: VersionSpec;
+  /** Token values that differ for this template only, e.g. { color: { primary: "#0f766e" } }. */
+  overrides?: Record<string, Record<string, string | number>>;
+}
+
+/** Theme hooks shared by rows, columns and groups. */
+export interface Themed {
+  /** Named style preset from the theme, e.g. "hero", "card", "outline". */
+  variant?: string | null;
+  /** Named surface from the theme ("default", "muted", "inverse", "brand"...). Blocks inside take their colours from it. */
+  surface?: string | null;
+}
+
+export interface Row extends Visibility, Themed {
+  id: string;
+  /** Column ratios, Unlayer style: [1,1] = 50/50, [1,2] = 33/67. */
+  cells: number[];
+  columns: Column[];
+  props: RowProps;
+  /** Repeat the whole row once per array item (cards layout). */
+  repeat?: RepeatSpec | null;
+  /** Optional name shown in the layers panel and saved rows. */
+  name?: string;
+  /** Id of the repeating group this row belongs to (see EmailDesign.groups). */
+  group?: string | null;
+  /** Locked rows (and everything in them) can't be edited, moved or deleted by users without lock rights. */
+  locked?: boolean;
+  /**
+   * Set on a linked row: it stands for a central component and its own
+   * columns are an empty placeholder. Rendering replaces it with the
+   * component's rows at the chosen version.
+   */
+  component?: ComponentRef | null;
+}
+
+/**
+ * A container around consecutive rows. With `repeat`, the whole set of rows is
+ * rendered once per item (e.g. three rows per product). Rows join a group by
+ * carrying its id in `row.group`; the rows must sit next to each other.
+ */
+export interface RowGroup extends Visibility, Themed {
+  id: string;
+  name?: string;
+  repeat: RepeatSpec | null;
+  /** Space between repetitions, in px. The email background shows through. */
+  gap: number;
+}
+
+export interface ColumnProps {
+  backgroundColor: string;
+  padding: Padding;
+  border: Border | null;
+  borderRadius: number;
+  verticalAlign: VAlign;
+}
+
+export interface Column extends Themed {
+  id: string;
+  props: ColumnProps;
+  blocks: Block[];
+}
+
+export type BlockType =
+  | 'text'
+  | 'heading'
+  | 'image'
+  | 'button'
+  | 'divider'
+  | 'spacer'
+  | 'html'
+  | 'social'
+  | 'menu'
+  | 'video'
+  | 'table'
+  | 'field'
+  | 'repeater'
+  | 'timer'
+  | 'custom';
+
+export interface BlockBase<T extends BlockType, P> extends Visibility {
+  id: string;
+  /** Locked blocks can't be edited, moved or deleted by users without lock rights. */
+  locked?: boolean;
+  /** Named style preset from the theme, e.g. "outline" for a button or "h2" for a heading. */
+  variant?: string | null;
+  type: T;
+  props: P;
+}
+
+export interface CommonBlockProps {
+  /** Outer padding around the block. */
+  padding: Padding;
+  backgroundColor: string;
+}
+
+export interface TextProps extends CommonBlockProps {
+  /** Sanitised inline HTML; merge tags are plain {{tokens}}. */
+  html: string;
+  fontFamily: string;
+  fontSize: number;
+  color: string;
+  align: Align | 'justify';
+  lineHeight: number;
+  letterSpacing: number;
+}
+
+export interface HeadingProps extends TextProps {
+  level: 1 | 2 | 3 | 4;
+  fontWeight: number;
+}
+
+export interface ImageProps extends CommonBlockProps {
+  src: string;
+  alt: string;
+  href: string;
+  /** Width in px; 0 = full column width. */
+  width: number;
+  align: Align;
+  borderRadius: number;
+}
+
+export interface ButtonProps extends CommonBlockProps {
+  text: string;
+  href: string;
+  align: Align;
+  buttonColor: string;
+  textColor: string;
+  fontSize: number;
+  fontWeight: number;
+  innerPadding: Padding;
+  borderRadius: number;
+  fullWidth: boolean;
+  border: Border | null;
+}
+
+export interface DividerProps extends CommonBlockProps {
+  color: string;
+  thickness: number;
+  style: Border['style'];
+  /** Percent of the column width. */
+  widthPercent: number;
+  align: Align;
+}
+
+export interface SpacerProps extends CommonBlockProps {
+  height: number;
+}
+
+export interface HtmlProps extends CommonBlockProps {
+  html: string;
+}
+
+export type SocialNetwork =
+  | 'facebook'
+  | 'x'
+  | 'instagram'
+  | 'linkedin'
+  | 'youtube'
+  | 'tiktok'
+  | 'pinterest'
+  | 'github'
+  | 'whatsapp'
+  | 'web'
+  | 'email';
+
+export interface SocialProps extends CommonBlockProps {
+  icons: { network: SocialNetwork; href: string }[];
+  iconSize: number;
+  spacing: number;
+  align: Align;
+  shape: 'circle' | 'square' | 'rounded';
+}
+
+export interface MenuProps extends CommonBlockProps {
+  items: { text: string; href: string }[];
+  align: Align;
+  fontSize: number;
+  color: string;
+  separator: string;
+  layout: 'horizontal' | 'vertical';
+  itemPadding: Padding;
+}
+
+export interface VideoProps extends CommonBlockProps {
+  /** YouTube or Vimeo URL; the email shows a thumbnail with a play icon. */
+  url: string;
+  thumbnail: string;
+  alt: string;
+  width: number;
+  align: Align;
+}
+
+export interface TableStyle {
+  headerBackground: string;
+  headerColor: string;
+  headerFontWeight: number;
+  borderColor: string;
+  borderWidth: number;
+  stripe: boolean;
+  stripeColor: string;
+  fontSize: number;
+  color: string;
+  cellPadding: Padding;
+}
+
+export interface TableProps extends CommonBlockProps, TableStyle {
+  showHeader: boolean;
+  headers: string[];
+  /** rows[r][c] holds inline HTML with merge tags. */
+  rows: string[][];
+}
+
+/** How a field value is displayed. 'auto' picks by field type. */
+export type FieldRenderer =
+  | 'auto'
+  | 'text'
+  | 'number'
+  | 'date'
+  | 'dateRange'
+  | 'pill'
+  | 'chips'
+  | 'link'
+  | 'rating'
+  | 'progress'
+  | 'boolean'
+  | 'person'
+  | 'image'
+  | 'address'
+  | 'color';
+
+export interface FieldFormat {
+  /** For numbers. */
+  decimals?: number | null;
+  thousands?: boolean;
+  currency?: string;
+  /** For dates: tokens yyyy MM dd HH mm, MMM, MMMM, EEE; 'relative' for "in 3 days". */
+  dateFormat?: string;
+  timezone?: string;
+  /** For pills: use the value's own colour ('auto') or a fixed one. */
+  pillColor?: 'auto' | string;
+  /** For links: text shown instead of the URL. */
+  linkText?: string;
+  /** For booleans. */
+  trueText?: string;
+  falseText?: string;
+  /** For chips / people: max shown before "+N". */
+  maxItems?: number;
+  separator?: string;
+}
+
+export interface FieldProps extends CommonBlockProps {
+  /** "name", a field id, or a special key ("item.url", "company.name"). */
+  path: string;
+  renderer: FieldRenderer;
+  format: FieldFormat;
+  label: string;
+  labelPosition: 'none' | 'left' | 'top';
+  prefix: string;
+  suffix: string;
+  fallback: string;
+  fontFamily: string;
+  fontSize: number;
+  color: string;
+  labelColor: string;
+  align: Align;
+  fontWeight: number;
+}
+
+export type AggregateFn = 'sum' | 'avg' | 'min' | 'max' | 'count';
+
+export interface RepeaterColumn {
+  id: string;
+  header: string;
+  /** "name", a column id on the source items, or "index". */
+  path: string;
+  renderer: FieldRenderer;
+  format: FieldFormat;
+  align: Align;
+  /** Width in percent; 0 = auto. */
+  width: number;
+  /** Optional total shown in the summary row. */
+  aggregate?: AggregateFn | null;
+  /** Hide this column on mobile to keep tables readable. */
+  hideOnMobile?: boolean;
+}
+
+export interface RepeaterProps extends CommonBlockProps, TableStyle, RepeatSpec {
+  layout: 'table' | 'list';
+  columns: RepeaterColumn[];
+  showHeader: boolean;
+  showTotals: boolean;
+  totalsLabel: string;
+  emptyText: string;
+  /** For list layout: a line template with merge tags, e.g. "{{item.name}} – {{item.status}}". */
+  listTemplate: string;
+  listStyle: 'bullets' | 'numbers' | 'plain';
+  align: Align;
+}
+
+export interface TimerProps extends CommonBlockProps {
+  /** End time: ISO date-time ("2026-12-31T18:00") or a merge tag ("{{item.close_date}}"). */
+  endAt: string;
+  /** IANA zone the end time is in when it has no offset. Empty = UTC. */
+  timezone: string;
+  /**
+   * Image URL of an animated countdown served by your timer endpoint, with
+   * placeholders {end} {bg} {color} {labelColor} {fontSize} {labels}. Empty =
+   * a static countdown worked out when the email is rendered.
+   */
+  imageUrl: string;
+  showDays: boolean;
+  showSeconds: boolean;
+  labels: { days: string; hours: string; minutes: string; seconds: string };
+  digitBackground: string;
+  digitColor: string;
+  labelColor: string;
+  fontSize: number;
+  align: Align;
+  /** Shown instead once the time has passed. */
+  expiredText: string;
+  width: number;
+}
+
+/** A block type supplied by the host app through the plugin API. */
+export interface CustomProps extends CommonBlockProps {
+  /** Which registered custom block this is, e.g. "product-card". */
+  kind: string;
+  values: Record<string, unknown>;
+}
+
+export type TextBlock = BlockBase<'text', TextProps>;
+export type HeadingBlock = BlockBase<'heading', HeadingProps>;
+export type ImageBlock = BlockBase<'image', ImageProps>;
+export type ButtonBlock = BlockBase<'button', ButtonProps>;
+export type DividerBlock = BlockBase<'divider', DividerProps>;
+export type SpacerBlock = BlockBase<'spacer', SpacerProps>;
+export type HtmlBlock = BlockBase<'html', HtmlProps>;
+export type SocialBlock = BlockBase<'social', SocialProps>;
+export type MenuBlock = BlockBase<'menu', MenuProps>;
+export type VideoBlock = BlockBase<'video', VideoProps>;
+export type TableBlock = BlockBase<'table', TableProps>;
+export type FieldBlock = BlockBase<'field', FieldProps>;
+export type RepeaterBlock = BlockBase<'repeater', RepeaterProps>;
+export type TimerBlock = BlockBase<'timer', TimerProps>;
+export type CustomBlock = BlockBase<'custom', CustomProps>;
+
+export type Block =
+  | TextBlock
+  | HeadingBlock
+  | ImageBlock
+  | ButtonBlock
+  | DividerBlock
+  | SpacerBlock
+  | HtmlBlock
+  | SocialBlock
+  | MenuBlock
+  | VideoBlock
+  | TableBlock
+  | FieldBlock
+  | RepeaterBlock
+  | TimerBlock
+  | CustomBlock;
+
+export type BlockOf<T extends BlockType> = Extract<Block, { type: T }>;
+export type PropsOf<T extends BlockType> = BlockOf<T>['props'];
+
+export interface EmailDesign {
+  schemaVersion: typeof SCHEMA_VERSION;
+  body: BodyProps;
+  rows: Row[];
+  /** Repeating groups (containers of consecutive rows), by id. */
+  groups?: Record<string, RowGroup>;
+  /** The theme this design follows. Without one, the design's own values are used as they are. */
+  theme?: ThemeRef | null;
+  /** Free metadata (importer warnings, source, etc). */
+  meta?: Record<string, unknown>;
+}

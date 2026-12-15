@@ -1,0 +1,406 @@
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, PointerSensor, pointerWithin, rectIntersection, useSensor, useSensors, KeyboardSensor, CollisionDetection } from '@dnd-kit/core';
+import { sampleData as makeSampleData } from '../data/sample';
+import type { DataSchema, RenderData } from '../data/types';
+import { renderEmailInBrowser } from '../render/browser';
+import type { RenderOptions, RenderResult } from '../render/render';
+import { cloneWithNewIds, createBlock, createDesign, createRow } from '../schema/defaults';
+import { normalizeDesign } from '../schema/normalize';
+import { findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
+import type { BlockType, EmailDesign } from '../schema/types';
+import { Canvas } from './Canvas';
+import { CustomBlockDef, EditorContext, EditorCtx, FontOption, MergeTag, SavedRow, Selection } from './context';
+import { QualityPanel } from './QualityPanel';
+import { copySelection, pasteClipboard } from './clipboard';
+import { buildMergeTags } from './dataOptions';
+import { useHistory } from './history';
+import { Inspector } from './Inspector';
+import { BLOCK_META } from './meta';
+import { Preview } from './Preview';
+import { Sidebar } from './Sidebar';
+import type { ComponentStore, ThemeStore } from '../library/types';
+import { applyTheme, designUsesTokens, resolveTheme } from '../theme/apply';
+import type { ResolvedTheme, ThemeContent } from '../theme/types';
+import { useResolvedTheme } from './hooks';
+
+export interface EmailEditorProps {
+  /** Initial design. Changing it later replaces the design and clears history. */
+  value?: EmailDesign | null;
+  onChange?: (design: EmailDesign) => void;
+  /** Fields of the record the email is about; drives the field, repeater and merge tag pickers. */
+  dataSchema?: DataSchema | null;
+  /** Data for the canvas and preview. Defaults to generated sample data from the schema. */
+  sampleData?: RenderData | null;
+  /** Extra merge tags for the text toolbar (e.g. {{unsubscribe_url}}). */
+  mergeTags?: MergeTag[];
+  /** Prefix for item merge tags. Default "item". */
+  tokenPrefix?: string;
+  /** Upload an image and resolve to its public URL. Without it, users paste URLs. */
+  onUploadImage?: (file: File) => Promise<string>;
+  savedRows?: SavedRow[];
+  onSaveRow?: (row: SavedRow) => void;
+  readOnly?: boolean;
+  /** Block types added by your app (plugin API). */
+  customBlocks?: CustomBlockDef[];
+  /** Fonts offered in font pickers, on top of the web-safe stacks. Web fonts carry a stylesheet URL. */
+  fonts?: FontOption[];
+  /**
+   * May this user lock and unlock rows and blocks? Default true. When false,
+   * locked rows and blocks can't be edited, moved or deleted.
+   */
+  canLock?: boolean;
+  /** Merge tags your send pipeline fills (e.g. "unsubscribe_url"); the quality check won't flag them. */
+  knownTags?: string[];
+  /**
+   * Your central component library. Enables the Components tab, linked rows
+   * on the canvas, version picking and detach.
+   */
+  components?: ComponentStore | null;
+  /** Called when the user clicks "Edit component" on a linked row. */
+  onEditComponent?: (componentId: string, version: number) => void;
+  /**
+   * Your theme store. Enables the theme picker, variants and surfaces, and
+   * draws the canvas in the design's theme.
+   */
+  themes?: ThemeStore | null;
+  /** Draw and export with this theme instead of loading design.theme (e.g. while editing a theme). */
+  theme?: ThemeContent | ResolvedTheme | null;
+  /** Extra buttons on the right of the top bar. */
+  toolbarExtra?: React.ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
+}
+
+export interface EmailEditorHandle {
+  getDesign: () => EmailDesign;
+  setDesign: (design: EmailDesign) => void;
+  /** Render the current design to HTML in the browser. */
+  exportHtml: (opts?: RenderOptions) => Promise<RenderResult>;
+  undo: () => void;
+  redo: () => void;
+}
+
+const collision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  return hits.length ? hits : rectIntersection(args);
+};
+
+export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
+  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbarExtra, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, themes = null, theme: themeProp = null } = props;
+  const customBlocks = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, d])), [customList]);
+  const renderers = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, { toHtml: d.toHtml, toMjml: d.toMjml }])), [customList]);
+  const [checkOpen, setCheckOpen] = useState(false);
+  const history = useHistory<EmailDesign>(normalizeDesign(value ?? createDesign()).design, onChange);
+  const design = history.value;
+  const [selection, setSelection] = useState<Selection>({ kind: 'body' });
+  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [showData, setShowData] = useState(true);
+  const [preview, setPreview] = useState(false);
+  const [dragLabel, setDragLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (value && value !== design) history.reset(normalizeDesign(value).design);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  const sample = useMemo(() => props.sampleData ?? (dataSchema ? makeSampleData(dataSchema) : null), [props.sampleData, dataSchema]);
+  const data = useMemo(() => (showData && sample ? { ...sample, itemPrefixes: sample.itemPrefixes ?? [tokenPrefix] } : null), [showData, sample, tokenPrefix]);
+  const mergeTags = useMemo(() => buildMergeTags(dataSchema, extraTags, tokenPrefix), [dataSchema, extraTags, tokenPrefix]);
+
+  const loaded = useResolvedTheme(themeProp ? null : themes, design.theme);
+  const theme: ResolvedTheme | null = useMemo(() => {
+    if (themeProp) return 'sources' in themeProp ? (themeProp as ResolvedTheme) : resolveTheme(themeProp as ThemeContent, { id: design.theme?.themeId, overrides: design.theme?.overrides });
+    if (loaded.data) return loaded.data;
+    return design.theme || designUsesTokens(design) ? resolveTheme(null, { overrides: design.theme?.overrides }) : null;
+  }, [themeProp, loaded.data, design]);
+  const view = useMemo(() => (theme ? applyTheme(design, theme).design : design), [design, theme]);
+
+  const update = useCallback((fn: (d: EmailDesign) => EmailDesign, mergeKey?: string) => {
+    if (!readOnly) history.set(fn, mergeKey);
+  }, [history, readOnly]);
+
+  useImperativeHandle(ref, () => ({
+    getDesign: () => design,
+    setDesign: (d) => history.reset(normalizeDesign(d).design),
+    exportHtml: (opts) => renderEmailInBrowser(design, { tokenPrefix, customBlocks: renderers, ...(components ? { components } : {}), ...(themes ? { themes } : {}), ...(themeProp ? { theme: themeProp } : {}), ...opts }),
+    undo: history.undo,
+    redo: history.redo,
+  }), [design, history, tokenPrefix, renderers, components, themes, themeProp]);
+
+  const isLocked = useCallback(
+    (id: string) => {
+      if (canLock) return false;
+      for (const r of design.rows) {
+        if (r.id === id) return !!r.locked;
+        for (const c of r.columns) {
+          if (c.id === id) return !!r.locked;
+          const b = c.blocks.find((x) => x.id === id);
+          if (b) return !!(r.locked || b.locked);
+        }
+      }
+      return false;
+    },
+    [design, canLock]
+  );
+
+  // Where a click-to-add block goes: after the selected block, into the selected column, or a new row.
+  const target = (): { columnId: string; index: number } | null => {
+    if (selection.kind === 'block') {
+      const loc = findBlock(design, selection.id);
+      if (loc) return { columnId: loc.column.id, index: loc.blockIndex + 1 };
+    }
+    if (selection.kind === 'column') {
+      const c = findColumn(design, selection.id);
+      if (c) return { columnId: selection.id, index: c.column.blocks.length };
+    }
+    return null;
+  };
+  const rowIndexAfterSelection = () => {
+    if (selection.kind === 'row') return (findRow(design, selection.id)?.index ?? design.rows.length - 1) + 1;
+    if (selection.kind === 'block') {
+      const loc = findBlock(design, selection.id);
+      if (loc) return design.rows.indexOf(loc.row) + 1;
+    }
+    return design.rows.length;
+  };
+
+  const addBlock = (type: BlockType | `custom:${string}`, at?: { columnId: string; index: number } | null) => {
+    let block;
+    if (type.startsWith('custom:')) {
+      const def = customBlocks[type.slice(7)];
+      if (!def) return;
+      block = createBlock('custom', { kind: def.kind, values: JSON.parse(JSON.stringify(def.defaults ?? {})) });
+    } else block = createBlock(type as BlockType);
+    if (at && isLocked(at.columnId)) return;
+    const t = at ?? target();
+    if (t) update((d) => insertBlock(d, t.columnId, t.index, block));
+    else update((d) => insertRow(d, createRow([1], [[block]]), rowIndexAfterSelection()));
+    setSelection({ kind: 'block', id: block.id });
+  };
+  const addRow = (cells: number[], index = rowIndexAfterSelection()) => {
+    const row = createRow(cells);
+    update((d) => insertRow(d, row, index));
+    setSelection({ kind: 'row', id: row.id });
+  };
+  const addGroup = (index = rowIndexAfterSelection()) => {
+    const a = createRow([1]);
+    const b = createRow([1, 1]);
+    let groupId: string | null = null;
+    update((d) => {
+      let next = insertRow(insertRow(d, a, index), b, index + 1);
+      // Rows inserted inside another group would join it; groups don't nest.
+      next = { ...next, rows: next.rows.map((r) => (r.id === a.id || r.id === b.id ? { ...r, group: null } : r)) };
+      const g = groupRows(next, [a.id, b.id]);
+      groupId = g.groupId;
+      return g.design;
+    });
+    setTimeout(() => groupId && setSelection({ kind: 'group', id: groupId }));
+  };
+  const addSaved = (id: string, index = rowIndexAfterSelection()) => {
+    const s = savedRows.find((x) => x.id === id);
+    if (!s) return;
+    const row = cloneWithNewIds(s.row);
+    update((d) => insertRow(d, row, index));
+    setSelection({ kind: 'row', id: row.id });
+  };
+
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor));
+
+  const onDragStart = (e: DragStartEvent) => {
+    const id = String(e.active.id);
+    if (id.startsWith('palette-block:custom:')) setDragLabel(customBlocks[id.slice(21)]?.label ?? 'Block');
+    else if (id.startsWith('palette-block:')) setDragLabel(BLOCK_META[id.slice(14) as BlockType]?.label ?? 'Block');
+    else if (id.startsWith('palette-row:') || id.startsWith('palette-saved-row:')) setDragLabel('Row');
+    else if (id === 'palette-group') setDragLabel('Repeating group');
+    else if (id.startsWith('row:')) setDragLabel('Row');
+    else setDragLabel('Block');
+  };
+
+  const onDragEnd = (e: DragEndEvent) => {
+    setDragLabel(null);
+    const active = String(e.active.id);
+    const over = e.over ? String(e.over.id) : null;
+    if (!over) return;
+    if (over.startsWith('blockslot:')) {
+      const [, columnId, idx] = over.split(':');
+      const index = Number(idx);
+      if (isLocked(columnId)) return;
+      if (active.startsWith('palette-block:')) addBlock(active.slice(14) as BlockType, { columnId, index });
+      else if (active.startsWith('block:')) {
+        const id = active.slice(6);
+        if (isLocked(id)) return;
+        update((d) => moveBlock(d, id, columnId, index));
+        setSelection({ kind: 'block', id });
+      }
+      return;
+    }
+    if (over.startsWith('rowslot:')) {
+      const index = Number(over.slice(8));
+      if (active === 'palette-group') addGroup(index);
+      else if (active.startsWith('palette-row:')) addRow(active.slice(12).split(',').map(Number), index);
+      else if (active.startsWith('palette-saved-row:')) addSaved(active.slice(18), index);
+      else if (active.startsWith('row:')) {
+        if (!isLocked(active.slice(4))) update((d) => moveRow(d, active.slice(4), index));
+      } else if (active.startsWith('palette-block:')) {
+        const row = createRow([1]);
+        update((d) => insertRow(d, row, index));
+        addBlock(active.slice(14) as BlockType, { columnId: row.columns[0].id, index: 0 });
+      } else if (active.startsWith('block:')) {
+        if (isLocked(active.slice(6))) return;
+        // Dropping a block between rows wraps it in a new row.
+        const id = active.slice(6);
+        update((d) => {
+          const loc = findBlock(d, id);
+          if (!loc) return d;
+          return insertRow(removeBlock(d, id), createRow([1], [[loc.block]]), index);
+        });
+      }
+    }
+  };
+
+  // Keyboard: undo / redo / delete selected / escape.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      const typing = el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 'z' && !typing) {
+        e.preventDefault();
+        if (e.shiftKey) history.redo();
+        else history.undo();
+      } else if (mod && e.key.toLowerCase() === 'y' && !typing) {
+        e.preventDefault();
+        history.redo();
+      } else if (mod && !typing && ['c', 'x', 'v', 'd'].includes(e.key.toLowerCase()) && !readOnly) {
+        const k = e.key.toLowerCase();
+        if (k === 'v') {
+          e.preventDefault();
+          const r = pasteClipboard(design, selection);
+          if (r) {
+            update(() => r.design);
+            setSelection(r.selection);
+          }
+          return;
+        }
+        if (selection.kind !== 'block' && selection.kind !== 'row') return;
+        e.preventDefault();
+        if (k === 'c' || k === 'x') copySelection(design, selection);
+        if (k === 'x' && !isLocked(selection.id)) {
+          update((d) => (selection.kind === 'block' ? removeBlock(d, selection.id) : removeRow(d, selection.id)));
+          setSelection({ kind: 'body' });
+        }
+        if (k === 'd' && !isLocked(selection.id)) {
+          copySelection(design, selection);
+          const r = pasteClipboard(design, selection);
+          if (r) {
+            update(() => r.design);
+            setSelection(r.selection);
+          }
+        }
+      } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !typing && !readOnly) {
+        e.preventDefault();
+        const dir = e.key === 'ArrowUp' ? -1 : 1;
+        if (isLocked(selection.kind === 'body' ? '' : selection.id)) return;
+        if (selection.kind === 'row') {
+          const i = design.rows.findIndex((r) => r.id === selection.id);
+          if (i >= 0) update((d) => moveRow(d, selection.id, dir === 1 ? i + 2 : Math.max(0, i - 1)));
+        } else if (selection.kind === 'block') {
+          const loc = findBlock(design, selection.id);
+          if (!loc) return;
+          const i = loc.blockIndex;
+          if (dir === -1 && i === 0) {
+            // Move into the previous row's last column.
+            const ri = design.rows.indexOf(loc.row);
+            const prev = design.rows[ri - 1];
+            if (prev && !isLocked(prev.id)) {
+              const col = prev.columns[prev.columns.length - 1];
+              update((d) => moveBlock(d, selection.id, col.id, col.blocks.length));
+            }
+          } else if (dir === 1 && i === loc.column.blocks.length - 1) {
+            const ri = design.rows.indexOf(loc.row);
+            const next = design.rows[ri + 1];
+            if (next && !isLocked(next.id)) update((d) => moveBlock(d, selection.id, next.columns[0].id, 0));
+          } else update((d) => moveBlock(d, selection.id, loc.column.id, dir === 1 ? i + 2 : i - 1));
+        }
+      } else if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && !readOnly) {
+        if (selection.kind !== 'body' && isLocked(selection.id)) return;
+        if (selection.kind === 'block') {
+          update((d) => removeBlock(d, selection.id));
+          setSelection({ kind: 'body' });
+        } else if (selection.kind === 'row') {
+          update((d) => removeRow(d, selection.id));
+          setSelection({ kind: 'body' });
+        } else if (selection.kind === 'group') {
+          update((d) => removeGroup(d, selection.id));
+          setSelection({ kind: 'body' });
+        }
+      } else if (e.key === 'Escape' && !typing) setSelection({ kind: 'body' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [history, selection, update, readOnly, design, isLocked, components, onEditComponent]);
+
+  const ctx: EditorCtx = {
+    design,
+    update,
+    selection,
+    select: setSelection,
+    device,
+    schema: dataSchema,
+    data,
+    mergeTags,
+    uploadImage: onUploadImage,
+    savedRows,
+    onSaveRow,
+    readOnly,
+    customBlocks,
+    canLock,
+    fonts,
+    isLocked,
+    components,
+    onEditComponent,
+    themes,
+    theme,
+    view,
+  };
+
+  return (
+    <EditorContext.Provider value={ctx}>
+      <div className={`mb-editor${className ? ` ${className}` : ''}`} style={style}>
+        <div className="mb-topbar">
+          <div className="mb-topbar-group">
+            <button type="button" className="mb-btn" onClick={history.undo} disabled={!history.canUndo} title="Undo (Ctrl+Z)">↶ Undo</button>
+            <button type="button" className="mb-btn" onClick={history.redo} disabled={!history.canRedo} title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+          </div>
+          <div className="mb-segmented">
+            <button type="button" className={device === 'desktop' ? 'is-active' : ''} onClick={() => setDevice('desktop')}>🖥 Desktop</button>
+            <button type="button" className={device === 'mobile' ? 'is-active' : ''} onClick={() => setDevice('mobile')}>📱 Mobile</button>
+          </div>
+          <div className="mb-topbar-group">
+            {sample && (
+              <label className="mb-toggle" title="Show sample values on the canvas instead of merge tags">
+                <input type="checkbox" checked={showData} onChange={(e) => setShowData(e.target.checked)} />
+                <span className="mb-toggle-track" />
+                <span>Sample data</span>
+              </label>
+            )}
+            <button type="button" className="mb-btn" onClick={() => setCheckOpen(!checkOpen)} title="Accessibility and quality check">✓ Check</button>
+            <button type="button" className="mb-btn mb-btn-primary" onClick={() => setPreview(true)}>Preview</button>
+            {toolbarExtra}
+          </div>
+        </div>
+        <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragLabel(null)}>
+          <div className="mb-main">
+            {!readOnly && <Sidebar onAddBlock={(t) => addBlock(t)} onAddRow={(c) => addRow(c)} onAddSaved={(id) => addSaved(id)} onAddGroup={() => addGroup()} />}
+            <EditorContext.Provider value={{ ...ctx, design: view }}>
+              <Canvas />
+            </EditorContext.Provider>
+            {checkOpen ? <QualityPanel tokenPrefix={tokenPrefix} knownTags={[...(knownTags ?? []), ...(extraTags ?? []).map((t) => t.value)]} renderers={renderers} onClose={() => setCheckOpen(false)} /> : !readOnly && <Inspector />}
+          </div>
+          <DragOverlay dropAnimation={null}>{dragLabel ? <div className="mb-drag-overlay">{dragLabel}</div> : null}</DragOverlay>
+        </DndContext>
+        {preview && <Preview design={design} theme={theme} data={sample ? { ...sample, itemPrefixes: sample.itemPrefixes ?? [tokenPrefix] } : null} tokenPrefix={tokenPrefix} customBlocks={renderers} onClose={() => setPreview(false)} />}
+      </div>
+    </EditorContext.Provider>
+  );
+});

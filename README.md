@@ -1,0 +1,304 @@
+# mailblocks
+
+An open-source, drag-and-drop email builder for React, with data-bound blocks.
+
+- **JSON design format.** Rows, columns and blocks as plain JSON that you store wherever you like.
+- **Renders to email-safe HTML** with [MJML](https://mjml.io), on the server (Node) or in the browser.
+- **Data blocks.** Bind a block to a record's fields, or repeat a table, list or whole row once per child item, linked record or list value. Filters, sorting, limits and totals are built in.
+- **Display conditions.** Show a row or block only when a field matches a rule.
+- **Merge tags** such as `{{item.name}}` or `{{company.website}}`, in text, links, buttons and image URLs.
+- **Repeating groups.** Repeat several rows together once per item (three rows per product, for example).
+- **Quality check.** Alt text, links, WCAG contrast, image-to-text balance, merge tags and Gmail's 102 KB clip limit.
+- **Countdown timers, dark mode colours, web fonts, plain-text part** and compact HTML out of the box.
+- **Template export.** Output Liquid or Handlebars instead of filled HTML, for teams that send through an ESP.
+- **Plugin blocks and locking.** Add your own block types; lock brand rows so regular users can't change them.
+- **Unlayer importer.** Converts existing Unlayer designs.
+- **Not tied to any data source.** Your app maps its own records (CRM, database, spreadsheet, project tool) to a small, generic item shape.
+
+> Status: early (0.x). The design format may still change before 1.0.
+
+## Install
+
+```bash
+npm install mailblocks
+# the editor also needs React 18 or 19
+npm install react react-dom
+```
+
+## The editor
+
+```tsx
+import { useRef } from 'react';
+import { EmailEditor, type EmailEditorHandle } from 'mailblocks/editor';
+import 'mailblocks/editor/styles.css';
+
+export function TemplateEditor({ design, schema, onSave }) {
+  const ref = useRef<EmailEditorHandle>(null);
+  return (
+    <div style={{ height: '100vh' }}>
+      <EmailEditor
+        ref={ref}
+        value={design}
+        dataSchema={schema}
+        onChange={(d) => console.log('changed', d)}
+        onUploadImage={async (file) => uploadAndReturnUrl(file)}
+        toolbarExtra={<button onClick={() => onSave(ref.current!.getDesign())}>Save</button>}
+      />
+    </div>
+  );
+}
+```
+
+| Prop | What it does |
+| --- | --- |
+| `value` | Initial design. Passing a different design later replaces it and clears undo history. |
+| `onChange(design)` | Called after every change. |
+| `dataSchema` | Fields of the record the email is about. Fills the field, repeater, condition and merge tag pickers. |
+| `sampleData` | Data shown on the canvas and in preview. Defaults to generated sample values. |
+| `mergeTags` | Extra tags for the merge tag menu, e.g. `{ value: 'unsubscribe_url', label: 'Unsubscribe' }`. |
+| `tokenPrefix` | Prefix for item tags. Default `item`, so tags look like `{{item.status}}`. |
+| `onUploadImage(file)` | Upload an image and return its URL. Without it, users paste image URLs. |
+| `savedRows`, `onSaveRow` | Reusable rows (headers, footers). |
+| `readOnly` | View-only canvas. |
+| `toolbarExtra` | Your own buttons in the top bar. |
+| `customBlocks` | Your own block types (see below). |
+| `fonts` | Extra fonts for the font pickers: `{ label, value, url? }`. A `url` adds the web font to the email when chosen. |
+| `canLock` | Whether this user may lock and unlock rows and blocks (default `true`). When `false`, locked content can't be edited, moved, deleted or dropped into. |
+| `knownTags` | Merge tags your send pipeline fills, so the quality check doesn't flag them. |
+
+The ref has `getDesign()`, `setDesign(design)`, `exportHtml(options)`, `undo()` and `redo()`.
+
+**Editor features:** drag and drop from the palette and within the canvas, a Layers tree, copy, cut, paste and duplicate (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D), Alt+↑ / Alt+↓ to move, a Check panel that lists problems and jumps to them, image crop and resize before upload, 1 to 4 column layouts, inline rich text with a merge tag menu, a properties panel for every node, undo and redo (Ctrl+Z, Ctrl+Shift+Z), Delete to remove, desktop and mobile views, a preview that renders the real HTML with its size (Gmail clips at 102 KB), an HTML view to copy, a plain-text view, Liquid and Handlebars template views, and light, dark and inverted previews.
+
+**Blocks:** heading, text, image, button, divider, spacer, social icons, menu, video (thumbnail that links out), static table, HTML, countdown timer, data field, and repeating table or list.
+
+### Custom blocks
+
+```tsx
+const promo: CustomBlockDef = {
+  kind: 'promo-code',
+  label: 'Promo code',
+  icon: '🏷',
+  defaults: { code: 'WELCOME10', note: 'Valid until {{item.close_date}}' },
+  fields: [
+    { key: 'code', label: 'Code', kind: 'text' },
+    { key: 'note', label: 'Note', kind: 'text' },
+  ],
+  // ctx.resolve fills merge tags and escapes the result.
+  toHtml: (v, ctx) => `<div style="border:2px dashed #3b5bdb;padding:16px;text-align:center">
+    <b>${ctx.resolve(v.code)}</b><br>${ctx.resolve(v.note)}</div>`,
+};
+<EmailEditor customBlocks={[promo]} … />
+```
+
+When rendering outside the editor, pass the same renderers: `renderEmail(design, { customBlocks: { 'promo-code': promo } })`.
+
+### Countdown timer
+
+Set **Ends at** to a date-time or a date field (`{{item.close_date}}`) and a time zone. Without an image URL, the timer shows the time left when the email is rendered. For a live, ticking timer, point **Timer image URL** at your own GIF endpoint, with placeholders `{end}`, `{bg}`, `{color}`, `{labelColor}`, `{fontSize}` and `{labels}`.
+
+## Functional API
+
+Every change to a design is a small, pure function in `mailblocks/api`. Each takes `(design, input)`, returns `{ design }` (plus `id` when it creates something), never mutates its input, and throws a `MailblocksError` with a `code` and a readable message on bad input. The editor, an MCP server, a REST API or a script can all call the same functions.
+
+```ts
+import { createDesign, addRow, addBlock, updateBlock, createGroup } from 'mailblocks/api';
+
+let { design } = createDesign({ body: { backgroundColor: '#f4f4f4' } });
+const header = addRow(design, { row: { blocks: [[{ type: 'heading', props: { html: 'Hi {{item.name}}' } }]] } });
+design = header.design;
+const card = addRow(design, { row: { columns: [1, 2], name: 'Product' } });
+design = createGroup(card.design, { rowIds: [card.id], repeat: { source: { kind: 'children' }, limit: 0, moreText: '' } }).design;
+```
+
+| Area | Functions |
+| --- | --- |
+| Design | `createDesign`, `assertValidDesign`, `updateBody`, `getOutline` |
+| Rows | `getRow`, `addRow`, `removeRow`, `replaceRow`, `updateRow`, `moveRow`, `duplicateRow` |
+| Columns | `getColumn`, `addColumn`, `removeColumn`, `replaceColumn`, `updateColumn`, `setColumnWidths`, `moveColumn` |
+| Blocks | `getBlock`, `listBlocks`, `addBlock`, `removeBlock`, `replaceBlock`, `updateBlock`, `moveBlock`, `duplicateBlock`, `blockDefaults` |
+| Groups | `createGroup`, `updateGroup`, `ungroup`, `removeGroup`, `setRowGroup` |
+
+Positions are final indexes: `0`, `'start'`, `'end'` (default), `{ before: id }` or `{ after: id }`. Props are partial and merged over the type's defaults.
+
+**For tools and AI.** The same functions are listed in `OPERATIONS` with snake_case names and Zod input schemas. `runOperation(name, design, input)` validates untrusted input and never throws; `applyOperations(design, steps)` runs a batch all-or-nothing, where `"$1"`, `"$2"` refer to ids created by earlier steps; `operationToolDefs()` returns name, description and JSON Schema for each operation, ready for MCP or function calling. Zod schemas for every block, row, column and the design are exported from `mailblocks/schema` (`validateDesign`, `BlockPropsSchemas`, `DesignSchema`).
+
+## Central components and versions
+
+A linked row stands for a central component and is resolved every time the email renders, so a change to the component reaches every template that follows it. mailblocks stores nothing: you implement `ComponentStore` and `TemplateStore` over your own database or API (`createMemoryLibrary()` is a reference implementation).
+
+- **Versions are immutable.** Saving creates the next version (1, 2, 3...).
+- **Version specs** everywhere: `"latest"`, `3`, `"v3"`, or a tag you set such as `"stable"` or `"black-friday"`. Each linked row says which one it wants, so switching a template to another version is one change.
+- **Slots** mark what a template may override (a headline, an image, a link). Everything else stays central.
+- **Templates are versioned the same way**, with their own tags (e.g. `"production"`).
+
+```ts
+import { insertComponent, setComponentVersion } from 'mailblocks/api';
+import { saveRowsAsComponent, tagComponentVersion, loadTemplate, findComponentUsages } from 'mailblocks/library';
+
+await saveRowsAsComponent(store, design, { rowIds: [footerRowId], componentId: 'brand-footer', name: 'Brand footer', link: true });
+await tagComponentVersion(store, 'brand-footer', 'stable', 'v1');
+let d = insertComponent(design, { componentId: 'brand-footer', version: 'stable' }).design;
+d = setComponentVersion(d, { rowId, version: 'latest' }).design;
+
+const html = await renderEmail(d, { data, components: store });      // result.components lists the versions used
+const { design: ready } = await loadTemplate(store, store, 'welcome', 'production');
+const usages = await findComponentUsages(store, store, 'brand-footer'); // which templates use it, and at which version
+```
+
+| Module | Functions |
+| --- | --- |
+| `mailblocks/api` (pure) | `insertComponent`, `setComponentVersion`, `setComponentVersionEverywhere`, `setComponentOverrides`, `listComponentRefs`, `componentFromRows`, `linkRows`, `detachComponent`, `instantiate` |
+| `mailblocks/library` (your store) | `resolveVersion`, `resolveDesign`, `getComponentAt`, `getTemplateAt`, `publishComponent`, `saveRowsAsComponent`, `tagComponentVersion`, `tagTemplateVersion`, `saveTemplate`, `loadTemplate`, `findComponentUsages`, `detachComponentRow`, `createMemoryLibrary` |
+| `mailblocks/editor` (React) | `useComponents`, `useComponent`, `useComponentVersions`, `useComponentVersion`, `useTemplates`, `useTemplate`, `useTemplateVersions`, `useTemplateVersion`, `useAsync` |
+
+In the editor, pass `components={store}`: the Rows tab lists components to insert as a link or a copy, linked rows show their version, and the panel picks the version, fills slots, detaches, or saves rows as a new component or a new version. `onEditComponent` lets your app open a component for editing.
+
+## Themes
+
+A theme is a versioned JSON file with three layers, stored in your own `ThemeStore` like components:
+
+- **Tokens**: brand values (`color.primary`, `font.heading`, `size.lg`, `space.md`, `radius.md`, `layout.width`). Any style prop can hold a token reference such as `"{color.primary}"` or `"{space.lg} {layout.gutter}"`.
+- **Surfaces**: `default`, `muted`, `inverse`, `brand` (or your own). Rows, columns and groups pick one; blocks inside take its text, heading, link and border colours.
+- **Element styles**: defaults and named variants per level and block type (`row.hero`, `column.card`, `group.cards`, `button.outline`, `heading.h2`, `text.lead`).
+
+For each style prop the first of these wins: the node's own value, its variant, the surface it sits on (colours), the element default. A value still equal to the builder default counts as "not set", so existing designs keep every value they changed. Themes can `extend` another theme, and `dark.color` tokens become the dark-mode CSS.
+
+```ts
+import { publishTheme, tagThemeVersion } from 'mailblocks/library';
+import { setTheme, setThemeOverrides, setVariant, setSurface } from 'mailblocks/api';
+import { renderEmail } from 'mailblocks/render/node';
+
+await publishTheme(store, 'acme', { extends: { themeId: 'agency-base' }, tokens: { color: { primary: '#5b21b6' } } }, { name: 'Acme' });
+await tagThemeVersion(store, 'acme', 'stable', 1);
+
+let d = setTheme(design, { themeId: 'acme', version: 'stable' }).design;
+d = setThemeOverrides(d, { overrides: { color: { primary: '#0f766e' } } }).design; // this template only
+d = setSurface(d, { id: heroRowId, surface: 'brand' }).design;
+d = setVariant(d, { id: buttonId, variant: 'outline' }).design;
+
+const { html, theme } = await renderEmail(d, { themes: store }); // theme = versions used
+```
+
+Also: `applyTheme`, `resolveTheme`, `tokenizeDesign` ("convert to theme"), `validateTheme` and `BASE_THEME` from `mailblocks/theme`; `loadTheme`, `getThemeAt`, `findThemeUsages` from `mailblocks/library`; `useThemes`, `useThemeVersions`, `useResolvedTheme` hooks; registry operations `set_theme`, `set_theme_overrides`, `set_variant`, `set_surface`, `reset_style`, `validate_theme`. Pass `themes={store}` to `<EmailEditor>` for the theme picker, variant and surface pickers and token colour swatches.
+
+## JSON in, HTML out
+
+One request shape for every caller (REST, queue worker, MCP, CLI): a design or stored template, plain JSON data, optional content changes and theme.
+
+```ts
+import { renderJson } from 'mailblocks/render/node';
+
+const r = await renderJson(
+  {
+    template: { id: 'quote', version: 'stable' },
+    data: { item: { name: 'Acme renewal', amount: 12500, close_date: '2026-12-31', lines: [{ name: 'Licence', qty: 10 }] }, globals: { company: { name: 'Acme' } }, locale: 'de-DE' },
+    childrenKey: 'lines',
+    subject: 'Your quote for {{item.name}}',
+    content: { 'b_hero.html': 'Thanks for your order' },
+  },
+  { templates: store, components: store, themes: store }
+);
+// r.html, r.text, r.subject, r.preheader, r.sizeKb, r.versions, r.compatibility, r.warnings
+```
+
+Plain data types are read from a `dataSchema` when given, else guessed (numbers, dates, status `{ label, color }`, people, tags, files, links). `fromPlainData` does the same on its own.
+
+**Client-ready HTML.** The output is table-based (MJML) with `lang`/`dir`, `role="presentation"` tables, `role="article"` wrapper, a title, alt on every image, Outlook (MSO) fixes (DPI, exact line heights, web-font fallback so Outlook never shows Times New Roman, VML row backgrounds), Apple Mail fixes (no auto-reformatting, no auto-linked dates and phone numbers), a preheader with filler so the body doesn't leak into the inbox preview, mobile stacking, and dark-mode CSS for clients that support it.
+
+**Client support check.** `checkClientSupport(html)` from `mailblocks/compat` reports what Outlook (Windows, new, Mac, mobile), Gmail (web, apps), Apple Mail and iOS, Yahoo/AOL, Samsung Email and Thunderbird would drop or change: SVG/WebP/data: images, rgba colours, rounded corners, web fonts, dark mode, flex/grid/position, video, forms, scripts, Gmail's 16 KB style and 102 KB clipping limits, missing alt and lang. The editor's Check panel shows it too.
+
+**Content for AI.** `contentFields(design)` lists every writable piece of content (subject, preheader, headings, text, button labels and links, image URLs and alt, table cells, menu and social links...) with where it sits, a writing hint and a length limit; `contentSchema` / `contentJsonSchema` give a schema for structured output; `setContent` writes it back (rich text sanitised, links checked) and leaves layout and style alone. Registry operations: `get_content_fields`, `get_content_schema`, `set_content`.
+
+## Rendering
+
+```ts
+import { renderEmail } from 'mailblocks/render/node';        // Node, uses mjml
+// import { renderEmailInBrowser } from 'mailblocks/render/browser'; // browser, loads mjml-browser on demand
+
+const { html, warnings, errors, sizeKb } = await renderEmail(design, { data });
+```
+
+`text` holds a plain-text version for the text/plain part. HTML is compacted by default (`compact: false` turns it off).
+
+```ts
+// Liquid or Handlebars instead of filled HTML
+const { html: template } = await renderEmail(design, { templateLanguage: 'liquid' });
+// Shape your data for that template
+import { toTemplateData } from 'mailblocks/render';
+const vars = toTemplateData(data); // fields as <id> (text), <id>_html, <id>_raw, <id>_number
+```
+
+Handlebars output uses the helpers `eq`, `ne`, `contains`, `gt`, `gte`, `lt`, `lte`, `and`, `or` and `not`; register them in your engine.
+
+```ts
+// Quality check
+import { checkDesign } from 'mailblocks/quality';
+const issues = checkDesign(design, { html, schema }); // [{ level, code, message, nodeId }]
+```
+
+Without `data`, merge tags stay in the HTML as `{{tokens}}` and data fields become `{{item.<field>}}`, so you can fill them with your own merge step. With `data`, everything is resolved, including repeaters and conditions. Tags outside the known namespaces (for example `{{unsubscribe_url}}`) are always left in place.
+
+## Data
+
+The renderer reads one item:
+
+```ts
+import type { RenderData } from 'mailblocks';
+
+const data: RenderData = {
+  item: {
+    id: '555',
+    name: 'Acme renewal',
+    url: 'https://crm.example.com/deals/555',
+    fields: {
+      status: { id: 'status', type: 'status', text: 'Proposal sent', label: 'Proposal sent', color: '#fdab3d' },
+      value: { id: 'value', type: 'number', text: '12500', number: 12500 },
+      owner: { id: 'owner', type: 'people', text: 'Dana Lee', people: [{ id: '7', name: 'Dana Lee', email: 'dana@example.com' }] },
+    },
+    children: [/* line items, subtasks: same shape */],
+    related: { contacts: [/* linked records: same shape */] },
+  },
+  globals: { company: { name: 'Acme Inc', website: 'https://acme.example' } },
+  locale: 'en-US',
+  timezone: 'Europe/London',
+};
+```
+
+Field types: `text`, `long_text`, `rich_text`, `number`, `status`, `date`, `datetime`, `date_range`, `time`, `boolean`, `rating`, `progress`, `breakdown`, `email`, `phone`, `link`, `location`, `country`, `color`, `id`, `audit`, `duration`, `people`, `tags`, `files`, `relation`, `lookup`. Each type has a default display (coloured label, chips, stars, progress bar, formatted number or date), which a block can override.
+
+A repeater or repeated row loops over one source:
+
+| Source | Items |
+| --- | --- |
+| `{ kind: 'children' }` | `item.children` |
+| `{ kind: 'related', field }` | `item.related[field]`, or the field's lookup values when the records aren't loaded |
+| `{ kind: 'list', field }` | one entry per person, file, tag or lookup value in a field |
+| `{ kind: 'updates' }` | `item.updates` |
+
+Inside a repeater, `{{item.x}}` reads the current entry, `{{parent.x}}` reads the email's own item and `{{index}}` is the row number.
+
+Older templates can keep their own tag prefix with `itemPrefixes: ['item', 'record']`.
+
+## Unlayer import
+
+```ts
+import { importUnlayerDesign } from 'mailblocks/importers';
+const { design, warnings, stats } = importUnlayerDesign(unlayerJson);
+```
+
+Rows, columns, text, headings, images, buttons, dividers, HTML, social, menus, video and tables are mapped. Anything else becomes an HTML block, and display conditions are reported in `warnings`.
+
+## Development
+
+```bash
+npm install
+npm run dev        # playground at http://localhost:5173
+npm test
+npm run typecheck
+npm run build      # dist/ with ESM, CJS and type definitions
+```
+
+## License
+
+MIT

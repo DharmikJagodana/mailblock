@@ -1,0 +1,543 @@
+{
+  "counters": {
+    "u_column": 4,
+    "u_row": 4,
+    "u_content_image": 1,
+    "u_content_heading": 4,
+    "u_content_text": 2,
+    "u_content_button": 1,
+    "u_content_divider": 2
+  },
+  "body": {
+    "id": "aS7iYukWqX",
+    "rows": [
+      {
+        "id": "p5uwahw02z",
+        "cells": [
+          1
+        ],
+        "columns": [
+          {
+            "id": "pR3S9Sm0qf",
+            "contents": [
+              {
+                "id": "Yj-IerNrzY",
+                "type": "image",
+                "values": {
+                  "containerPadding": "10px",
+                  "anchor": "",
+                  "src": {
+                    "url": "https://storage.googleapis.com/easymails/easymails.baruzotech.com/icons/android-icon-144x144.png",
+                    "width": 144,
+                    "height": 144,
+                    "autoWidth": false,
+                    "maxWidth": "11%"
+                  },
+                  "textAlign": "center",
+                  "altText": "EasyMails logo",
+                  "action": {
+                    "name": "web",
+                    "values": {
+                      "href": "https://easymails.baruzotech.com",
+                      "target": "_blank"
+                    },
+                    "attrs": {
+                      "href": "{{href}}",
+                      "target": "{{target}}"
+                    }
+                  },
+                  "hideDesktop": false,
+                  "displayCondition": null,
+                  "_meta": {
+                    "htmlID": "u_content_image_1",
+                    "htmlClassNames": "u_content_image"
+                  },
+                  "selectable": true,
+                  "draggable": true,
+                  "duplicatable": true,
+                  "deletable": true,
+                  "hideable": true
+                }
+              }
+            ],
+            "values": {
+              "backgroundColor": "",
+              "padding": "0px",
+              "border": {},
+              "borderRadius": "0px",
+              "_meta": {
+                "htmlID": "u_column_2",
+                "htmlClassNames": "u_column"
+              }
+            }
+          }
+        ],
+        "values": {
+          "displayCondition": null,
+          "columns": false,
+          "backgroundColor": "",
+          "columnsBackgroundColor": "#ffcc04",
+          "backgroundImage": {
+            "url": "",
+            "fullWidth": true,
+            "repeat": "no-repeat",
+            "size": "custom",
+            "position": "center"
+          },
+          "padding": "0px",
+          "anchor": "",
+          "hideDesktop": false,
+          "_meta": {
+            "htmlID": "u_row_2",
+            "htmlClassNames": "u_row"
+          },
+          "selectable": true,
+          "draggable": true,
+          "duplicatable": true,
+          "deletable": true,
+          "hideable": true
+        }
+      },
+      {
+        "id": "qXOBCe72we",
+        "cells": [
+          1
+        ],
+        "columns": [
+          {
+            "id": "U3rKUHHDmf",
+            "contents": [
+              {
+                "id": "bpGaIQXPWr",
+                "type": "heading",
+                "values": {
+                  "containerPadding": "100px",
+                  "anchor": "",
+                  "headingType": "h1",
+                  "fontWeight": 700,
+                  "fontSize": "36px",
+                  "color": "#ffffff",
+                  "textAlign": "center",
+                  "lineHeight": "100%",
+                  "linkStyle": {
+                    "inherit": true,
+                    "linkColor": "#0000ee",
+                    "linkHoverColor": "#0000ee",
+                    "linkUnderline": true,
+                    "linkHoverUnderline": true
+                  },
+                  "hideDesktop": false,
+                  "displayCondition": null,
+                  "_meta": {
+                    "htmlID": "u_content_heading_2",
+                    "htmlClassNames": "u_content_heading"
+                  },
+                  "selectable": true,
+                  "draggable": true,
+                  "duplicatable": true,
+                  "deletable": true,
+                  "hideable": true,
+                  "text": "<span><span><span><span><span><span style=\"line-height: 45px;\"><span style=\"line-height: 45px;\"><span style=\"line-height: 45px;\"><span style=\"line-height: 45px;\">Welcome to<br />{{board.name}}<br /></span></span></span></span></span></span></span></span></span>"
+                }
+              }
+            ],
+            "values": {
+              "backgroundColor": "",
+              "padding": "0px",
+              "border": {},
+              "borderRadius": "0px",
+              "_meta": {
+                "htmlID": "u_column_3",
+                "htmlClassNames": "u_column"
+              }
+            }
+          }
+        ],
+        "values": {
+          "displayCondition": null,
+          "columns": false,
+          "backgroundColor": "",
+          "columnsBackgroundColor": "",
+          "backgroundImage": {
+            "url": "https://storage.googleapis.com/assests-buckets-base-repo/assets/file-1713849005569-41178829.png",
+            "fullWidth": false,
+            "repeat": "no-repeat",
+            "size": "custom",
+            "position": "center",
+            "width": 626,
+            "height": 457
+          },
+          "padding": "0px",
+          "anchor": "",
+          "hideDesktop": false,
+          "_meta": {
+            "htmlID": "u_row_3",
+            "htmlClassNames": "u_row"
+          },
+          "selectable": true,
+          "draggable": true,
+          "duplicatable": true,
+          "deletable": true,
+          "hideable": true
+        }
+      },
+      {
+        "id": "vBMPrefO0i",
+        "cells": [
+          1
+        ],
+        "columns": [
+          {
+            "id": "igO8vlqo4i",
+            "contents": [
+              {
+                "id": "IdnUod7v8U",
+                "type": "heading",
+                "values": {
+                  "containerPadding": "10px",
+                  "anchor": "",
+                  "headingType": "h1",
+                  "fontSize": "24px",
+                  "color": "#000000",
+                  "textAlign": "center",
+                  "lineHeight": "140%",
+                  "linkStyle": {
+                    "inherit": true,
+                    "linkColor": "#0000ee",
+                    "linkHoverColor": "#0000ee",
+                    "linkUnderline": true,
+                    "linkHoverUnderline": true
+                  },
+                  "hideDesktop": false,
+                  "displayCondition": null,
+                  "_meta": {
+                    "htmlID": "u_content_heading_3",
+                    "htmlClassNames": "u_content_heading"
+                  },
+                  "selectable": true,
+                  "draggable": true,
+                  "duplicatable": true,
+                  "deletable": true,
+                  "hideable": true,
+                  "text": "<span><span><span><span><span><strong>Hello, {{pulse.name}}</strong></span></span></span></span></span>"
+                }
+              },
+              {
+                "id": "txmuEdzFVI",
+                "type": "text",
+                "values": {
+                  "containerPadding": "10px",
+                  "anchor": "",
+                  "fontSize": "14px",
+                  "color": "#6d6f6d",
+                  "textAlign": "center",
+                  "lineHeight": "140%",
+                  "linkStyle": {
+                    "inherit": true,
+                    "linkColor": "#0000ee",
+                    "linkHoverColor": "#0000ee",
+                    "linkUnderline": true,
+                    "linkHoverUnderline": true
+                  },
+                  "hideDesktop": false,
+                  "displayCondition": null,
+                  "_meta": {
+                    "htmlID": "u_content_text_1",
+                    "htmlClassNames": "u_content_text"
+                  },
+                  "selectable": true,
+                  "draggable": true,
+                  "duplicatable": true,
+                  "deletable": true,
+                  "hideable": true,
+                  "text": "<p style=\"line-height: 140%;\">Thank you for installing the EasyMails app! To learn how to use this app effectively, please refer to the following blog post. It will help you understand and get started with the EasyMails app and its HTML editor.</p>"
+                }
+              },
+              {
+                "id": "TWEKAEhsgu",
+                "type": "button",
+                "values": {
+                  "containerPadding": "10px",
+                  "anchor": "",
+                  "href": {
+                    "name": "web",
+                    "values": {
+                      "href": "https://easymails.baruzotech.com/api/redirect/TmxnfBr6",
+                      "target": "_blank"
+                    },
+                    "attrs": {
+                      "href": "{{href}}",
+                      "target": "{{target}}"
+                    }
+                  },
+                  "buttonColors": {
+                    "color": "#FFFFFF",
+                    "backgroundColor": "#000000",
+                    "hoverColor": "#FFFFFF",
+                    "hoverBackgroundColor": "#3AAEE0"
+                  },
+                  "size": {
+                    "autoWidth": true,
+                    "width": "100%"
+                  },
+                  "fontSize": "14px",
+                  "textAlign": "center",
+                  "lineHeight": "120%",
+                  "padding": "10px 20px",
+                  "border": {},
+                  "borderRadius": "4px",
+                  "hideDesktop": false,
+                  "displayCondition": null,
+                  "_meta": {
+                    "htmlID": "u_content_button_1",
+                    "htmlClassNames": "u_content_button"
+                  },
+                  "selectable": true,
+                  "draggable": true,
+                  "duplicatable": true,
+                  "deletable": true,
+                  "hideable": true,
+                  "text": "<span style=\"line-height: 16.8px;\">Read Blog</span>",
+                  "calculatedWidth": 105,
+                  "calculatedHeight": 37
+                }
+              },
+              {
+                "id": "Zvjt0Km2ND",
+                "type": "divider",
+                "values": {
+                  "width": "100%",
+                  "border": {
+                    "borderTopWidth": "1px",
+                    "borderTopStyle": "solid",
+                    "borderTopColor": "#BBBBBB"
+                  },
+                  "textAlign": "center",
+                  "containerPadding": "10px",
+                  "anchor": "",
+                  "hideDesktop": false,
+                  "displayCondition": null,
+                  "_meta": {
+                    "htmlID": "u_content_divider_1",
+                    "htmlClassNames": "u_content_divider"
+                  },
+                  "selectable": true,
+                  "draggable": true,
+                  "duplicatable": true,
+                  "deletable": true,
+                  "hideable": true
+                }
+              },
+              {
+                "id": "DG964lYx-t",
+                "type": "text",
+                "values": {
+                  "containerPadding": "10px",
+                  "anchor": "",
+                  "fontSize": "14px",
+                  "textAlign": "center",
+                  "lineHeight": "140%",
+                  "linkStyle": {
+                    "inherit": true,
+                    "linkColor": "#0000ee",
+                    "linkHoverColor": "#0000ee",
+                    "linkUnderline": true,
+                    "linkHoverUnderline": true
+                  },
+                  "hideDesktop": false,
+                  "displayCondition": null,
+                  "_meta": {
+                    "htmlID": "u_content_text_2",
+                    "htmlClassNames": "u_content_text"
+                  },
+                  "selectable": true,
+                  "draggable": true,
+                  "duplicatable": true,
+                  "deletable": true,
+                  "hideable": true,
+                  "text": "<p style=\"line-height: 140%;\">If you have any questions, feel free message us at <a rel=\"noopener\" href=\"mailto:EasyMails Support <easymails@baruzotech.com>?subject=Need%20Assistance%20with%20EasyMails%20App%20Integration%20in%20monday.com%20Workspace&body=Hi%20%5BSupport%20Team%5D%2C%0A%0AI%20hope%20you're%20doing%20well.%20I%20recently%20installed%20the%20EasyMails%20app%20and%20I'm%20looking%20to%20integrate%20it%20into%20my%20Monday.com%20workspace.%20However%2C%20I'm%20encountering%20some%20challenges%20with%20the%20setup.%0A%0ACould%20you%20please%20provide%20guidance%20on%20how%20to%20seamlessly%20integrate%20EasyMails%20into%20my%20Monday.com%20workspace%3F%20I'm%20particularly%20interested%20in%20understanding%20how%20to%20use%20the%20app's%20HTML%20editor%20effectively%20within%20Monday.com.%0A%0AAny%20assistance%20or%20resources%20you%20can%20provide%20would%20be%20greatly%20appreciated.%0A%0AThank%20you%20for%20your%20help!\" target=\"_blank\" data-u-link-value=\"eyJuYW1lIjoiZW1haWwiLCJhdHRycyI6eyJocmVmIjoibWFpbHRvOnt7ZW1haWx9fT9zdWJqZWN0PXt7c3ViamVjdH19JmJvZHk9e3tib2R5fX0ifSwidmFsdWVzIjp7ImVtYWlsIjoiRWFzeU1haWxzIFN1cHBvcnQgPGVhc3ltYWlsc0BiYXJ1em90ZWNoLmNvbT4iLCJzdWJqZWN0IjoiTmVlZCBBc3Npc3RhbmNlIHdpdGggRWFzeU1haWxzIEFwcCBJbnRlZ3JhdGlvbiBpbiBtb25kYXkuY29tIFdvcmtzcGFjZSIsImJvZHkiOiJIaSBbU3VwcG9ydCBUZWFtXSxcblxuSSBob3BlIHlvdSdyZSBkb2luZyB3ZWxsLiBJIHJlY2VudGx5IGluc3RhbGxlZCB0aGUgRWFzeU1haWxzIGFwcCBhbmQgSSdtIGxvb2tpbmcgdG8gaW50ZWdyYXRlIGl0IGludG8gbXkgTW9uZGF5LmNvbSB3b3Jrc3BhY2UuIEhvd2V2ZXIsIEknbSBlbmNvdW50ZXJpbmcgc29tZSBjaGFsbGVuZ2VzIHdpdGggdGhlIHNldHVwLlxuXG5Db3VsZCB5b3UgcGxlYXNlIHByb3ZpZGUgZ3VpZGFuY2Ugb24gaG93IHRvIHNlYW1sZXNzbHkgaW50ZWdyYXRlIEVhc3lNYWlscyBpbnRvIG15IE1vbmRheS5jb20gd29ya3NwYWNlPyBJJ20gcGFydGljdWxhcmx5IGludGVyZXN0ZWQgaW4gdW5kZXJzdGFuZGluZyBob3cgdG8gdXNlIHRoZSBhcHAncyBIVE1MIGVkaXRvciBlZmZlY3RpdmVseSB3aXRoaW4gTW9uZGF5LmNvbS5cblxuQW55IGFzc2lzdGFuY2Ugb3IgcmVzb3VyY2VzIHlvdSBjYW4gcHJvdmlkZSB3b3VsZCBiZSBncmVhdGx5IGFwcHJlY2lhdGVkLlxuXG5UaGFuayB5b3UgZm9yIHlvdXIgaGVscCEifX0=\">easymails@baruzotech.com</a></p>"
+                }
+              }
+            ],
+            "values": {
+              "backgroundColor": "",
+              "padding": "0px",
+              "border": {},
+              "borderRadius": "0px",
+              "_meta": {
+                "htmlID": "u_column_1",
+                "htmlClassNames": "u_column"
+              }
+            }
+          }
+        ],
+        "values": {
+          "displayCondition": null,
+          "columns": false,
+          "backgroundColor": "",
+          "columnsBackgroundColor": "#ffffff",
+          "backgroundImage": {
+            "url": "",
+            "fullWidth": true,
+            "repeat": "no-repeat",
+            "size": "custom",
+            "position": "center",
+            "customPosition": [
+              "50%",
+              "50%"
+            ]
+          },
+          "padding": "0px",
+          "anchor": "",
+          "hideDesktop": false,
+          "_meta": {
+            "htmlID": "u_row_1",
+            "htmlClassNames": "u_row"
+          },
+          "selectable": true,
+          "draggable": true,
+          "duplicatable": true,
+          "deletable": true,
+          "hideable": true
+        }
+      },
+      {
+        "id": "zohHC7j_KC",
+        "cells": [
+          1
+        ],
+        "columns": [
+          {
+            "id": "vPeLuG_qEr",
+            "contents": [
+              {
+                "id": "5RzcUrNbol",
+                "type": "heading",
+                "values": {
+                  "containerPadding": "10px",
+                  "anchor": "",
+                  "headingType": "h4",
+                  "fontSize": "16px",
+                  "color": "#ffffff",
+                  "textAlign": "center",
+                  "lineHeight": "140%",
+                  "linkStyle": {
+                    "inherit": true,
+                    "linkColor": "#0000ee",
+                    "linkHoverColor": "#0000ee",
+                    "linkUnderline": true,
+                    "linkHoverUnderline": true
+                  },
+                  "hideDesktop": false,
+                  "displayCondition": null,
+                  "_meta": {
+                    "htmlID": "u_content_heading_4",
+                    "htmlClassNames": "u_content_heading"
+                  },
+                  "selectable": true,
+                  "draggable": true,
+                  "duplicatable": true,
+                  "deletable": true,
+                  "hideable": true,
+                  "text": "<span><span><span><span><span><span><span><span><span>© EasyMails</span></span></span></span></span></span></span></span></span>"
+                }
+              }
+            ],
+            "values": {
+              "backgroundColor": "",
+              "padding": "0px",
+              "border": {},
+              "borderRadius": "0px",
+              "_meta": {
+                "htmlID": "u_column_4",
+                "htmlClassNames": "u_column"
+              }
+            }
+          }
+        ],
+        "values": {
+          "displayCondition": null,
+          "columns": false,
+          "backgroundColor": "",
+          "columnsBackgroundColor": "#000000",
+          "backgroundImage": {
+            "url": "",
+            "fullWidth": true,
+            "repeat": "no-repeat",
+            "size": "custom",
+            "position": "center"
+          },
+          "padding": "0px",
+          "anchor": "",
+          "hideDesktop": false,
+          "_meta": {
+            "htmlID": "u_row_4",
+            "htmlClassNames": "u_row"
+          },
+          "selectable": true,
+          "draggable": true,
+          "duplicatable": true,
+          "deletable": true,
+          "hideable": true
+        }
+      }
+    ],
+    "headers": [],
+    "footers": [],
+    "values": {
+      "popupPosition": "center",
+      "popupWidth": "600px",
+      "popupHeight": "auto",
+      "borderRadius": "10px",
+      "contentAlign": "center",
+      "contentVerticalAlign": "center",
+      "contentWidth": "500px",
+      "fontFamily": {
+        "label": "Arial",
+        "value": "arial,helvetica,sans-serif"
+      },
+      "textColor": "#000000",
+      "popupBackgroundColor": "#FFFFFF",
+      "popupBackgroundImage": {
+        "url": "",
+        "fullWidth": true,
+        "repeat": "no-repeat",
+        "size": "cover",
+        "position": "center"
+      },
+      "popupOverlay_backgroundColor": "rgba(0, 0, 0, 0.1)",
+      "popupCloseButton_position": "top-right",
+      "popupCloseButton_backgroundColor": "#DDDDDD",
+      "popupCloseButton_iconColor": "#000000",
+      "popupCloseButton_borderRadius": "0px",
+      "popupCloseButton_margin": "0px",
+      "popupCloseButton_action": {
+        "name": "close_popup",
+        "attrs": {
+          "onClick": "document.querySelector('.u-popup-container').style.display = 'none';"
+        }
+      },
+      "backgroundColor": "#e7e7e7",
+      "preheaderText": "",
+      "linkStyle": {
+        "body": true,
+        "linkColor": "#0000ee",
+        "linkHoverColor": "#0000ee",
+        "linkUnderline": true,
+        "linkHoverUnderline": true
+      },
+      "backgroundImage": {
+        "url": "",
+        "fullWidth": true,
+        "repeat": "no-repeat",
+        "size": "custom",
+        "position": "center"
+      },
+      "_meta": {
+        "htmlID": "u_body",
+        "htmlClassNames": "u_body"
+      }
+    }
+  },
+  "schemaVersion": 16
+}
