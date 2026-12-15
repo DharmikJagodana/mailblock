@@ -47,6 +47,8 @@ export function normalizeDesign(input: unknown): { design: EmailDesign; warnings
     }),
     ...(raw.meta ? { meta: raw.meta } : {}),
     ...(raw.theme && typeof raw.theme === 'object' && raw.theme.themeId ? { theme: raw.theme } : {}),
+    ...(raw.translations && typeof raw.translations === 'object' && Object.keys(raw.translations).length ? { translations: normalizeTranslations(raw.translations) } : {}),
+    ...(raw.contract && typeof raw.contract === 'object' && raw.contract.fields && typeof raw.contract.fields === 'object' ? { contract: { fields: { ...raw.contract.fields } } } : {}),
   };
   if (raw.groups && typeof raw.groups === 'object') {
     design.groups = {};
@@ -57,4 +59,16 @@ export function normalizeDesign(input: unknown): { design: EmailDesign; warnings
   // Drop group ids that point nowhere.
   design.rows = design.rows.map((r) => (r.group && !design.groups?.[r.group] ? { ...r, group: null } : r));
   return { design, warnings };
+}
+
+/** Keep language versions that have the expected shape; each entry is { text, source }. */
+function normalizeTranslations(raw: Record<string, any>): NonNullable<EmailDesign['translations']> {
+  const out: NonNullable<EmailDesign['translations']> = {};
+  for (const [code, v] of Object.entries(raw)) {
+    if (!v || typeof v !== 'object') continue;
+    const content: Record<string, { text: unknown; source: unknown }> = {};
+    for (const [k, t] of Object.entries<any>(v.content ?? {})) if (t && typeof t === 'object' && 'text' in t) content[k] = { text: t.text, source: t.source };
+    out[code] = { content, ...(typeof v.name === 'string' ? { name: v.name } : {}), ...(v.direction === 'rtl' || v.direction === 'ltr' ? { direction: v.direction } : {}) };
+  }
+  return out;
 }

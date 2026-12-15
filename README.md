@@ -69,7 +69,7 @@ export function TemplateEditor({ design, schema, theme }) {
 | `onSelectionChange(selection)` | Called when the user selects the body, a row, column, group or block. |
 | `viewport`, `defaultViewport`, `onViewportChange` | Canvas width: `'desktop'` (the email's width), `'mobile'` (375px) or `{ width: 820 }`. Below 480px the canvas shows the mobile layout (stacked columns, mobile-only blocks). `viewport` makes it controlled. |
 | `toolbar` | Which built-in top bar controls to show: `{ history, viewport, sampleData, check, preview }`, each `true` by default. `false` hides the bar, so your app can drive everything through the ref. |
-| `toolbarExtra` | Your own controls on the right of the top bar. |
+| `toolbarExtra` | Your own controls, on the left of the top bar. Keep them compact: `ToolbarMenu` (exported) puts several controls behind one button. |
 | `dataSchema` | Fields of the record the email is about. Fills the field, repeater, condition and merge tag pickers. |
 | `sampleData` | Data shown on the canvas and in preview. Defaults to generated sample values. |
 | `mergeTags` | Extra tags for the merge tag menu, e.g. `{ value: 'unsubscribe_url', label: 'Unsubscribe' }`. |
@@ -97,11 +97,11 @@ export function TemplateEditor({ design, schema, theme }) {
 | `undo()`, `redo()`, `canUndo()`, `canRedo()`, `clearHistory()` | History. |
 | `getViewport()`, `setViewport(viewport)` | Desktop, mobile or a custom width. |
 | `getSelection()`, `select(selection)` | Selection. |
-| `openPreview()`, `closePreview()`, `openCheck()`, `closeCheck()` | The preview (HTML, plain text, dark mode) and the check panel. |
+| `openCheck()`, `closeCheck()` | The check panel. |
 
 The same work is available without React: `exportJson`, `importJson` (from a string or an object, repairs old shapes and reports problems), `renderEmail` / `renderEmailInBrowser` with `{ theme }` and the functional API.
 
-**Editor features:** undo and redo, desktop, mobile and custom-width views, drag and drop from the palette and within the canvas, a Layers tree, copy, cut, paste and duplicate (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D), Alt+↑ / Alt+↓ to move, a Check panel that lists problems and jumps to them, image crop and resize before upload, 1 to 4 column layouts, inline rich text with a merge tag menu, a properties panel for every node, keyboard undo and redo (Ctrl+Z, Ctrl+Shift+Z), Delete to remove, a preview that renders the real HTML with its size (Gmail clips at 102 KB), an HTML view to copy, a plain-text view, Liquid and Handlebars template views, and light, dark and inverted previews. Empty emails open on a starter screen, the palette has a search box (`/`), `?` lists every shortcut, and with a `versions` source the History panel compares any saved version side by side and restores it.
+**Editor features:** undo and redo, desktop, mobile and custom-width views, drag and drop from the palette and within the canvas, a Layers tree, copy, cut, paste and duplicate (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D), Alt+↑ / Alt+↓ to move, a Check panel that lists problems and jumps to them, image crop and resize before upload, 1 to 4 column layouts, inline rich text with a merge tag menu, a properties panel for every node, keyboard undo and redo (Ctrl+Z, Ctrl+Shift+Z), Delete to remove, problem markers on the blocks with one-click fixes, and a light, dark or compact editor look. `EmailPreview` (exported) renders the real HTML with its size (Gmail clips at 102 KB), plain text, Liquid and Handlebars views, and light, dark and inverted previews, for your app's own Preview button. Empty emails open on a starter screen, the palette has a search box (`/`), `?` lists every shortcut. `HistoryPanel` (exported) compares any saved version side by side, for your app's own History screen.
 
 **Keyboard and accessibility:** every block on the canvas can be reached with Tab. Arrow ↑ / ↓ moves between blocks, Enter edits (text on the canvas, anything else in the inspector), Escape leaves text editing, and Delete removes the focused block. Links inside the email stay out of the Tab order. Adding, deleting, undoing and redoing are announced to screen readers; a deleted block shows an Undo toast, and a new block scrolls into view and flashes. On narrow screens the side panels open as dialogs that hold focus until closed. Touch drags start after a short press, so swipes still scroll. On phones the panels are bottom sheets you swipe down to close, with a Done bar above the keyboard while typing. The editor's colour tokens meet WCAG AA contrast in light and dark.
 
@@ -244,6 +244,8 @@ Plain data types are read from a `dataSchema` when given, else guessed (numbers,
 **Client support check.** `checkClientSupport(html)` from `@mailblock/core/compat` reports what Outlook (Windows, new, Mac, mobile), Gmail (web, apps), Apple Mail and iOS, Yahoo/AOL, Samsung Email and Thunderbird would drop or change: SVG/WebP/data: images, rgba colours, rounded corners, web fonts, dark mode, flex/grid/position, video, forms, scripts, Gmail's 16 KB style and 102 KB clipping limits, missing alt and lang. The editor's Check panel shows it too.
 
 **Content for AI.** `contentFields(design)` lists every writable piece of content (subject, preheader, headings, text, button labels and links, image URLs and alt, table cells, menu and social links...) with where it sits, a writing hint and a length limit; `contentSchema` / `contentJsonSchema` give a schema for structured output; `setContent` writes it back (rich text sanitised, links checked) and leaves layout and style alone. Registry operations: `get_content_fields`, `get_content_schema`, `set_content`.
+
+**Languages and data contracts.** One email holds several language versions (`addLanguage`, `setTranslation`, `renderEmail(d, { language: 'de' })`); translations made from older text show as out of date, and right-to-left languages flip. `dataContract(design)` lists the data a template needs, `contractJsonSchema` turns it into JSON Schema, and `validateData` (or `renderJson` with `checkData: 'strict'`) catches missing values before a send. The editor has a Languages panel with translate-on-canvas and a "Data this email needs" panel. See [docs/guide/languages.md](docs/guide/languages.md).
 
 ## Rendering
 

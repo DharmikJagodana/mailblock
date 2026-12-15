@@ -26,6 +26,21 @@ export function issueLocation(design: EmailDesign, issue: Pick<Issue, 'nodeId' |
   return t('Email settings');
 }
 
+/** Apply an issue's one-click fix: a patch to the block or body, or removing the row or block. */
+export function applyIssueFix(i: Issue, update: (fn: (d: EmailDesign) => EmailDesign) => void, select: (s: { kind: 'body' }) => void) {
+  const f = i.fix;
+  if (!f) return;
+  if (f.patch && i.nodeKind === 'body') return update((d) => updateBody(d, f.patch as Partial<BodyProps>));
+  if (!i.nodeId) return;
+  if (f.remove) {
+    update((d) => (i.nodeKind === 'row' ? removeRow(d, i.nodeId!) : removeBlock(d, i.nodeId!)));
+    select({ kind: 'body' });
+  } else if (f.patch && i.nodeKind === 'block') update((d) => updateBlockProps(d, i.nodeId!, f.patch!));
+}
+
+/** The field in Email or block settings that fixes an issue, and the button text. */
+export const ISSUE_FIELDS: Partial<Record<Issue['code'], [field: string, button: string]>> = { 'image-alt': ['Alt text', 'Add alt text'], preheader: ['Preheader', 'Add preheader'], lang: ['Language', 'Choose language'] };
+
 export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { onClose: () => void; tokenPrefix: string; knownTags: string[]; renderers: Record<string, CustomBlockRenderer> }) {
   const t = useT();
   const icon = useIcon();
@@ -55,22 +70,13 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
     else select({ kind: 'body' });
     if (i.nodeId) document.querySelector(`.mb-canvas [data-node-id="${i.nodeId}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
-  const applyFix = (i: Issue) => {
-    const f = i.fix;
-    if (!f) return;
-    if (f.patch && i.nodeKind === 'body') return update((d) => updateBody(d, f.patch as Partial<BodyProps>));
-    if (!i.nodeId) return;
-    if (f.remove) {
-      update((d) => (i.nodeKind === 'row' ? removeRow(d, i.nodeId!) : removeBlock(d, i.nodeId!)));
-      select({ kind: 'body' });
-    } else if (f.patch && i.nodeKind === 'block') update((d) => updateBlockProps(d, i.nodeId!, f.patch!));
-  };
+  const applyFix = (i: Issue) => applyIssueFix(i, update, select);
   /** Jump to the field that fixes it: alt text, preheader. */
   const focusField = (i: Issue, label: string) => {
     show(i);
     setTimeout(() => document.querySelector<HTMLElement>(`.mb-inspector [data-mb-field="${label}"] input, .mb-inspector [data-mb-field="${label}"] textarea`)?.focus(), 120);
   };
-  const FIELDS: Partial<Record<Issue['code'], [field: string, button: string]>> = { 'image-alt': ['Alt text', 'Add alt text'], preheader: ['Preheader', 'Add preheader'], lang: ['Language', 'Choose language'] };
+  const FIELDS = ISSUE_FIELDS;
   const field = (i: Issue) => FIELDS[i.code]?.[0] ?? null;
   const plural = (n: number, one: string, many: string) => t(n === 1 ? one : many, { n });
 

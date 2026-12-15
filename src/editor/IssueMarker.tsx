@@ -1,0 +1,60 @@
+/**
+ * A problem marker on a row or block in the canvas: a small red or amber dot.
+ * Clicking it shows what's wrong with a one-click fix, or a button that jumps
+ * to the setting that fixes it.
+ */
+import React from 'react';
+import { useEditor } from './context';
+import { useIcon, useT } from './config';
+import { applyIssueFix, ISSUE_FIELDS } from './QualityPanel';
+
+export function IssueMarker({ nodeId, kind }: { nodeId: string; kind: 'row' | 'block' }) {
+  const t = useT();
+  const icon = useIcon();
+  const { issues, openIssue, setOpenIssue, update, select, linked, readOnly } = useEditor();
+  const list = issues?.get(nodeId);
+  if (!list?.length || linked || !setOpenIssue) return null;
+  const level = list.some((i) => i.level === 'error') ? 'error' : 'warning';
+  const open = openIssue === nodeId;
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const focusField = (field: string) => {
+    select(kind === 'row' ? { kind: 'row', id: nodeId } : { kind: 'block', id: nodeId });
+    setOpenIssue(null);
+    setTimeout(() => document.querySelector<HTMLElement>(`.mb-inspector [data-mb-field="${field}"] input, .mb-inspector [data-mb-field="${field}"] textarea`)?.focus(), 120);
+  };
+  return (
+    <div className={`mb-issue-marker is-${level}${open ? ' is-open' : ''}`} onClick={stop} onPointerDown={stop}>
+      <button
+        type="button"
+        className="mb-issue-dot"
+        aria-expanded={open}
+        aria-label={t(list.length === 1 ? '1 problem here' : '{n} problems here', { n: list.length })}
+        title={list[0].message}
+        onClick={() => setOpenIssue(open ? null : nodeId)}
+      >
+        {list.length > 1 ? list.length : '!'}
+      </button>
+      {open && (
+        <div className="mb-issue-pop" role="dialog" aria-label={t('Problems')} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setOpenIssue(null))}>
+          {list.map((i, k) => {
+            const field = ISSUE_FIELDS[i.code];
+            return (
+              <div key={k} className={`mb-issue-pop-item is-${i.level}`}>
+                <span className={`mb-issue-icon is-${i.level}`}>{icon(i.level)}</span>
+                <div className="mb-issue-pop-body">
+                  <span>{i.message}</span>
+                  {!readOnly && (i.fix || field) && (
+                    <div className="mb-issue-actions">
+                      {i.fix && <button type="button" className="mb-btn mb-btn-primary" onClick={() => { applyIssueFix(i, update, select); setOpenIssue(null); }}>{t(i.fix.label)}</button>}
+                      {field && <button type="button" className="mb-btn" onClick={() => focusField(field[0])}>{t(field[1])}</button>}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

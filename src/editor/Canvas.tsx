@@ -1,3 +1,4 @@
+import { IssueMarker } from './IssueMarker';
 import React from 'react';
 import { useDndMonitor, useDraggable, useDroppable } from '@dnd-kit/core';
 import { duplicateBlock, duplicateRow, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow, rowRuns, RowRun, ungroup } from '../schema/ops';
@@ -231,6 +232,7 @@ function PlainRowView({ row, index }: { row: Row; index: number }) {
         select({ kind: 'row', id: row.id });
       }}
     >
+      <IssueMarker nodeId={row.id} kind="row" />
       <div className="mb-row-badges">
         {row.repeat && <span className="mb-badge mb-badge-data">{t('Repeats per item')}</span>}
         {row.condition?.rules?.length ? <span className="mb-badge">{t('Conditional')}</span> : null}
@@ -417,6 +419,7 @@ function BlockWrapper({ block }: { block: Block }) {
         if (!selected) select({ kind: 'block', id: block.id });
       }}
     >
+      <IssueMarker nodeId={block.id} kind="block" />
       {(conditional || block.hideOn || block.locked) && (
         <div className="mb-block-badges">
           {conditional && <span className="mb-badge">{t('Conditional')}</span>}

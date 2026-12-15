@@ -1,3 +1,4 @@
+import type { Issue } from '../quality/check';
 import { createContext, useContext } from 'react';
 import type { DataSchema, RenderData } from '../data/types';
 import type { EmailDesign, RepeatSpec } from '../schema/types';
@@ -95,6 +96,13 @@ export interface EditorCtx {
   theme: ResolvedTheme | null;
   /** The design with the theme applied: what the canvas draws. Same ids as `design`. */
   view: EmailDesign;
+  /** Problems by row or block id, for the markers on the canvas. */
+  issues?: Map<string, Issue[]>;
+  /** The marker whose details are open. */
+  openIssue?: string | null;
+  setOpenIssue?: (id: string | null) => void;
+  /** The subject line when your app passes one (the editor never stores it). */
+  subject?: { value: string; onChange?: (subject: string) => void };
 }
 
 export const EditorContext = createContext<EditorCtx | null>(null);

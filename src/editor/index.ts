@@ -14,3 +14,6 @@ export { HistoryPanel, ChangeList, templateVersions } from './VersionHistory';
 export type { VersionSource } from './VersionHistory';
 export { editorShortcuts, ShortcutsDialog } from './Shortcuts';
 export type { ShortcutGroup } from './Shortcuts';
+export { ToolbarMenu } from './Menu';
+export type { ToolbarMenuItem } from './Menu';
+export { Preview as EmailPreview } from './Preview';

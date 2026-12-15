@@ -7,6 +7,9 @@
  */
 import { z } from 'zod';
 import { setContent } from '../api/content';
+import { localizeDesign } from '../api/translations';
+import { MailblocksError } from '../api/functions';
+import { validateData, type DataIssue } from '../data/contract';
 import { checkClientSupport, CompatReport } from '../compat';
 import { fromPlainData, isRenderData, PlainData } from '../data/plain';
 import type { DataSchema, RenderData } from '../data/types';
@@ -35,7 +38,9 @@ export const RenderRequestSchema = z
     content: z.record(z.string(), z.unknown()).optional().describe('Content changes by key (see get_content_fields), applied before rendering'),
     theme: z.union([ThemeRefSchema, ThemeContentSchema]).optional().describe('Use this theme: a stored one ({ themeId, version }) or theme JSON'),
     subject: z.string().optional().describe('Subject line; merge tags allowed. Default: the design\'s subject'),
-    lang: z.string().optional().describe('Language of the email, e.g. "en", "de". Default: data locale, else "en"'),
+    lang: z.string().optional().describe('html lang attribute, e.g. "en", "de". Default: the language rendered, then data locale, else "en"'),
+    language: z.string().optional().describe('Render this language version of the email (see list_languages), e.g. "de". Default: the main language'),
+    checkData: z.enum(['off', 'warn', 'strict']).optional().describe('Check data against what the template needs: "warn" (default when data is given) lists problems in dataIssues; "strict" also fails the render on missing required values'),
     output: z
       .strictObject({
         text: z.boolean().optional().describe('Plain-text part (default true)'),
@@ -76,6 +81,8 @@ export interface RenderResponse {
   compatibility?: CompatReport;
   /** Content fields that were written, with any warnings about them. */
   contentWarnings: { key: string; message: string }[];
+  /** Data checked against what the template needs (missing required values, wrong kinds of value). */
+  dataIssues?: DataIssue[];
   warnings: string[];
   errors: string[];
 }
@@ -93,6 +100,10 @@ export async function renderRequestWith(compile: MjmlCompiler, input: unknown, e
     template = { id: tv.templateId, version: tv.version };
   } else throw new Error('Give a design or a template.');
 
+  if (req.language) {
+    if (!design.translations?.[req.language] && req.language !== (design.body.lang || 'en')) throw new MailblocksError('not_found', `This email has no "${req.language}" version.`);
+    design = localizeDesign(design, req.language);
+  }
   let contentWarnings: RenderResponse['contentWarnings'] = [];
   if (req.content) {
     const r = setContent(design, { content: req.content });
@@ -107,6 +118,9 @@ export async function renderRequestWith(compile: MjmlCompiler, input: unknown, e
   let data: RenderData | null = null;
   if (req.data) data = isRenderData(req.data) ? (req.data as unknown as RenderData) : fromPlainData(req.data as unknown as PlainData, { schema: (req.dataSchema as DataSchema) ?? null, childrenKey: req.childrenKey });
 
+  const checkMode = req.checkData ?? (data ? 'warn' : 'off');
+  const dataIssues = checkMode !== 'off' && data ? validateData(design, data, { schema: (req.dataSchema as DataSchema) ?? null, tokenPrefix: env.tokenPrefix }).issues : undefined;
+  const dataErrors = checkMode === 'strict' ? (dataIssues ?? []).filter((i) => i.level === 'error').map((i) => i.message) : [];
   const out = req.output ?? {};
   const result = await renderWith(compile, design, {
     data,
@@ -122,7 +136,7 @@ export async function renderRequestWith(compile: MjmlCompiler, input: unknown, e
   });
   const subject = subjectOf(req.subject ?? (design.meta?.subject as string) ?? '', data);
   return {
-    ok: result.errors.length === 0,
+    ok: result.errors.length === 0 && dataErrors.length === 0,
     subject,
     preheader: data ? replaceTokensText(design.body.preheader ?? '', rootScope(data)) : design.body.preheader ?? '',
     html: result.html,
@@ -132,8 +146,9 @@ export async function renderRequestWith(compile: MjmlCompiler, input: unknown, e
     versions: { ...(template ? { template } : {}), components: result.components, theme: result.theme },
     ...(out.compatibility === false ? {} : { compatibility: checkClientSupport(result.html, design) }),
     contentWarnings,
+    ...(dataIssues ? { dataIssues } : {}),
     warnings: result.warnings,
-    errors: result.errors,
+    errors: [...dataErrors, ...result.errors],
   };
 }
 

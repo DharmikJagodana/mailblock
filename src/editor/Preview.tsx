@@ -5,7 +5,8 @@ import type { CustomBlockRenderer } from '../render/toMjml';
 import type { TemplateLanguage } from '../render/template';
 import type { RenderData } from '../data/types';
 import type { EmailDesign } from '../schema/types';
-import { useEditor } from './context';
+import { EditorContext } from './context';
+import type { ComponentSource } from '../library/types';
 import { useIcon, useT } from './config';
 import type { ResolvedTheme } from '../theme/types';
 
@@ -30,11 +31,14 @@ export function Preview({
   customBlocks,
   onClose,
   theme: emailTheme = null,
+  components: componentsProp,
 }: {
+  /** Your component store, for designs with linked components (inside the editor it uses the editor's). */
+  components?: ComponentSource | null;
   design: EmailDesign;
   /** The theme to render with (already loaded). */
   theme?: ResolvedTheme | null;
-  data: RenderData | null;
+  data?: RenderData | null;
   tokenPrefix?: string;
   customBlocks?: Record<string, CustomBlockRenderer>;
   onClose: () => void;
@@ -42,7 +46,8 @@ export function Preview({
   const t = useT();
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [theme, setTheme] = useState<Theme>('light');
-  const { components } = useEditor();
+  const components = componentsProp ?? React.useContext(EditorContext)?.components ?? null;
+  data = data ?? null;
   const [withData, setWithData] = useState(!!data);
   const [result, setResult] = useState<RenderResult | null>(null);
   const [error, setError] = useState('');
@@ -89,7 +94,7 @@ export function Preview({
   const copyText = tab === 'html' ? result?.html : tab === 'text' ? result?.text : tab === 'template' ? template?.html : undefined;
 
   return (
-    <div className="mb-modal" role="dialog" aria-modal="true" aria-label={t('Preview')} onClick={onClose}>
+    <div className="mb-modal mb-scope" role="dialog" aria-modal="true" aria-label={t('Preview')} onClick={onClose}>
       <div className="mb-modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="mb-modal-head">
           <div className="mb-segmented">

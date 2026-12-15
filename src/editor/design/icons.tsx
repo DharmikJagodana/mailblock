@@ -69,5 +69,10 @@ export const SVG_ICONS = {
   keyboard: svg('keyboard', <><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" /></>),
   history: svg('history', <><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v4h4" /><path d="M12 8v4l3 2" /></>),
   search: svg('search', <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>),
+  globe: svg('globe', <><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3a14 14 0 0 1 0 18" /><path d="M12 3a14 14 0 0 0 0 18" /></>),
+  dataContract: svg('dataContract', <><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6" /><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6" /></>),
+  more: svg('more', <><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none" /></>),
+  chevronDown: svg('chevronDown', <path d="m7 10 5 5 5-5" />),
+  sampleData: svg('sampleData', <><path d="M8 4H7a2 2 0 0 0-2 2v3.5L3.5 12 5 14.5V18a2 2 0 0 0 2 2h1" /><path d="M16 4h1a2 2 0 0 1 2 2v3.5l1.5 2.5-1.5 2.5V18a2 2 0 0 1-2 2h-1" /><circle cx="12" cy="12" r="1.6" /></>),
   close: svg('close', <><path d="M6 6l12 12" /><path d="M18 6 6 18" /></>),
 } as const;

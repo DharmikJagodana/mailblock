@@ -1,14 +1,35 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CustomBlockDef, EmailEditor, EmailEditorHandle, FontOption, SavedRow, templateVersions } from '../src/editor';
+import { CustomBlockDef, EmailEditor, EmailEditorHandle, EmailPreview, FontOption, HistoryPanel, SavedRow, templateVersions, ToolbarMenu } from '../src/editor';
+import { renderEmailInBrowser } from '../src/render/browser';
 import { createDesign } from '../src/schema/defaults';
 import '../src/editor/styles.css';
 import type { EmailDesign } from '../src/schema/types';
 import { dealSchema, renderData } from '../test/fixtures/deal';
 import { demoDesign } from './demo';
 import { demoLibrary } from './library';
+import { addLanguage, setTranslation, translatableFields } from '../src/api/translations';
 
-const KEY = 'mailblocks-playground-design-v3';
+/** A German version with some fields translated, to show the Languages panel (the rest shows as to do). */
+const GERMAN: Record<string, string> = {
+  'Your quote is ready': 'Ihr Angebot ist fertig',
+  'Review and sign': 'Prüfen und unterschreiben',
+  'Line items': 'Positionen',
+  'Your contacts': 'Ihre Ansprechpartner',
+  'Your quote for {{item.name}} is ready': 'Ihr Angebot für {{item.name}} ist fertig',
+};
+function withGerman(d: EmailDesign): EmailDesign {
+  if (d.translations?.de) return d;
+  let out = addLanguage(d, { language: 'de', name: 'Deutsch' }).design;
+  const content: Record<string, string> = {};
+  for (const f of translatableFields(out)) {
+    const text = typeof f.value === 'string' ? f.value.replace(/<[^>]+>/g, '') : '';
+    if (GERMAN[text]) content[f.key] = typeof f.value === 'string' && f.value.startsWith('<p>') ? `<p>${GERMAN[text]}</p>` : GERMAN[text];
+  }
+  return setTranslation(out, { language: 'de', content }).design;
+}
+
+const KEY = 'mailblocks-playground-design-v4';
 
 /** Example plugin block: a promo code box. */
 const CUSTOM_BLOCKS: CustomBlockDef[] = [
@@ -56,7 +77,7 @@ function Root() {
 function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>['store']; linked: EmailDesign }) {
   const ref = useRef<EmailEditorHandle>(null);
   // ?empty=1 starts from an empty email (the starter screen).
-  const [initial] = useState(() => (new URLSearchParams(location.search).get('empty') ? createDesign() : load(linked)));
+  const [initial] = useState(() => (new URLSearchParams(location.search).get('empty') ? createDesign() : load(withGerman(linked))));
   const [historyKey, setHistoryKey] = useState(0);
   const versions = React.useMemo(() => templateVersions(store, 'welcome'), [store, historyKey]);
   const [saved, setSaved] = useState<SavedRow[]>(() => JSON.parse(localStorage.getItem(ROWS_KEY) || '[]'));
@@ -64,19 +85,83 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
   const [admin, setAdmin] = useState(true);
   // ?config=demo shows the config prop: German labels, fewer blocks, two tabs, a hidden section, slots and an icon swap.
   const demoConfig = new URLSearchParams(location.search).get('config') === 'demo';
-  const [look, setLook] = useState<'light' | 'dark' | 'system' | 'brand'>(() => (new URLSearchParams(location.search).get('theme') as any) || 'light');
-  const [density, setDensity] = useState<'comfortable' | 'compact'>(() => (new URLSearchParams(location.search).get('density') as any) || 'comfortable');
+  const [look, setLook] = useState<string>(() => localStorage.getItem('mb-look') || new URLSearchParams(location.search).get('theme') || 'light');
+  const [density, setDensity] = useState<'comfortable' | 'compact'>(() => (localStorage.getItem('mb-density') as any) || (new URLSearchParams(location.search).get('density') as any) || 'comfortable');
+  const [brand, setBrand] = useState(false);
+  // The app owns the subject, saving, preview and history; the editor only edits.
+  const [subject, setSubject] = useState(() => localStorage.getItem('mb-subject') ?? 'Your quote for {{item.name}}');
+  const [status, setStatus] = useState('All changes saved');
+  const [panel, setPanel] = useState<'history' | 'preview' | null>(null);
+  const [current, setCurrent] = useState<EmailDesign>(initial);
+  const hostTheme = look === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : look;
 
   useEffect(() => localStorage.setItem(ROWS_KEY, JSON.stringify(saved)), [saved]);
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <header className="pg-bar" data-theme={hostTheme}>
+        <div className="pg-title">
+          <strong>Welcome email</strong>
+          <span>{status}</span>
+        </div>
+        <span className="pg-spacer" />
+        <button type="button" className={`pg-btn pg-ghost${panel === 'history' ? ' is-on' : ''}`} onClick={() => setPanel(panel === 'history' ? null : 'history')}>History</button>
+        <ToolbarMenu
+          className="pg-menu mb-scope"
+          icon={<span aria-hidden="true">⋯</span>}
+          label="Playground"
+          items={[
+            { kind: 'check', label: 'Brand admin (can lock rows)', checked: admin, onChange: setAdmin },
+            { kind: 'check', label: 'Custom editor colours', checked: brand, onChange: setBrand },
+            { kind: 'separator' },
+            { label: 'Design JSON', onSelect: () => setJson(ref.current?.exportJson() ?? '') },
+            {
+              label: 'Reset demo',
+              onSelect: () => {
+                if (!confirmReset()) return;
+                localStorage.removeItem(KEY);
+                ref.current?.setDesign(linked);
+              },
+            },
+          ]}
+        />
+        <button type="button" className="pg-btn" onClick={() => setPanel('preview')}>Preview</button>
+        <button
+          type="button"
+          className="pg-btn pg-primary"
+          onClick={async () => {
+            const d = ref.current?.getDesign();
+            if (!d) return;
+            const v = await store.createTemplateVersion('welcome', d, { note: 'Saved from the playground', createdBy: 'You' });
+            setHistoryKey((k) => k + 1);
+            setStatus(`Saved as v${v.version}`);
+          }}
+        >
+          Save<span className="pg-long"> version</span>
+        </button>
+      </header>
+      <div style={{ flex: 1, minHeight: 0, display: 'flex' }}>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <EmailEditor
         ref={ref}
         value={initial}
-        onChange={(d) => localStorage.setItem(KEY, JSON.stringify(d))}
+        onChange={(d) => {
+          localStorage.setItem(KEY, JSON.stringify(d));
+          setCurrent(d);
+          setStatus('All changes saved');
+        }}
+        subject={subject}
+        onSubjectChange={(v) => {
+          setSubject(v);
+          localStorage.setItem('mb-subject', v);
+        }}
+        onAppearanceChange={(a) => {
+          setLook(a.theme);
+          setDensity(a.density);
+          localStorage.setItem('mb-look', a.theme);
+          localStorage.setItem('mb-density', a.density);
+        }}
         themes={store}
-        versions={versions}
         dataSchema={dealSchema}
         sampleData={renderData}
         mergeTags={[{ value: 'unsubscribe_url', label: 'Unsubscribe link', group: 'Sending' }]}
@@ -105,58 +190,35 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
               }
             : undefined
         }
-        appearance={look === 'brand' ? { theme: 'light', density, tokens: { color: { accent: '#e11d48', accentHover: '#be123c', accentSoft: '#ffe4e6', accentText: '#be123c', focus: 'rgba(225, 29, 72, .25)', outlineHover: '#fda4af', outlineBody: '#fecdd3' }, radius: { sm: '2px', md: '2px', lg: '4px', xl: '6px' }, font: { family: 'Georgia, serif' } } } : { theme: look, density }}
+        appearance={brand ? { theme: look, density, tokens: { color: { accent: '#e11d48', accentHover: '#be123c', accentSoft: '#ffe4e6', accentText: '#be123c', focus: 'rgba(225, 29, 72, .25)', outlineHover: '#fda4af', outlineBody: '#fecdd3' }, radius: { sm: '2px', md: '2px', lg: '4px', xl: '6px' }, font: { family: 'Georgia, serif' } } } : { theme: look, density }}
         savedRows={saved}
         onSaveRow={(row) => setSaved((s) => [...s.filter((x) => x.id !== row.id), { ...row, id: `${row.id}-${Date.now()}` }])}
-        toolbarExtra={
-          <>
-            <select className="mb-input" style={{ width: 'auto' }} value={look} onChange={(e) => setLook(e.target.value as any)} aria-label="Editor theme">
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="system">System</option>
-              <option value="brand">Custom tokens</option>
-            </select>
-            <select className="mb-input" style={{ width: 'auto' }} value={density} onChange={(e) => setDensity(e.target.value as any)} aria-label="Density">
-              <option value="comfortable">Comfortable</option>
-              <option value="compact">Compact</option>
-            </select>
-            <label className="mb-toggle" title="Brand admins can lock and unlock rows. Regular users can't edit locked content.">
-              <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} />
-              <span className="mb-toggle-track" />
-              <span>Brand admin</span>
-            </label>
-            <button
-              type="button"
-              className="mb-btn"
-              onClick={async () => {
-                const d = ref.current?.getDesign();
-                if (!d) return;
-                await store.createTemplateVersion('welcome', d, { note: 'Saved from the playground', createdBy: 'You' });
-                setHistoryKey((k) => k + 1);
-              }}
-            >
-              Save version
-            </button>
-            <button type="button" className="mb-btn" onClick={() => setJson(ref.current?.exportJson() ?? '')}>
-              Design JSON
-            </button>
-            <button
-              type="button"
-              className="mb-btn"
-              onClick={() => {
-                if (!confirmReset()) return;
-                localStorage.removeItem(KEY);
-                ref.current?.setDesign(linked);
-              }}
-            >
-              Reset demo
-            </button>
-          </>
-        }
         style={{ flex: 1 }}
       />
+      </div>
+      {panel === 'history' && (
+        <div className="mb-scope pg-side" data-mb-theme={hostTheme}>
+          <HistoryPanel
+            source={versions}
+            design={current}
+            onSelect={(sel) => ref.current?.select(sel)}
+            onClose={() => setPanel(null)}
+            render={(d, opts) => renderEmailInBrowser(d, { components: store, themes: store, ...opts })}
+            onRestore={(v, d) => {
+              ref.current?.setDesign(d);
+              setStatus(`Restored v${v}`);
+            }}
+          />
+        </div>
+      )}
+      </div>
+      {panel === 'preview' && (
+        <div data-mb-theme={hostTheme}>
+          <EmailPreview design={current} data={renderData} components={store} onClose={() => setPanel(null)} />
+        </div>
+      )}
       {json !== null && (
-        <div className="mb-scope mb-modal" data-mb-theme={look === 'brand' ? 'light' : look} onClick={() => setJson(null)}>
+        <div className="mb-scope mb-modal" data-mb-theme={hostTheme} onClick={() => setJson(null)}>
           <div className="mb-modal-panel" onClick={(e) => e.stopPropagation()}>
             <div className="mb-modal-head">
               <strong>Design JSON</strong>

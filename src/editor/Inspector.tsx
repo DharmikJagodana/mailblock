@@ -13,16 +13,9 @@ import { setComponentOverrides, setComponentVersion, setComponentVersionEverywhe
 import { detachComponentRow, saveRowsAsComponent } from '../library/manage';
 import { useComponents } from './hooks';
 import { StyleSection, ThemeSection } from './ThemeControls';
+import { LANG_CODES } from './langCodes';
 
 
-/** Common language codes for the Language field's suggestions. */
-const LANG_CODES: [string, string][] = [
-  ['en', 'English'], ['en-GB', 'English (UK)'], ['en-US', 'English (US)'], ['ar', 'Arabic'], ['de', 'German'], ['es', 'Spanish'], ['fr', 'French'],
-  ['it', 'Italian'], ['nl', 'Dutch'], ['pt', 'Portuguese'], ['pt-BR', 'Portuguese (Brazil)'], ['pl', 'Polish'], ['sv', 'Swedish'], ['da', 'Danish'],
-  ['nb', 'Norwegian'], ['fi', 'Finnish'], ['tr', 'Turkish'], ['ru', 'Russian'], ['uk', 'Ukrainian'], ['he', 'Hebrew'], ['hi', 'Hindi'],
-  ['ur', 'Urdu'], ['fa', 'Persian'], ['zh-CN', 'Chinese (Simplified)'], ['zh-TW', 'Chinese (Traditional)'], ['ja', 'Japanese'], ['ko', 'Korean'],
-  ['id', 'Indonesian'], ['ms', 'Malay'], ['th', 'Thai'], ['vi', 'Vietnamese'],
-];
 export function Inspector() {
   const t = useT();
   const icon = useIcon();
@@ -190,16 +183,28 @@ function DarkModeEditor() {
 
 function BodyPanel() {
   const t = useT();
-  const { design, update } = useEditor();
+  const { design, update, subject } = useEditor();
   const b = design.body;
   const set = (patch: Partial<BodyProps>, key?: string) => update((d) => updateBody(d, patch), key);
   return (
     <>
+      {subject && (
+        <Section title={t('Inbox')}>
+          <Field label="Subject" hint={subject.onChange ? 'Saved by your app, not in the email design. Merge tags work here.' : 'Set by your app.'}>
+            <TagTextInput value={subject.value} onChange={subject.onChange} />
+          </Field>
+          <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
+            <TagTextInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
+          </Field>
+        </Section>
+      )}
       <ThemeSection />
       <Section title={t('General')}>
-        <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
-          <TextInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
-        </Field>
+        {!subject && (
+          <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
+            <TagTextInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
+          </Field>
+        )}
         <Field label="Content width">
           <NumberInput value={b.width} min={320} max={900} step={10} unit="px" onChange={(width) => set({ width }, 'body-w')} />
         </Field>
@@ -1156,5 +1161,35 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
       </button>
       {msg && <p className="mb-hint">{msg}</p>}
     </Section>
+  );
+}
+
+/** A one-line text field with an "insert merge tag" menu that inserts at the cursor. */
+function TagTextInput({ value, onChange }: { value: string; onChange?: (v: string) => void }) {
+  const t = useT();
+  const { mergeTags } = useEditor();
+  const ref = React.useRef<HTMLInputElement>(null);
+  const insert = (tag: string) => {
+    if (!tag || !onChange) return;
+    const el = ref.current;
+    const at = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? at;
+    const token = `{{${tag}}}`;
+    onChange(value.slice(0, at) + token + value.slice(end));
+    setTimeout(() => {
+      el?.focus();
+      el?.setSelectionRange(at + token.length, at + token.length);
+    });
+  };
+  return (
+    <div className="mb-tag-input">
+      <input ref={ref} className="mb-input" value={value} readOnly={!onChange} onChange={(e) => onChange?.(e.target.value)} />
+      {onChange && mergeTags.length > 0 && (
+        <select className="mb-input mb-tag-insert" value="" onChange={(e) => insert(e.target.value)} aria-label={t('Insert merge tag')} title={t('Insert merge tag')}>
+          <option value="">{'{ }'}</option>
+          {mergeTags.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+        </select>
+      )}
+    </div>
   );
 }

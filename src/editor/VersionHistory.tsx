@@ -12,7 +12,8 @@ import { normalizeDesign } from '../schema/normalize';
 import type { EmailDesign } from '../schema/types';
 import type { TemplateStore, VersionInfo } from '../library/types';
 import { versionLabel } from '../library/versions';
-import { useEditor } from './context';
+import { EditorContext } from './context';
+import type { Selection } from './context';
 import { useIcon, useT } from './config';
 import { useAsync } from './hooks';
 
@@ -83,8 +84,17 @@ export function HistoryPanel({
   render,
   reloadKey = 0,
   canRestore = true,
+  design: designProp,
+  onSelect,
+  canLock: canLockProp,
 }: {
   source: VersionSource;
+  /** The current email, to compare versions with. Inside the editor it uses the editor's. */
+  design?: EmailDesign;
+  /** Called when someone clicks a change, with the row or block it is about. */
+  onSelect?: (selection: Selection) => void;
+  /** May restore over locked content. Default true outside the editor. */
+  canLock?: boolean;
   /** Change it to load the list again. */
   reloadKey?: number;
   /** False in read-only editors. */
@@ -94,7 +104,11 @@ export function HistoryPanel({
   render: (design: EmailDesign, opts?: RenderOptions) => Promise<RenderResult>;
 }) {
   const t = useT();
-  const { design, select, canLock } = useEditor();
+  const ctx = React.useContext(EditorContext);
+  const design = designProp ?? ctx?.design;
+  if (!design) throw new Error('HistoryPanel needs a design prop outside <EmailEditor>.');
+  const select = (sel: Selection) => (onSelect ?? ctx?.select)?.(sel);
+  const canLock = canLockProp ?? ctx?.canLock ?? true;
   const versions = useAsync(() => source.list(), [source, reloadKey]);
   const list = useMemo(() => [...(versions.data ?? [])].sort((a, b) => b.version - a.version), [versions.data]);
   const [picked, setPicked] = useState<number | null>(null);

@@ -22,6 +22,8 @@ import * as fn from './functions';
 import * as comp from './components';
 import * as th from './theme';
 import * as content from './content';
+import * as tr from './translations';
+import { contractJsonSchema, dataContract, setDataRequirements, validateData } from '../data/contract';
 import { validateTheme } from '../theme/zod';
 import { VersionSpecSchema } from '../schema/zod';
 
@@ -252,6 +254,65 @@ export const OPERATIONS: Operation[] = [
     description: 'Write content by key (see get_content_fields). Only words, links and images change; layout and style stay. Rich text is sanitised and links checked.',
     input: z.strictObject({ content: z.record(z.string(), z.unknown()) }),
     run: (d, i) => content.setContent(d, i),
+  }),
+  // Languages
+  op({ name: 'list_languages', description: 'The email\'s languages: the main one (body.lang) and each translation, with how many fields are done, missing or outdated.', input: z.strictObject({}), readOnly: true, run: (d) => tr.listLanguages(d) }),
+  op({
+    name: 'add_language',
+    description: 'Add a language version (e.g. "de", "ar-AE"). Layout and style stay shared; the new version starts with no translations, so it shows the main language until translated.',
+    input: z.strictObject({ language: z.string(), name: z.string().optional().describe('Display name, e.g. "Deutsch"'), direction: z.enum(['ltr', 'rtl']).optional().describe('Default: right to left for Arabic, Hebrew, Persian, Urdu...') }),
+    run: (d, i) => tr.addLanguage(d, i),
+  }),
+  op({ name: 'remove_language', description: 'Remove a language version and its translations.', input: z.strictObject({ language: z.string() }), run: (d, i) => tr.removeLanguage(d, i) }),
+  op({
+    name: 'get_translation_status',
+    description: 'Every translatable field of one language: key, where it sits, the main-language source, the translation and its state (missing, outdated, done).',
+    input: z.strictObject({ language: z.string() }),
+    readOnly: true,
+    run: (d, i) => tr.translationStatus(d, i.language),
+  }),
+  op({
+    name: 'set_translation',
+    description: 'Write translations by content key (keys as in get_translation_status). Null or "" removes one. Keep merge tags such as {{item.name}} exactly as in the source.',
+    input: z.strictObject({ language: z.string(), content: z.record(z.string(), z.unknown()) }),
+    run: (d, i) => tr.setTranslation(d, i),
+  }),
+  op({
+    name: 'confirm_translations',
+    description: 'Mark translations as up to date with the current main-language text, without changing them (after a source edit that needs no new translation). Without keys, confirms all.',
+    input: z.strictObject({ language: z.string(), keys: z.array(z.string()).optional() }),
+    run: (d, i) => tr.confirmTranslations(d, i),
+  }),
+  // Data contract
+  op({
+    name: 'get_data_contract',
+    description: 'The data this email needs, worked out from its merge tags, field and repeater blocks, repeated rows and conditions: each path ("item.status", "company.name", "item.children[].qty"), its type, whether it is required and where it is used.',
+    input: z.strictObject({ tokenPrefix: z.string().optional(), knownTags: z.array(z.string()).optional() }),
+    readOnly: true,
+    run: (d, i) => dataContract(d, i),
+  }),
+  op({
+    name: 'get_data_json_schema',
+    description: 'JSON Schema of the data to send with this email, in the plain shape render_email takes ({ item: {...}, globals: {...} }).',
+    input: z.strictObject({ tokenPrefix: z.string().optional(), knownTags: z.array(z.string()).optional() }),
+    readOnly: true,
+    run: (d, i) => contractJsonSchema(dataContract(d, i)),
+  }),
+  op({
+    name: 'set_data_requirements',
+    description: 'Author notes on the data contract by path: mark a value optional or required, describe it, give an example. null removes the note.',
+    input: z.strictObject({ fields: z.record(z.string(), z.strictObject({ required: z.boolean().optional(), description: z.string().optional(), example: z.string().optional(), type: z.string().optional() }).nullable()) }),
+    run: (d, i) => setDataRequirements(d, i),
+  }),
+  op({
+    name: 'validate_data',
+    description: 'Check data against what this email needs before sending: missing or empty required values (errors) and values of the wrong kind (warnings). Data is plain JSON as render_email takes it.',
+    input: z.strictObject({ data: z.record(z.string(), z.unknown()), tokenPrefix: z.string().optional(), knownTags: z.array(z.string()).optional() }),
+    readOnly: true,
+    run: (d, i) => {
+      const r = validateData(d, i.data as never, { tokenPrefix: i.tokenPrefix, knownTags: i.knownTags });
+      return { ok: r.ok, issues: r.issues };
+    },
   }),
 ];
 

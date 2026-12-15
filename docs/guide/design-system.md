@@ -81,12 +81,10 @@ The editor adapts to its own width, not the window's, so it works inside any hos
 
 | Editor width | Layout |
 | --- | --- |
-| Over 1480px | Everything on one top bar row |
-| 1480px or less | Your `toolbarExtra` controls move to a second, scrollable row |
+| Any width | One top bar row: your controls on the left, icon tools (sample data, languages, data, history, check, More) and Preview on the right. Every icon has a tooltip. Undo/redo, the Desktop/Mobile/Custom switch and the canvas width sit in a bar across the top of the editing area |
 | 1240px or less | Narrower sidebar and inspector |
-| 1080px or less | Viewport and undo/redo buttons show icons only |
-| 960px or less | The sidebar and inspector slide over the canvas. **Add** and **Settings** buttons open them; the backdrop or Escape closes them |
-| 600px or less | Panels open as bottom sheets, and the top bar shows icons only |
+| 960px or less | The sidebar and inspector slide over the canvas. **Add** and **Settings** buttons open them; the backdrop or Escape closes them. Sample data, Languages, Data and History move into the **More** menu, and Preview shows its icon only |
+| 600px or less | Panels open as bottom sheets, and the custom width button is hidden |
 
 On touch screens controls grow to 38px so they are easier to tap. Animations are turned off when the system asks for reduced motion.
 
