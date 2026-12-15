@@ -39,6 +39,18 @@ import { isolateLtr } from '../data/scope';
 import { localTimerLabels, parseEnd, remaining, timerHtml, timerImageUrl } from './timer';
 import { conditionTags, endLoop, loopTags, newTemplateState, out, TemplateLanguage, TemplateState, tplTokens, tplVar } from './template';
 
+/** The characters of an HTML string outside its tags, for telling which script a value is in (not for output). */
+function textOutsideTags(html: string): string {
+  let out = '';
+  let inTag = false;
+  for (const ch of html) {
+    if (ch === '<') inTag = true;
+    else if (ch === '>') inTag = false;
+    else if (!inTag) out += ch;
+  }
+  return out;
+}
+
 /** The end time as words in the email's language, for the timer image's alt text. */
 function endLabel(end: Date, lang: string | undefined, timeZone: string | undefined): string {
   try {
@@ -703,7 +715,7 @@ function tableHtml(
   const border = s.borderWidth ? `${s.borderWidth}px solid ${s.borderColor}` : 'none';
   const cell = (align = 'left') =>
     `padding:${s.cellPadding};border-bottom:${border};text-align:${align};vertical-align:top;word-break:normal;overflow-wrap:break-word;font-size:${s.fontSize}px;color:${s.color};`;
-  const iso = (v: string) => (RTL ? isolateLtr(v, v.replace(/<[^>]+>/g, '')) : v);
+  const iso = (v: string) => (RTL ? isolateLtr(v, textOutsideTags(v)) : v);
   const cls = (i: number) => (cols[i]?.hideOnMobile ? ' class="eb-hide-mobile"' : '');
   const width = (i: number) => (cols[i]?.width ? ` width="${cols[i].width}%"` : '');
   const thead = head

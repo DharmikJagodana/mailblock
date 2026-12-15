@@ -151,6 +151,43 @@ const WEB_SAFE = /^(arial|helvetica|verdana|tahoma|trebuchet ms|georgia|times ne
  *   web font, so it gets the stack without web fonts.
  * - Outlook gets exact line heights.
  */
+const MSO_OPEN = '<!--[if mso | IE]>';
+const MSO_CLOSE = '<![endif]-->';
+
+/** dir="rtl" on every table inside Outlook-only comments that has no dir yet (a plain scan, no backtracking). */
+function outlookTablesRtl(html: string): string {
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = html.indexOf(MSO_OPEN, at);
+    if (open < 0) break;
+    const close = html.indexOf(MSO_CLOSE, open + MSO_OPEN.length);
+    if (close < 0) break;
+    const inner = html
+      .slice(open, close)
+      .split('<table ')
+      .map((part, i) => (i === 0 || part.slice(0, part.indexOf('>') >>> 0).includes('dir=') ? part : `dir="rtl" ${part}`))
+      .join('<table ');
+    out += html.slice(at, open) + inner;
+    at = close;
+  }
+  return out + html.slice(at);
+}
+
+/** Add mso-hide:all to the preheader, the hidden div that opens the body. */
+function hidePreheaderInOutlook(html: string): string {
+  const body = html.indexOf('<body');
+  if (body < 0) return html;
+  const end = html.indexOf('>', body);
+  if (end < 0) return html;
+  let i = end + 1;
+  while (i < html.length && /\s/.test(html[i])) i++;
+  const lead = '<div style="display:none;font-size:1px;';
+  if (!html.startsWith(lead, i)) return html;
+  const at = i + lead.length;
+  return `${html.slice(0, at)}mso-hide:all;visibility:hidden;${html.slice(at)}`;
+}
+
 export function finalizeHtml(html: string, design: EmailDesign): string {
   const extra: string[] = ['table, td, div, p, a, h1, h2, h3, h4, li { mso-line-height-rule: exactly; }'];
   const webFonts = (design.body.webFonts ?? []).map((f) => f.name.toLowerCase());
@@ -164,8 +201,8 @@ export function finalizeHtml(html: string, design: EmailDesign): string {
   }
   const block = `<!--[if mso]><style type="text/css">${extra.join(' ')}</style><![endif]-->`;
   // Outlook for Windows lays out its own column tables and ignores the page's direction: give them dir too.
-  if (design.body.direction === 'rtl') html = html.replace(/<!--\[if mso \| IE\]>[\s\S]*?<!\[endif\]-->/g, (block) => block.replace(/<table (?![^>]*\bdir=)/g, '<table dir="rtl" '));
+  if (design.body.direction === 'rtl') html = outlookTablesRtl(html);
   // The preheader: Outlook for Windows can show display:none text unless it is also mso-hide:all.
-  html = html.replace(/(<body[^>]*>\s*<div style=")(display:none;font-size:1px;)/, '$1$2mso-hide:all;visibility:hidden;');
+  html = hidePreheaderInOutlook(html);
   return html.includes('</head>') ? html.replace('</head>', `${block}</head>`) : html;
 }
