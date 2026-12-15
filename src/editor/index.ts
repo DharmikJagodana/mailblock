@@ -16,4 +16,5 @@ export { editorShortcuts, ShortcutsDialog } from './Shortcuts';
 export type { ShortcutGroup } from './Shortcuts';
 export { ToolbarMenu } from './Menu';
 export type { ToolbarMenuItem } from './Menu';
+export { MergeTagInput, MergeTagMenu, LanguageInput } from './inputs';
 export { Preview as EmailPreview } from './Preview';

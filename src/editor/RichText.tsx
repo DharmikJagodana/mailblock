@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { sanitizeRichText } from '../render/sanitize';
 import { useEditor } from './context';
 import { useIcon, useT } from './config';
+import { MergeTagMenu } from './inputs';
 
 interface Props {
   html: string;
@@ -79,7 +80,6 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
   const t = useT();
   const { mergeTags } = useEditor();
   const [tagsOpen, setTagsOpen] = useState(false);
-  const [filter, setFilter] = useState('');
   const savedRange = useRef<Range | null>(null);
 
   const saveSelection = () => {
@@ -112,12 +112,9 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
     restoreSelection();
     document.execCommand('insertText', false, `{{${value}}}`);
     setTagsOpen(false);
-    setFilter('');
     onChange();
   };
 
-  const shown = mergeTags.filter((t) => !filter || `${t.label} ${t.value}`.toLowerCase().includes(filter.toLowerCase()));
-  const groups = Array.from(new Set(shown.map((t) => t.group ?? 'Merge tags')));
 
   return (
     <div className="mb-rt-toolbar" onMouseDown={saveSelection}>
@@ -147,25 +144,14 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
             {'{{ }}'} Merge tags
           </button>
           {tagsOpen && (
-            <div className="mb-tags-menu" onMouseDown={(e) => e.stopPropagation()}>
-              <input className="mb-input" autoFocus placeholder={t('Search')} value={filter} onChange={(e) => setFilter(e.target.value)} />
-              <div className="mb-tags-list">
-                {groups.map((g) => (
-                  <div key={g}>
-                    <div className="mb-tags-group">{g}</div>
-                    {shown
-                      .filter((t) => (t.group ?? 'Merge tags') === g)
-                      .map((t) => (
-                        <button type="button" key={t.value} onMouseDown={(e) => (e.preventDefault(), insertTag(t.value))}>
-                          <span>{t.label}</span>
-                          <code>{`{{${t.value}}}`}</code>
-                        </button>
-                      ))}
-                  </div>
-                ))}
-                {!shown.length && <div className="mb-muted">{t('No matches')}</div>}
-              </div>
-            </div>
+            <MergeTagMenu
+              tags={mergeTags}
+              onPick={insertTag}
+              onClose={() => {
+                setTagsOpen(false);
+                restoreSelection();
+              }}
+            />
           )}
         </div>
       )}

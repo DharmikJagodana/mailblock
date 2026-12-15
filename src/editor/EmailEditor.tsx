@@ -9,6 +9,7 @@ import { normalizeDesign } from '../schema/normalize';
 import { exportJson, type ExportJsonOptions } from '../schema/json';
 import { tokensToCssVars, type EditorTokenOverrides } from './design/tokens';
 import { ConfigContext, resolveConfig, type EditorConfig } from './config';
+import { NumberDraft } from './controls';
 import { allBlocks, findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
 import type { BlockType, EmailDesign } from '../schema/types';
 import { Canvas } from './Canvas';
@@ -813,7 +814,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               </div>
               {typeof viewport === 'object' && (
                 <label className="mb-viewport-width" title={t('Canvas width in pixels')}>
-                  <input type="number" min={200} max={2000} step={10} value={viewport.width} onChange={(e) => { const w = Number(e.target.value); if (w > 0) setViewport({ width: w }); }} aria-label={t('Canvas width')} />
+                  <NumberDraft min={200} max={2000} step={10} value={viewport.width} onChange={(w) => setViewport({ width: w })} ariaLabel={t('Canvas width')} />
                   <span>px</span>
                 </label>
               )}

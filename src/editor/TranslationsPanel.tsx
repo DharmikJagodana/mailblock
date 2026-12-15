@@ -19,7 +19,8 @@ import {
 import type { EmailDesign } from '../schema/types';
 import { useIcon, useT } from './config';
 import { useEditor } from './context';
-import { LANG_CODES, languageName } from './langCodes';
+import { languageName } from './langCodes';
+import { LanguageInput, MergeTagInput } from './inputs';
 import { Segmented } from './controls';
 
 const plain = (v: unknown) =>
@@ -170,10 +171,7 @@ export function TranslationsPanel({
         </ul>
         {!readOnly && (
           <div className="mb-lang-add">
-            <input className="mb-input" list="mb-lang-codes" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder={t('e.g. de, fr, pt-BR')} aria-label={t('Language to add')} />
-            <datalist id="mb-lang-codes">
-              {LANG_CODES.filter(([c]) => c !== main.code && !design.translations?.[c]).map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-            </datalist>
+            <LanguageInput value={code} onChange={setCode} onEnter={add} exclude={[main.code, ...Object.keys(design.translations ?? {})]} placeholder={t('Search, e.g. German or de')} ariaLabel={t('Language to add')} />
             <button type="button" className="mb-btn mb-btn-primary" onClick={add} disabled={!code.trim()}>{t('Add language')}</button>
           </div>
         )}
@@ -232,5 +230,5 @@ function TranslationInput({ field, language, readOnly, onChange }: { field: Tran
         <span className="mb-hint">{t('This is HTML. To keep bold text and links simple, click the field name and type on the canvas.')}</span>
       </>
     );
-  return <input className="mb-input mb-tr-input" lang={language} value={value} placeholder={plain(field.source)} readOnly={readOnly} maxLength={field.maxLength} onChange={(e) => onChange(e.target.value)} aria-label={label} />;
+  return <MergeTagInput lang={language} value={value} placeholder={plain(field.source)} readOnly={readOnly} onChange={onChange} ariaLabel={label} />;
 }

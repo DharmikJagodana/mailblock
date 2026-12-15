@@ -591,7 +591,7 @@ select.mb-input { appearance: none; padding-right: 28px; cursor: pointer; backgr
 .mb-compat-clients { display: block; margin-top: 3px; color: var(--mb-color-text-muted); font-size: var(--mb-font-size-sm); }
 
 .mb-viewport-width { display: inline-flex; align-items: center; gap: 4px; font-size: var(--mb-font-size-md); color: var(--mb-color-text-muted); }
-.mb-viewport-width input { width: 72px; min-height: var(--mb-control-height); padding: 4px 8px; border: 1px solid var(--mb-color-border); border-radius: var(--mb-radius-md); font: inherit; color: var(--mb-color-text); background: var(--mb-color-surface-raised); font-variant-numeric: tabular-nums; }
+.mb-viewport-width input { width: 72px; text-align: center; min-height: var(--mb-control-height); padding: 4px 8px; border: 1px solid var(--mb-color-border); border-radius: var(--mb-radius-md); font: inherit; color: var(--mb-color-text); background: var(--mb-color-surface-raised); font-variant-numeric: tabular-nums; }
 .mb-viewport-width input:focus { outline: none; border-color: var(--mb-color-accent); box-shadow: 0 0 0 3px var(--mb-color-focus); }
 
 /* Feedback */
@@ -695,7 +695,7 @@ select.mb-input { appearance: none; padding-right: 28px; cursor: pointer; backgr
 .mb-lang-actions .mb-btn, .mb-lang-file .mb-btn { min-height: 28px; padding: 3px 10px; font-size: var(--mb-font-size-md); }
 .mb-btn.mb-btn-danger { border-color: var(--mb-color-danger); color: var(--mb-color-danger-text); background: var(--mb-color-danger-soft); }
 .mb-lang-add { display: flex; gap: 6px; }
-.mb-lang-add .mb-input { flex: 1; }
+.mb-lang-add .mb-input, .mb-lang-add .mb-combo { flex: 1; }
 .mb-lang-file { display: flex; gap: 6px; flex-wrap: wrap; }
 .mb-lang-message.is-error { color: var(--mb-color-danger-text); }
 .mb-lang-fields-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -749,9 +749,37 @@ textarea.mb-tr-input { resize: vertical; min-height: 64px; }
 .mb-issue-pop-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .mb-issue-pop .mb-issue-actions { padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
 /* Text field with merge tag menu */
-.mb-tag-input { display: flex; gap: 4px; }
-.mb-tag-input .mb-input:first-child { flex: 1; }
-.mb-tag-insert { width: 52px; flex: none; padding-inline: 6px; font-family: var(--mb-font-mono); }
+/* Merge tag field: tags show as chips */
+.mb-tagfield-wrap { position: relative; width: 100%; min-width: 0; }
+.mb-tagfield { display: block; line-height: 22px; cursor: text; white-space: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding-inline-end: 44px; }
+.mb-tagfield::-webkit-scrollbar { display: none; }
+.mb-tagfield.is-multiline { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 76px; max-height: 200px; overflow-y: auto; }
+.mb-tagfield.is-readonly { cursor: default; background: var(--mb-color-surface-sunken); box-shadow: none; padding-inline-end: var(--mb-control-padding-x); }
+.mb-tagfield:empty::before { content: attr(data-placeholder); color: var(--mb-color-text-subtle); pointer-events: none; }
+.mb-tagchip { display: inline-block; vertical-align: 1px; margin: 0 1px; padding: 0 7px; border-radius: 999px; background: var(--mb-color-data-soft); color: var(--mb-color-data-text); border: 1px solid color-mix(in srgb, var(--mb-color-data) 30%, transparent); font-size: var(--mb-font-size-sm); font-weight: var(--mb-font-weight-semibold); line-height: 18px; white-space: nowrap; cursor: default; user-select: all; }
+.mb-tagchip.is-unknown { background: var(--mb-color-warning-soft); color: var(--mb-color-warning-text); border-color: color-mix(in srgb, var(--mb-color-warning) 35%, transparent); font-family: var(--mb-font-mono); font-weight: var(--mb-font-weight-medium); }
+.mb-tagfield-btn { position: absolute; inset-inline-end: 4px; top: 4px; height: calc(var(--mb-control-height) - 8px); min-width: 32px; padding: 0 6px; border: 0; border-radius: var(--mb-radius-sm); background: var(--mb-color-surface-raised); box-shadow: -10px 0 8px -2px var(--mb-color-surface-raised); color: var(--mb-color-data-text); font-family: var(--mb-font-mono); font-weight: var(--mb-font-weight-bold); cursor: pointer; }
+.mb-tagfield-btn:hover, .mb-tagfield-btn[aria-expanded="true"] { background: var(--mb-color-data-soft); }
+.mb-tagfield.is-readonly + .mb-tagfield-btn { display: none; }
+.mb-tagfield-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--mb-color-focus); }
+.mb-tagfield-wrap > .mb-tagpick { top: calc(100% + 4px); inset-inline-end: 0; left: auto; width: min(300px, 100%); min-width: 240px; z-index: 41; }
+.mb-tagpick-backdrop { position: fixed; inset: 0; z-index: 40; }
+.mb-tagpick-item { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: var(--mb-radius-sm); cursor: pointer; }
+.mb-tagpick-item.is-active { background: var(--mb-color-data-soft); }
+.mb-tagpick-item code { font-size: var(--mb-font-size-xs); color: var(--mb-color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-tagpick-empty { padding: 8px; }
+.mb-tagpick > .mb-tags-list:first-child { margin-top: 0; }
+.mb-tagpick > .mb-tags-list:first-child .mb-tags-group:first-child { padding-top: 2px; }
+.mb-table-grid .mb-tagfield { padding-inline-end: 34px; }
+.mb-table-grid .mb-tagfield-btn { min-width: 26px; padding: 0 2px; font-size: var(--mb-font-size-xs); }
+
+/* Searchable picker (languages) */
+.mb-combo { position: relative; width: 100%; min-width: 0; }
+.mb-combo-list { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 41; max-height: 240px; overflow-y: auto; padding: 4px; background: var(--mb-color-surface-raised); color: var(--mb-color-text); border: 1px solid var(--mb-color-border); border-radius: var(--mb-radius-lg); box-shadow: var(--mb-shadow-lg); }
+.mb-combo-item { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: var(--mb-radius-sm); cursor: pointer; }
+.mb-combo-item.is-active { background: var(--mb-color-accent-soft); }
+.mb-combo-item.is-current { font-weight: var(--mb-font-weight-semibold); }
+.mb-combo-item code { font-size: var(--mb-font-size-xs); color: var(--mb-color-text-muted); }
 
 /* Phones: sheet grip and the Done bar above the keyboard */
 .mb-sheet-grip { display: none; }

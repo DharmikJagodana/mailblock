@@ -24,7 +24,16 @@ export function Section({ title, children, defaultOpen = true }: { title: string
 export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   const t = useT();
   return (
-    <label className="mb-field" data-mb-field={label}>
+    <label
+      className="mb-field"
+      data-mb-field={label}
+      onClick={(e) => {
+        // Clicking the label text focuses the field (never a button inside it).
+        if (!(e.target as HTMLElement).closest('.mb-label, .mb-hint')) return;
+        e.preventDefault();
+        (e.currentTarget.querySelector('input:not([type=hidden]), select, textarea, [contenteditable=true], [role=combobox]') as HTMLElement | null)?.focus();
+      }}
+    >
       <span className="mb-label">{t(label)}</span>
       {children}
       {hint && <span className="mb-hint">{t(hint)}</span>}
@@ -32,13 +41,13 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   );
 }
 
-export function TextInput({ value, onChange, placeholder: rawPlaceholder, multiline }: { value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean }) {
+export function TextInput({ value, onChange, placeholder: rawPlaceholder, multiline, readOnly }: { value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean; readOnly?: boolean }) {
   const t = useT();
   const placeholder = rawPlaceholder ? t(rawPlaceholder) : rawPlaceholder;
   return multiline ? (
-    <textarea className="mb-input mb-textarea" value={value ?? ''} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+    <textarea className="mb-input mb-textarea" value={value ?? ''} placeholder={placeholder} readOnly={readOnly} onChange={(e) => onChange(e.target.value)} />
   ) : (
-    <input className="mb-input" value={value ?? ''} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+    <input className="mb-input" value={value ?? ''} placeholder={placeholder} readOnly={readOnly} onChange={(e) => onChange(e.target.value)} />
   );
 }
 
@@ -57,17 +66,50 @@ export function NumberInput({ value, onChange, min, max, step = 1, unit }: { val
   return (
     <div className="mb-number">
       <button type="button" onClick={() => onChange(clamp((value || 0) - step, min, max))} aria-label="Decrease">−</button>
-      <input
-        type="number"
-        value={Number.isFinite(value) ? value : 0}
-        min={min}
-        max={max}
-        step={step}
-        onChange={(e) => onChange(clamp(parseFloat(e.target.value) || 0, min, max))}
-      />
+      <NumberDraft value={value} min={min} max={max} step={step} onChange={onChange} />
       {unit && <span className="mb-unit">{unit}</span>}
       <button type="button" onClick={() => onChange(clamp((value || 0) + step, min, max))} aria-label="Increase">+</button>
     </div>
+  );
+}
+
+/**
+ * The number box itself. Typing is free (no jumps to the minimum while you
+ * type); the value is checked when you press Enter or leave the box. Arrow
+ * keys step, Shift+Arrow steps by ten.
+ */
+export function NumberDraft({ value, onChange, min, max, step = 1, ariaLabel }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; ariaLabel?: string }) {
+  const shown = Number.isFinite(value) ? String(value) : '0';
+  const [draft, setDraft] = React.useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    const n = parseFloat(draft);
+    if (Number.isFinite(n)) onChange(clamp(n, min, max));
+    setDraft(null);
+  };
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      aria-label={ariaLabel}
+      value={draft ?? shown}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const n = parseFloat(e.target.value);
+        // Apply right away when the value is already valid, so the canvas follows.
+        if (Number.isFinite(n) && (min === undefined || n >= min) && (max === undefined || n <= max)) onChange(clamp(n, min, max));
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          const d = (e.key === 'ArrowUp' ? 1 : -1) * step * (e.shiftKey ? 10 : 1);
+          setDraft(null);
+          onChange(clamp((Number.isFinite(value) ? value : 0) + d, min, max));
+        } else if (e.key === 'Escape') setDraft(null);
+      }}
+    />
   );
 }
 

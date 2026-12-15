@@ -9,6 +9,7 @@ import { contractJsonSchema, dataContract, setDataRequirements, validateData, ty
 import type { DataSchema, RenderData } from '../data/types';
 import type { EmailDesign } from '../schema/types';
 import { useIcon, useT } from './config';
+import { Field, TextInput, Toggle } from './controls';
 import { useEditor } from './context';
 
 export function DataPanel({
@@ -129,10 +130,9 @@ export function DataPanel({
                             <code>{f.path}</code>
                             <span className="mb-lang-code">{isList ? t('list') : f.type === 'unknown' ? t('any') : f.type}</span>
                           </button>
-                          <label className="mb-contract-req" title={t('Required values must be present for the email to send')}>
-                            <input type="checkbox" checked={f.required} disabled={readOnly} onChange={(e) => note(f.path, { required: e.target.checked })} />
-                            <span>{t('Required')}</span>
-                          </label>
+                          <span className="mb-contract-req" title={t('Required values must be present for the email to send')}>
+                            <Toggle value={f.required} label="Required" onChange={(required) => !readOnly && note(f.path, { required })} />
+                          </span>
                         </div>
                         <button type="button" className="mb-link-btn mb-contract-used" onClick={() => jump(f)}>
                           {f.usedIn[0]?.where ?? t('Email settings')}
@@ -141,14 +141,12 @@ export function DataPanel({
                         {f.description && !expanded && <div className="mb-hint">{f.description}</div>}
                         {expanded && (
                           <div className="mb-contract-notes">
-                            <label className="mb-field">
-                              <span className="mb-label">{t('Description')}</span>
-                              <input className="mb-input" value={f.description ?? ''} readOnly={readOnly} onChange={(e) => note(f.path, { description: e.target.value })} placeholder={t('What this value is, for whoever sends the email')} />
-                            </label>
-                            <label className="mb-field">
-                              <span className="mb-label">{t('Example')}</span>
-                              <input className="mb-input" value={f.example ?? ''} readOnly={readOnly} onChange={(e) => note(f.path, { example: e.target.value })} />
-                            </label>
+                            <Field label="Description">
+                              <TextInput value={f.description ?? ''} readOnly={readOnly} onChange={(description) => note(f.path, { description })} placeholder="What this value is, for whoever sends the email" />
+                            </Field>
+                            <Field label="Example">
+                              <TextInput value={f.example ?? ''} readOnly={readOnly} onChange={(example) => note(f.path, { example })} placeholder="e.g. Ada" />
+                            </Field>
                             {f.usedIn.length > 1 && (
                               <ul className="mb-changes">
                                 {f.usedIn.map((u, i) => <li key={i}><span className="mb-change-kind">·</span>{u.where}</li>)}
