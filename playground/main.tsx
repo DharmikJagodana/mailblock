@@ -100,7 +100,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
               }
             : undefined
         }
-        appearance={look === 'brand' ? { theme: 'light', density, tokens: { color: { accent: '#e11d48', accentHover: '#be123c', accentSoft: '#ffe4e6', focus: 'rgba(225, 29, 72, .25)', outlineHover: '#fda4af', outlineBody: '#fecdd3' }, radius: { sm: '2px', md: '2px', lg: '4px', xl: '6px' }, font: { family: 'Georgia, serif' } } } : { theme: look, density }}
+        appearance={look === 'brand' ? { theme: 'light', density, tokens: { color: { accent: '#e11d48', accentHover: '#be123c', accentSoft: '#ffe4e6', accentText: '#be123c', focus: 'rgba(225, 29, 72, .25)', outlineHover: '#fda4af', outlineBody: '#fecdd3' }, radius: { sm: '2px', md: '2px', lg: '4px', xl: '6px' }, font: { family: 'Georgia, serif' } } } : { theme: look, density }}
         savedRows={saved}
         onSaveRow={(row) => setSaved((s) => [...s.filter((x) => x.id !== row.id), { ...row, id: `${row.id}-${Date.now()}` }])}
         toolbarExtra={

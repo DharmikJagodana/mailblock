@@ -270,6 +270,8 @@ export interface HeadingProps extends TextProps {
 export interface ImageProps extends CommonBlockProps {
   src: string;
   alt: string;
+  /** Purely decorative: rendered with an empty alt so screen readers skip it. */
+  decorative?: boolean;
   href: string;
   /** Width in px; 0 = full column width. */
   width: number;

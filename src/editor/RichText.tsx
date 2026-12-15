@@ -1,3 +1,4 @@
+import { focusIntent } from './focus';
 import React, { useEffect, useRef, useState } from 'react';
 import { sanitizeRichText } from '../render/sanitize';
 import { useEditor } from './context';
@@ -30,7 +31,9 @@ export function RichText({ html, onChange, style, tag = 'div', inline }: Props) 
 
   useEffect(() => {
     if (ref.current) ref.current.innerHTML = html;
-    ref.current?.focus();
+    // Selected with the keyboard: wait for Enter before editing.
+    if (focusIntent.keyboard) focusIntent.keyboard = false;
+    else ref.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -59,7 +62,14 @@ export function RichText({ html, onChange, style, tag = 'div', inline }: Props) 
           const text = e.clipboardData.getData('text/plain');
           document.execCommand('insertText', false, text);
         }}
-        onKeyDown={(e: React.KeyboardEvent) => e.stopPropagation()}
+        onKeyDown={(e: React.KeyboardEvent) => {
+          e.stopPropagation();
+          // Escape leaves the text and returns focus to its block.
+          if (e.key === 'Escape') {
+            emit();
+            (ref.current?.closest('.mb-block') as HTMLElement | null)?.focus();
+          }
+        }}
       />
     </div>
   );

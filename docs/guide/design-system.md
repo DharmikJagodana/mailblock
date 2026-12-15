@@ -54,7 +54,7 @@ const css = tokensToCss(acme, '.mb-editor[data-mb-theme="acme"]');
 
 | Group | Tokens | Variable example |
 | --- | --- | --- |
-| `color` | `bg`, `surface`, `surfaceRaised`, `surfaceSunken`, `surfaceHover`, `border`, `borderStrong`, `text`, `textMuted`, `textLabel`, `textSubtle`, `accent`, `accentHover`, `accentSoft`, `onAccent`, `onAccentHover`, `focus`, `data`, `dataSoft`, `danger`, `dangerSoft`, `dangerText`, `warning`, `warningSoft`, `warningText`, `component`, `componentSoft`, `componentText`, `outlineHover`, `outlineColumn`, `outlineColumnSelected`, `outlineBody`, `inverse`, `badge`, `overlay`, `checker` | `--mb-color-accent-soft` |
+| `color` | `bg`, `surface`, `surfaceRaised`, `surfaceSunken`, `surfaceHover`, `border`, `borderStrong`, `text`, `textMuted`, `textLabel`, `textSubtle`, `accent`, `accentHover`, `accentSoft`, `accentText`, `onAccent`, `onAccentHover`, `focus`, `data`, `dataSoft`, `dataText`, `danger`, `dangerSoft`, `dangerText`, `warning`, `warningSoft`, `warningText`, `component`, `componentSoft`, `componentText`, `outlineHover`, `outlineColumn`, `outlineColumnSelected`, `outlineBody`, `inverse`, `badge`, `overlay`, `checker` | `--mb-color-accent-soft` |
 | `font` | `family`, `mono`, `size.xs…xl`, `weight.regular…bold`, `lineHeight` | `--mb-font-size-md` |
 | `radius` | `xs`, `sm`, `md`, `lg`, `xl`, `full` | `--mb-radius-md` |
 | `space` | `1` (4px) to `10` (40px) | `--mb-space-4` |
@@ -65,6 +65,7 @@ const css = tokensToCss(acme, '.mb-editor[data-mb-theme="acme"]');
 
 What some colours mean:
 - `data` is used for data-bound blocks, repeating groups and merge tags.
+- `accentText` and `dataText` are the accent and data colours used as text on panels. In light they follow `accent` and `data`; in dark they are lighter, so text stays at WCAG AA contrast while filled buttons keep white text.
 - `component` is used for linked central components.
 - The `outline*` colours are the canvas selection and hover outlines.
 

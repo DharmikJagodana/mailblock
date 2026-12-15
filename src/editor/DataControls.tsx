@@ -159,8 +159,8 @@ export function RepeaterColumnsEditor({ columns, onChange, options }: { columns:
           <summary>
             <span>{c.header || c.path}</span>
             <span className="mb-col-actions">
-              <button type="button" className="mb-icon-btn" title={t('Move up')} onClick={(e) => (e.preventDefault(), move(i, -1))}>{icon('moveUp')}</button>
-              <button type="button" className="mb-icon-btn" title={t('Move down')} onClick={(e) => (e.preventDefault(), move(i, 1))}>{icon('moveDown')}</button>
+              <button type="button" className="mb-icon-btn" title={t('Move up')} aria-label={t('Move up')} onClick={(e) => (e.preventDefault(), move(i, -1))}>{icon('moveUp')}</button>
+              <button type="button" className="mb-icon-btn" title={t('Move down')} aria-label={t('Move down')} onClick={(e) => (e.preventDefault(), move(i, 1))}>{icon('moveDown')}</button>
               <button type="button" className="mb-icon-btn" title={t('Remove column')} onClick={(e) => (e.preventDefault(), onChange(columns.filter((_, j) => j !== i)))}>×</button>
             </span>
           </summary>

@@ -126,7 +126,7 @@ export function defaultProps<T extends BlockType>(type: T): PropsOf<T> {
     },
     button: {
       ...common,
-      text: 'Click here',
+      text: 'Get started',
       href: '',
       align: 'center',
       buttonColor: '#0a66c2',

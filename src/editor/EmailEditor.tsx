@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, PointerSensor, pointerWithin, rectIntersection, useSensor, useSensors, KeyboardSensor, CollisionDetection } from '@dnd-kit/core';
+import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useSensor, useSensors, KeyboardSensor, CollisionDetection } from '@dnd-kit/core';
 import { sampleData as makeSampleData } from '../data/sample';
 import type { DataSchema, RenderData } from '../data/types';
 import { renderEmailInBrowser } from '../render/browser';
@@ -9,11 +9,12 @@ import { normalizeDesign } from '../schema/normalize';
 import { exportJson, type ExportJsonOptions } from '../schema/json';
 import { tokensToCssVars, type EditorTokenOverrides } from './design/tokens';
 import { ConfigContext, resolveConfig, type EditorConfig } from './config';
-import { findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
+import { allBlocks, findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
 import type { BlockType, EmailDesign } from '../schema/types';
 import { Canvas } from './Canvas';
 import { CustomBlockDef, EditorContext, EditorCtx, FontOption, MergeTag, SavedRow, Selection } from './context';
 import { QualityPanel } from './QualityPanel';
+import { checkDesign } from '../quality/check';
 import { copySelection, pasteClipboard } from './clipboard';
 import { buildMergeTags } from './dataOptions';
 import { useHistory } from './history';
@@ -200,6 +201,40 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const [dragLabel, setDragLabel] = useState<string | null>(null);
   /** On narrow screens the sidebar and inspector slide over the canvas; this is the open one. */
   const [drawer, setDrawer] = useState<'sidebar' | 'inspector' | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  /** Polite announcement for screen readers, and an optional visible toast with Undo. */
+  const [notice, setNotice] = useState<{ text: string; undo?: boolean; key: number } | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout>>();
+  const announce = useCallback((text: string, undo = false) => {
+    clearTimeout(noticeTimer.current);
+    setNotice({ text, undo, key: Date.now() });
+    noticeTimer.current = setTimeout(() => setNotice(null), undo ? 6000 : 2500);
+  }, []);
+  useEffect(() => () => clearTimeout(noticeTimer.current), []);
+  // Drawers (narrow screens) behave as dialogs: focus moves in, Tab stays inside, and focus returns on close.
+  const drawerOpener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!drawer) {
+      const back = drawerOpener.current;
+      drawerOpener.current = null;
+      if (back && rootRef.current?.contains(back)) back.focus({ preventScroll: true });
+      return;
+    }
+    if (!drawerOpener.current) drawerOpener.current = document.activeElement as HTMLElement | null;
+    const panel = rootRef.current?.querySelector<HTMLElement>(drawer === 'sidebar' ? '.mb-drawer-start' : '.mb-drawer-end');
+    const id = setTimeout(() => panel?.querySelector<HTMLElement>('.mb-drawer-head button')?.focus({ preventScroll: true }), 40);
+    return () => clearTimeout(id);
+  }, [drawer]);
+  const trapFocus = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Tab' || !drawer) return;
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null);
+    if (!items.length) return;
+    const [first, last] = [items[0], items[items.length - 1]];
+    if (e.shiftKey && document.activeElement === first) (e.preventDefault(), last.focus());
+    else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first.focus());
+  };
+  /** Set before undo/redo so the change isn't reported as an add or delete. */
+  const fromHistory = useRef(false);
 
   useEffect(() => {
     if (value && value !== design) history.reset(normalizeDesign(value).design);
@@ -228,6 +263,56 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     [tokenPrefix, renderers, components, themes, themeProp]
   );
 
+  const undo = useCallback(() => {
+    if (!history.canUndo) return;
+    fromHistory.current = true;
+    history.undo();
+    announce(cfg.t('Undone'));
+  }, [history, announce, cfg]);
+  const redo = useCallback(() => {
+    if (!history.canRedo) return;
+    fromHistory.current = true;
+    history.redo();
+    announce(cfg.t('Redone'));
+  }, [history, announce, cfg]);
+
+  // Feedback for structural changes: reveal what was added, offer Undo for what was removed.
+  const prevDesign = useRef(design);
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  useEffect(() => {
+    const prev = prevDesign.current;
+    prevDesign.current = design;
+    if (prev === design) return;
+    if (fromHistory.current) {
+      fromHistory.current = false;
+      return;
+    }
+    const [pb, nb, pr, nr] = [allBlocks(prev).length, allBlocks(design).length, prev.rows.length, design.rows.length];
+    if (nr < pr) announce(cfg.t(pr - nr > 1 ? '{n} rows deleted' : 'Row deleted', { n: pr - nr }), true);
+    else if (nb < pb) announce(cfg.t('Block deleted'), true);
+    else if (nb > pb || nr > pr) {
+      const sel = selectionRef.current;
+      const id = sel.kind === 'block' || sel.kind === 'row' || sel.kind === 'group' ? sel.id : null;
+      const kind = sel.kind === 'block' ? findBlock(design, sel.id)?.block : null;
+      const label = kind ? cfg.t(kind.type === 'custom' ? customBlocks[(kind.props as { kind: string }).kind]?.label ?? 'Block' : BLOCK_META[kind.type]?.label ?? 'Block') : cfg.t('Row');
+      announce(cfg.t('{label} added', { label }));
+      if (id) {
+        // After the canvas renders it: scroll it into view and flash its outline.
+        setTimeout(() => {
+          const el = rootRef.current?.querySelector<HTMLElement>(`.mb-canvas [data-node-id="${CSS.escape(id)}"]`);
+          if (!el) return;
+          const r = el.getBoundingClientRect();
+          const box = el.closest('.mb-canvas')?.getBoundingClientRect();
+          if (!box || r.top < box.top + 48 || r.bottom > box.bottom - 24) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          el.classList.add('is-flash');
+          setTimeout(() => el.classList.remove('is-flash'), 1200);
+        }, 60);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [design]);
+
   const historyCb = useRef(onHistoryChange);
   historyCb.current = onHistoryChange;
   useEffect(() => {
@@ -240,8 +325,8 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     exportJson: (opts) => exportJson(design, opts),
     exportHtml: (opts) => renderWith(design, opts),
     renderHtml: (d, opts) => renderWith(normalizeDesign(d).design, opts),
-    undo: history.undo,
-    redo: history.redo,
+    undo: () => undo(),
+    redo: () => redo(),
     canUndo: () => history.canUndo,
     canRedo: () => history.canRedo,
     clearHistory: () => history.reset(design),
@@ -332,7 +417,8 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     setSelection({ kind: 'row', id: row.id });
   };
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor));
+  // Mouse drags start after 4px; touch drags after a short press, so a swipe still scrolls the palette and canvas.
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 4 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }), useSensor(KeyboardSensor));
 
   const onDragStart = (e: DragStartEvent) => {
     const id = String(e.active.id);
@@ -395,11 +481,11 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z' && !typing) {
         e.preventDefault();
-        if (e.shiftKey) history.redo();
-        else history.undo();
+        if (e.shiftKey) redo();
+        else undo();
       } else if (mod && e.key.toLowerCase() === 'y' && !typing) {
         e.preventDefault();
-        history.redo();
+        redo();
       } else if (mod && !typing && ['c', 'x', 'v', 'd'].includes(e.key.toLowerCase()) && !readOnly) {
         const k = e.key.toLowerCase();
         if (k === 'v') {
@@ -467,7 +553,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [history, selection, update, readOnly, design, isLocked, components, onEditComponent]);
+  }, [history, undo, redo, selection, update, readOnly, design, isLocked, components, onEditComponent]);
 
   const ctx: EditorCtx = {
     design,
@@ -495,6 +581,10 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   };
 
   const { t, icon } = cfg;
+  const allKnownTags = useMemo(() => [...(knownTags ?? []), ...(extraTags ?? []).map((x) => x.value)], [knownTags, extraTags]);
+  // A quick check (no rendering) for the count on the Check button.
+  const problemCount = useMemo(() => (show('check') ? checkDesign(view, { schema: dataSchema, tokenPrefix, knownTags: allKnownTags }).filter((i) => i.level !== 'info') : []), [view, dataSchema, tokenPrefix, allKnownTags, toolbar]);
+  const errorCount = problemCount.filter((i) => i.level === 'error').length;
   const slots = config?.slots ?? {};
   const hasSidebar = !readOnly && config?.sidebar !== false;
   const hasInspector = !readOnly && config?.inspector !== false;
@@ -504,6 +594,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     <ConfigContext.Provider value={cfg}>
     <EditorContext.Provider value={ctx}>
       <div
+        ref={rootRef}
         className={`mb-editor${className ? ` ${className}` : ''}`}
         data-mb-theme={appearance?.theme ?? 'light'}
         data-mb-density={appearance?.density ?? 'comfortable'}
@@ -521,8 +612,8 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
             {slots.toolbarStart}
             {show('history') && (
               <div className="mb-btn-pair">
-                <button type="button" className="mb-btn mb-btn-ghost" onClick={history.undo} disabled={!history.canUndo} title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')}>{icon('undo')}<span className="mb-btn-label">{t('Undo')}</span></button>
-                <button type="button" className="mb-btn mb-btn-ghost" onClick={history.redo} disabled={!history.canRedo} title={t('Redo (Ctrl+Shift+Z)')} aria-label={t('Redo')}>{icon('redo')}<span className="mb-btn-label">{t('Redo')}</span></button>
+                <button type="button" className="mb-btn mb-btn-ghost" onClick={undo} disabled={!history.canUndo} title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')}>{icon('undo')}<span className="mb-btn-label">{t('Undo')}</span></button>
+                <button type="button" className="mb-btn mb-btn-ghost" onClick={redo} disabled={!history.canRedo} title={t('Redo (Ctrl+Shift+Z)')} aria-label={t('Redo')}>{icon('redo')}<span className="mb-btn-label">{t('Redo')}</span></button>
               </div>
             )}
           </div>
@@ -553,6 +644,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
             {show('check') && (
               <button type="button" className={`mb-btn mb-btn-ghost${checkOpen ? ' is-active' : ''}`} onClick={() => { setCheckOpen(!checkOpen); setDrawer(checkOpen ? null : 'inspector'); }} title={t('Accessibility and quality check')} aria-pressed={checkOpen}>
                 {icon('check')}<span className="mb-btn-label">{t('Check')}</span>
+                {problemCount.length > 0 && <span className={`mb-count${errorCount ? ' is-error' : ''}`} aria-label={t(problemCount.length === 1 ? '1 problem' : '{n} problems', { n: problemCount.length })}>{problemCount.length}</span>}
               </button>
             )}
             {hasInspector && (
@@ -567,7 +659,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
         <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragLabel(null)}>
           <div className={`mb-main${drawer ? ` has-drawer is-${drawer}-open` : ''}`}>
             {hasSidebar && (
-              <div className={`mb-drawer mb-drawer-start${drawer === 'sidebar' ? ' is-open' : ''}`}>
+              <div className={`mb-drawer mb-drawer-start${drawer === 'sidebar' ? ' is-open' : ''}`} {...(drawer === 'sidebar' ? { role: 'dialog', 'aria-modal': true, 'aria-label': t('Add content'), onKeyDown: trapFocus } : {})}>
                 <div className="mb-drawer-head">
                   <span>{t('Add content')}</span>
                   <button type="button" className="mb-icon-btn" onClick={() => setDrawer(null)} aria-label={t('Close')}>{icon('close')}</button>
@@ -579,15 +671,22 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               <Canvas />
             </EditorContext.Provider>
             {(checkOpen || hasInspector) && (
-              <div className={`mb-drawer mb-drawer-end${drawer === 'inspector' ? ' is-open' : ''}`}>
+              <div className={`mb-drawer mb-drawer-end${drawer === 'inspector' ? ' is-open' : ''}`} {...(drawer === 'inspector' ? { role: 'dialog', 'aria-modal': true, 'aria-label': checkOpen ? t('Check') : t('Settings'), onKeyDown: trapFocus } : {})}>
                 <div className="mb-drawer-head">
                   <span>{checkOpen ? t('Check') : t('Settings')}</span>
                   <button type="button" className="mb-icon-btn" onClick={() => setDrawer(null)} aria-label={t('Close')}>{icon('close')}</button>
                 </div>
-                {checkOpen ? <QualityPanel tokenPrefix={tokenPrefix} knownTags={[...(knownTags ?? []), ...(extraTags ?? []).map((t) => t.value)]} renderers={renderers} onClose={() => { setCheckOpen(false); setDrawer(null); }} /> : <Inspector />}
+                {checkOpen ? <QualityPanel tokenPrefix={tokenPrefix} knownTags={allKnownTags} renderers={renderers} onClose={() => { setCheckOpen(false); setDrawer(null); }} /> : <Inspector />}
               </div>
             )}
             {drawer && <div className="mb-drawer-backdrop" onClick={() => setDrawer(null)} aria-hidden="true" />}
+            {notice?.undo && (
+              <div className="mb-toast" key={notice.key}>
+                <span>{notice.text}</span>
+                <button type="button" className="mb-toast-action" onClick={() => { undo(); setNotice(null); }}>{t('Undo')}</button>
+              </div>
+            )}
+            <div className="mb-sr-only" role="status" aria-live="polite">{notice?.text ?? ''}</div>
           </div>
           <DragOverlay dropAnimation={null}>{dragLabel ? <div className="mb-drag-overlay">{dragLabel}</div> : null}</DragOverlay>
         </DndContext>

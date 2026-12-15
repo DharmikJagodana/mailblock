@@ -58,7 +58,11 @@ Handlebars output uses the helpers `eq`, `ne`, `contains`, `gt`, `gte`, `lt`, `l
 ```ts
 // Quality check
 import { checkDesign } from '@mailblock/core/quality';
-const issues = checkDesign(design, { html, schema }); // [{ level, code, message, nodeId }]
+const issues = checkDesign(design, { html, schema }); // [{ level, code, message, nodeId, fix? }]
 ```
+
+The check covers images (source, alt text, alt text that looks like a file name), links (empty, invalid, vague text such as "click here"), WCAG AA contrast for text, headings, buttons, menus, tables, coloured spans and links (large text is 24px, or 18.66px bold, and needs 3:1; everything else needs 4.5:1; rgba colours are blended with their background), heading order, empty rows, image-to-text balance, the preheader, countdown end times, merge tags and Gmail's size cutoff. Mark an image `decorative: true` to render it with an empty alt and skip the alt check.
+
+Some issues carry a `fix` the editor offers as a button: `{ label, patch }` merges props into the block (for example `{ decorative: true }` or `{ level: 2 }`), and `{ label, remove: true }` removes the row or block.
 
 Without `data`, merge tags stay in the HTML as `{{tokens}}` and data fields become `{{item.<field>}}`, so you can fill them with your own merge step. With `data`, everything is resolved, including repeaters and conditions. Tags outside the known namespaces (for example `{{unsubscribe_url}}`) are always left in place.

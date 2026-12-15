@@ -531,9 +531,12 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           <Field label="Image URL">
             <ImageInput value={block.props.src} onChange={(src) => set({ src }, 'src')} />
           </Field>
-          <Field label="Alt text" hint="Shown when images are blocked, read by screen readers">
-            <TextInput value={block.props.alt} onChange={(alt) => set({ alt }, 'alt')} />
-          </Field>
+          {!block.props.decorative && (
+            <Field label="Alt text" hint="Shown when images are blocked, read by screen readers">
+              <TextInput value={block.props.alt} onChange={(alt) => set({ alt }, 'alt')} />
+            </Field>
+          )}
+          <Toggle value={!!block.props.decorative} onChange={(decorative) => set({ decorative })} label="Decorative image (screen readers skip it)" />
           <Field label="Link">
             <TextInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder={t('https://')} />
           </Field>

@@ -69,6 +69,51 @@ describe('quality check', () => {
     for (const c of ['image-alt', 'link-empty', 'contrast', 'merge-tag', 'link-invalid', 'size', 'preheader']) expect(codes).toContain(c);
     expect(contrastRatio('#000', '#fff')).toBe(21);
   });
+
+  it('applies WCAG large-text rules: 24px, or 18.66px bold', () => {
+    // #767676 on white is 4.54:1; #949494 is 3.03:1 (passes only as large text).
+    const small = createBlock('heading', { html: 'Hi', level: 3, fontSize: 16, fontWeight: 700, color: '#949494' });
+    const big = createBlock('heading', { html: 'Hi', level: 1, fontSize: 28, fontWeight: 700, color: '#949494' });
+    const bold19 = createBlock('heading', { html: 'Hi', level: 2, fontSize: 19, fontWeight: 700, color: '#949494' });
+    const text18 = createBlock('text', { html: 'Hi', fontSize: 18, color: '#949494' });
+    const d = createDesign([createRow([1], [[small, big, bold19, text18]])]);
+    const ids = checkDesign(d).filter((i) => i.code === 'contrast').map((i) => i.nodeId);
+    expect(ids).toContain(small.id);
+    expect(ids).toContain(text18.id);
+    expect(ids).not.toContain(big.id);
+    expect(ids).not.toContain(bold19.id);
+  });
+
+  it('checks coloured spans, rgba colours, tables and menus', () => {
+    const span = createBlock('text', { html: '<p>Fine <span style="color: #dddddd">faint</span></p>', color: '#111111' });
+    const faded = createBlock('text', { html: 'Hi', color: 'rgba(0, 0, 0, 0.3)' });
+    const table = createBlock('table', { color: '#cccccc' });
+    const menu = createBlock('menu', { color: '#dddddd' });
+    const d = createDesign([createRow([1], [[span, faded, table, menu]])]);
+    const ids = checkDesign(d).filter((i) => i.code === 'contrast').map((i) => i.nodeId);
+    for (const b of [span, faded, table, menu]) expect(ids).toContain(b.id);
+  });
+
+  it('offers fixes, accepts decorative images and flags vague links', () => {
+    const img = createBlock('image', { src: 'https://x.test/a.png' });
+    const deco = createBlock('image', { src: 'https://x.test/b.png', decorative: true });
+    const h1 = createBlock('heading', { html: 'A', level: 1 });
+    const h3 = createBlock('heading', { html: 'B', level: 3 });
+    const vague = createBlock('text', { html: '<p><a href="https://x.test">click here</a></p>' });
+    const d = createDesign([createRow([1], [[img, deco, h1, h3, vague]]), createRow([1])]);
+    const issues = checkDesign(d);
+    expect(issues.find((i) => i.code === 'image-alt' && i.nodeId === img.id)?.fix).toEqual({ label: 'Mark as decorative', patch: { decorative: true } });
+    expect(issues.some((i) => i.code === 'image-alt' && i.nodeId === deco.id)).toBe(false);
+    expect(issues.find((i) => i.code === 'heading-order')?.fix?.patch).toEqual({ level: 2 });
+    expect(issues.find((i) => i.code === 'empty-row')?.fix?.remove).toBe(true);
+    expect(issues.some((i) => i.code === 'link-text' && i.nodeId === vague.id)).toBe(true);
+  });
+
+  it('renders decorative images with an empty alt', async () => {
+    const deco = createBlock('image', { src: 'https://x.test/b.png', alt: 'ignored', decorative: true });
+    const r = await renderEmail(createDesign([createRow([1], [[deco]])]));
+    expect(r.html).toMatch(/<img[^>]+alt=""/);
+  });
 });
 
 describe('dark mode and text', () => {

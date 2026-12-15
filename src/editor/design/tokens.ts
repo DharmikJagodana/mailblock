@@ -31,6 +31,8 @@ export interface EditorColorTokens {
   accent: string;
   accentHover: string;
   accentSoft: string;
+  /** Accent used as text or icon colour on surfaces (links, active tabs). */
+  accentText: string;
   /** Text and icons on accent, data, danger and inverse backgrounds. */
   onAccent: string;
   /** Hover tint on accent-coloured toolbars. */
@@ -40,6 +42,8 @@ export interface EditorColorTokens {
   /** Data-bound blocks, repeating groups, merge tags. */
   data: string;
   dataSoft: string;
+  /** Data colour used as text on surfaces and dataSoft. */
+  dataText: string;
   danger: string;
   dangerSoft: string;
   dangerText: string;
@@ -122,17 +126,19 @@ export const lightTokens: EditorTokens = {
     border: '#e4e7ec',
     borderStrong: '#cfd4dc',
     text: '#111827',
-    textMuted: '#667085',
+    textMuted: '#5f6b7d',
     textLabel: '#344054',
-    textSubtle: '#98a2b3',
+    textSubtle: '#6b7586',
     accent: '#4f46e5',
     accentHover: '#4338ca',
     accentSoft: '#eef0ff',
+    accentText: 'var(--mb-color-accent)',
     onAccent: '#ffffff',
     onAccentHover: 'rgba(255, 255, 255, .18)',
     focus: 'rgba(79, 70, 229, .22)',
-    data: '#0d9488',
+    data: '#0f766e',
     dataSoft: '#e6f6f4',
+    dataText: 'var(--mb-color-data)',
     danger: '#e11d48',
     dangerSoft: '#ffe9ee',
     dangerText: '#be123c',
@@ -172,16 +178,18 @@ export const darkTokens: EditorTokens = {
     text: '#e7e9ee',
     textMuted: '#98a0b0',
     textLabel: '#c1c7d2',
-    textSubtle: '#687184',
-    accent: '#6d72f6',
-    accentHover: '#8388f8',
+    textSubtle: '#7d8698',
+    accent: '#5b5ff0',
+    accentHover: '#6d72f6',
     accentSoft: '#22254d',
+    accentText: '#a5b4fc',
     onAccent: '#ffffff',
     onAccentHover: 'rgba(255, 255, 255, .18)',
     focus: 'rgba(129, 140, 248, .32)',
-    data: '#14a394',
+    data: '#0d7d72',
     dataSoft: '#0f2e2b',
-    danger: '#f43f5e',
+    dataText: '#5eead4',
+    danger: '#e11d48',
     dangerSoft: '#3a1520',
     dangerText: '#fda4af',
     warning: '#fbbf24',
