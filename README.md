@@ -301,6 +301,14 @@ npm run typecheck
 npm run build      # dist/ with ESM, CJS and type definitions
 ```
 
+## Releasing
+
+1. Bump `version` in `package.json` (and in `mcp/package.json`, plus its `@mailblock/core` range, if the MCP server changed).
+2. Merge to main, then publish a GitHub release tagged `v<version>`.
+3. The Release workflow type checks, tests, builds and publishes both packages to npm with provenance. Versions already on npm are skipped.
+
+The workflow needs a repository secret `NPM_TOKEN` with publish rights on the `@mailblock` scope.
+
 ## License
 
 MIT

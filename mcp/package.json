@@ -4,20 +4,48 @@
   "description": "MCP server for mailblocks: let AI assistants design, theme, write, check and render HTML emails, with versioned templates, components and themes.",
   "license": "MIT",
   "type": "module",
-  "keywords": ["mcp", "model-context-protocol", "email", "email-builder", "mjml", "ai"],
-  "repository": { "type": "git", "url": "git+https://github.com/DharmikJagodana/mailblock.git", "directory": "mcp" },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "email",
+    "email-builder",
+    "mjml",
+    "ai"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DharmikJagodana/mailblock.git",
+    "directory": "mcp"
+  },
   "homepage": "https://github.com/DharmikJagodana/mailblock/tree/main/mcp#readme",
-  "bin": { "mailblocks-mcp": "./dist/cli.js" },
+  "bin": {
+    "mailblocks-mcp": "./dist/cli.js"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
-  "files": ["dist", "README.md"],
-  "engines": { "node": ">=18" },
-  "publishConfig": { "access": "public" },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
-    "start": "node dist/cli.js"
+    "start": "node dist/cli.js",
+    "prepublishOnly": "tsc -p . && vitest run && tsup",
+    "typecheck": "tsc -p ."
   },
   "dependencies": {
     "@mailblock/core": "^0.1.0",

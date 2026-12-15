@@ -1,0 +1,52 @@
+name: Release
+
+# Publishes @mailblock/core and @mailblock/mcp when a GitHub release is published.
+# Needs a repository secret NPM_TOKEN (an npm "Automation" or granular token with publish rights on the @mailblock scope).
+# A version that is already on npm is skipped, so a release can bump just one package.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # npm provenance
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci --no-audit --no-fund
+
+      - name: Check the release tag matches the core version
+        if: github.event_name == 'release'
+        run: |
+          v=$(node -p "require('./package.json').version")
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$tag" != "$v" ]; then echo "Tag $GITHUB_REF_NAME does not match package version $v"; exit 1; fi
+
+      - name: Publish @mailblock/core
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if npm view "@mailblock/core@$v" version >/dev/null 2>&1; then echo "@mailblock/core@$v is already published"; else npm publish --access public --provenance; fi
+
+      - name: Publish @mailblock/mcp
+        working-directory: mcp
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if npm view "@mailblock/mcp@$v" version >/dev/null 2>&1; then echo "@mailblock/mcp@$v is already published"; else npm publish --access public --provenance; fi
