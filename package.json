@@ -1,5 +1,5 @@
 {
-  "name": "mailblocks",
+  "name": "@mailblocks/core",
   "version": "0.1.0",
   "description": "Open-source drag-and-drop email builder: JSON design schema, data-bound blocks (fields, repeating tables and lists), MJML renderer for Node and the browser, React editor, Unlayer importer.",
   "license": "MIT",
@@ -211,5 +211,8 @@
     "tsup": "^8.5.0",
     "liquidjs": "^10.0.0",
     "handlebars": "^4.7.8"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
