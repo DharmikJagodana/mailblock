@@ -1,0 +1,67 @@
+/**
+ * The editor's built-in icon set: small inline SVGs drawn on a 24px grid with a
+ * 1.75px stroke in currentColor, so they take the colour and size of the text
+ * around them (1em, set by --mb-icon-size where needed). Replace any of them with
+ * <EmailEditor config={{ icons: { undo: <MyIcon /> } }}>.
+ */
+import React from 'react';
+
+function svg(name: string, body: React.ReactNode, filled = false): React.ReactElement {
+  return (
+    <svg
+      className={`mb-icon mb-icon-${name}`}
+      viewBox="0 0 24 24"
+      width="1em"
+      height="1em"
+      fill={filled ? 'currentColor' : 'none'}
+      stroke={filled ? 'none' : 'currentColor'}
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {body}
+    </svg>
+  );
+}
+
+export const SVG_ICONS = {
+  heading: svg('heading', <><path d="M6 4v16" /><path d="M18 4v16" /><path d="M6 12h12" /></>),
+  text: svg('text', <><path d="M4 6h16" /><path d="M4 10h16" /><path d="M4 14h16" /><path d="M4 18h10" /></>),
+  image: svg('image', <><rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="9" cy="9.5" r="1.75" /><path d="m21 16-5-5-9 9" /></>),
+  button: svg('button', <><rect x="3" y="7" width="18" height="10" rx="3" /><path d="M8 12h8" /></>),
+  divider: svg('divider', <><path d="M3 12h18" /><path d="M8 6h8" opacity=".45" /><path d="M8 18h8" opacity=".45" /></>),
+  spacer: svg('spacer', <><path d="M12 4v16" /><path d="m8.5 7.5 3.5-3.5 3.5 3.5" /><path d="m8.5 16.5 3.5 3.5 3.5-3.5" /></>),
+  social: svg('social', <><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="m8.2 10.8 7.6-3.6" /><path d="m8.2 13.2 7.6 3.6" /></>),
+  menu: svg('menu', <><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" /></>),
+  video: svg('video', <><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m10 9 5 3-5 3z" /></>),
+  table: svg('table', <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18" /><path d="M3 15h18" /><path d="M9 4v16" /></>),
+  html: svg('html', <><path d="m8 8-4 4 4 4" /><path d="m16 8 4 4-4 4" /><path d="m13.5 5-3 14" /></>),
+  field: svg('field', <><path d="M8 4H7a2 2 0 0 0-2 2v4l-2 2 2 2v4a2 2 0 0 0 2 2h1" /><path d="M16 4h1a2 2 0 0 1 2 2v4l2 2-2 2v4a2 2 0 0 1-2 2h-1" /><path d="m10 10 4 4" /><path d="m14 10-4 4" /></>),
+  repeater: svg('repeater', <><path d="M4 9a8 8 0 0 1 14-3l2 2" /><path d="M20 4v4h-4" /><path d="M20 15a8 8 0 0 1-14 3l-2-2" /><path d="M4 20v-4h4" /></>),
+  timer: svg('timer', <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2.5 2.5" /><path d="M10 2h4" /></>),
+  custom: svg('custom', <><path d="m12 3 2.3 5.7L20 11l-5.7 2.3L12 19l-2.3-5.7L4 11l5.7-2.3z" /></>),
+  undo: svg('undo', <><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></>),
+  redo: svg('redo', <><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></>),
+  desktop: svg('desktop', <><rect x="2.5" y="4" width="19" height="12.5" rx="2" /><path d="M8 20.5h8" /><path d="M12 16.5v4" /></>),
+  mobile: svg('mobile', <><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M11 18.5h2" /></>),
+  customWidth: svg('custom-width', <><path d="M3 12h18" /><path d="m7 8-4 4 4 4" /><path d="m17 8 4 4-4 4" /></>),
+  check: svg('check', <><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.3 7.5 9.5 4.3-1.2 7.5-5 7.5-9.5V6z" /><path d="m9 12 2 2 4-4" /></>),
+  preview: svg('preview', <><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></>),
+  drag: svg('drag', <><circle cx="9" cy="6" r="1.4" /><circle cx="15" cy="6" r="1.4" /><circle cx="9" cy="12" r="1.4" /><circle cx="15" cy="12" r="1.4" /><circle cx="9" cy="18" r="1.4" /><circle cx="15" cy="18" r="1.4" /></>, true),
+  moveUp: svg('move-up', <><path d="M12 19V5" /><path d="m6 11 6-6 6 6" /></>),
+  moveDown: svg('move-down', <><path d="M12 5v14" /><path d="m18 13-6 6-6-6" /></>),
+  duplicate: svg('duplicate', <><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>),
+  delete: svg('delete', <><path d="M4 7h16" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" /><path d="M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7" /></>),
+  saveRow: svg('save-row', <><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /></>),
+  lock: svg('lock', <><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></>),
+  linked: svg('linked', <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>),
+  group: svg('group', <><rect x="3" y="3" width="18" height="7" rx="2" /><rect x="3" y="14" width="18" height="7" rx="2" /></>),
+  expand: svg('expand', <path d="m9 6 6 6-6 6" />),
+  collapse: svg('collapse', <path d="m6 9 6 6 6-6" />),
+  data: svg('data', <><ellipse cx="12" cy="6" rx="7.5" ry="3" /><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6" /><path d="M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6" /></>),
+  blocks: svg('blocks', <><rect x="3.5" y="3.5" width="7" height="7" rx="1.75" /><rect x="13.5" y="3.5" width="7" height="7" rx="1.75" /><rect x="3.5" y="13.5" width="7" height="7" rx="1.75" /><path d="M17 14v6" /><path d="M14 17h6" /></>),
+  settings: svg('settings', <><path d="M4 6h9" /><path d="M17 6h3" /><circle cx="15" cy="6" r="2" /><path d="M4 12h3" /><path d="M11 12h9" /><circle cx="9" cy="12" r="2" /><path d="M4 18h11" /><path d="M19 18h1" /><circle cx="17" cy="18" r="2" /></>),
+  close: svg('close', <><path d="M6 6l12 12" /><path d="M18 6 6 18" /></>),
+} as const;

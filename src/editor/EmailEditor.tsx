@@ -198,6 +198,8 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const [showData, setShowData] = useState(true);
   const [preview, setPreview] = useState(false);
   const [dragLabel, setDragLabel] = useState<string | null>(null);
+  /** On narrow screens the sidebar and inspector slide over the canvas; this is the open one. */
+  const [drawer, setDrawer] = useState<'sidebar' | 'inspector' | null>(null);
 
   useEffect(() => {
     if (value && value !== design) history.reset(normalizeDesign(value).design);
@@ -334,6 +336,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
 
   const onDragStart = (e: DragStartEvent) => {
     const id = String(e.active.id);
+    setDrawer(null);
     if (id.startsWith('palette-block:custom:')) setDragLabel(customBlocks[id.slice(21)]?.label ?? 'Block');
     else if (id.startsWith('palette-block:')) setDragLabel(cfg.t(BLOCK_META[id.slice(14) as BlockType]?.label ?? 'Block'));
     else if (id.startsWith('palette-row:') || id.startsWith('palette-saved-row:')) setDragLabel('Row');
@@ -493,6 +496,8 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
 
   const { t, icon } = cfg;
   const slots = config?.slots ?? {};
+  const hasSidebar = !readOnly && config?.sidebar !== false;
+  const hasInspector = !readOnly && config?.inspector !== false;
   const tokenStyle = useMemo(() => (appearance?.tokens ? (tokensToCssVars(appearance.tokens) as React.CSSProperties) : null), [appearance?.tokens]);
 
   return (
@@ -502,25 +507,31 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
         className={`mb-editor${className ? ` ${className}` : ''}`}
         data-mb-theme={appearance?.theme ?? 'light'}
         data-mb-density={appearance?.density ?? 'comfortable'}
+        onKeyDown={drawer ? (e) => { if (e.key === 'Escape') setDrawer(null); } : undefined}
         style={tokenStyle ? { ...tokenStyle, ...style } : style}
       >
         {toolbar !== false && (
         <div className="mb-topbar">
-          <div className="mb-topbar-group">
+          <div className="mb-topbar-group mb-topbar-start">
+            {hasSidebar && (
+              <button type="button" className={`mb-btn mb-btn-ghost mb-drawer-toggle${drawer === 'sidebar' ? ' is-active' : ''}`} onClick={() => setDrawer(drawer === 'sidebar' ? null : 'sidebar')} aria-expanded={drawer === 'sidebar'} title={t('Add content')}>
+                {icon('blocks')}<span className="mb-btn-label">{t('Add')}</span>
+              </button>
+            )}
             {slots.toolbarStart}
             {show('history') && (
-              <>
-                <button type="button" className="mb-btn" onClick={history.undo} disabled={!history.canUndo} title={t('Undo (Ctrl+Z)')}>{icon('undo')} {t('Undo')}</button>
-                <button type="button" className="mb-btn" onClick={history.redo} disabled={!history.canRedo} title={t('Redo (Ctrl+Shift+Z)')}>{icon('redo')} {t('Redo')}</button>
-              </>
+              <div className="mb-btn-pair">
+                <button type="button" className="mb-btn mb-btn-ghost" onClick={history.undo} disabled={!history.canUndo} title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')}>{icon('undo')}<span className="mb-btn-label">{t('Undo')}</span></button>
+                <button type="button" className="mb-btn mb-btn-ghost" onClick={history.redo} disabled={!history.canRedo} title={t('Redo (Ctrl+Shift+Z)')} aria-label={t('Redo')}>{icon('redo')}<span className="mb-btn-label">{t('Redo')}</span></button>
+              </div>
             )}
           </div>
           {show('viewport') && (
-            <div className="mb-topbar-group">
+            <div className="mb-topbar-group mb-topbar-center">
               <div className="mb-segmented" role="group" aria-label={t('Viewport')}>
-                <button type="button" className={viewport === 'desktop' ? 'is-active' : ''} onClick={() => setViewport('desktop')}>{icon('desktop')} {t('Desktop')}</button>
-                <button type="button" className={viewport === 'mobile' ? 'is-active' : ''} onClick={() => setViewport('mobile')}>{icon('mobile')} {t('Mobile')}</button>
-                <button type="button" className={typeof viewport === 'object' ? 'is-active' : ''} onClick={() => setViewport({ width: typeof viewport === 'object' ? viewport.width : canvasWidth })}>{icon('customWidth')} {t('Custom')}</button>
+                <button type="button" className={viewport === 'desktop' ? 'is-active' : ''} aria-pressed={viewport === 'desktop'} onClick={() => setViewport('desktop')} title={t('Desktop')}>{icon('desktop')}<span className="mb-btn-label">{t('Desktop')}</span></button>
+                <button type="button" className={viewport === 'mobile' ? 'is-active' : ''} aria-pressed={viewport === 'mobile'} onClick={() => setViewport('mobile')} title={t('Mobile')}>{icon('mobile')}<span className="mb-btn-label">{t('Mobile')}</span></button>
+                <button type="button" className={typeof viewport === 'object' ? 'is-active' : ''} aria-pressed={typeof viewport === 'object'} onClick={() => setViewport({ width: typeof viewport === 'object' ? viewport.width : canvasWidth })} title={t('Custom')}>{icon('customWidth')}<span className="mb-btn-label">{t('Custom')}</span></button>
               </div>
               {typeof viewport === 'object' && (
                 <label className="mb-viewport-width" title={t('Canvas width in pixels')}>
@@ -530,27 +541,53 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               )}
             </div>
           )}
-          <div className="mb-topbar-group">
+          {toolbarExtra && <div className="mb-topbar-extra">{toolbarExtra}</div>}
+          <div className="mb-topbar-group mb-topbar-end">
             {show('sampleData') && sample && (
               <label className="mb-toggle" title={t('Show sample values on the canvas instead of merge tags')}>
-                <input type="checkbox" checked={showData} onChange={(e) => setShowData(e.target.checked)} />
+                <input type="checkbox" checked={showData} onChange={(e) => setShowData(e.target.checked)} aria-label={t('Sample data')} />
                 <span className="mb-toggle-track" />
-                <span>{t('Sample data')}</span>
+                <span className="mb-btn-label">{t('Sample data')}</span>
               </label>
             )}
-            {show('check') && <button type="button" className="mb-btn" onClick={() => setCheckOpen(!checkOpen)} title={t('Accessibility and quality check')}>{icon('check')} {t('Check')}</button>}
-            {show('preview') && <button type="button" className="mb-btn mb-btn-primary" onClick={() => setPreview(true)}>{icon('preview')}{icon('preview') ? ' ' : ''}{t('Preview')}</button>}
-            {toolbarExtra}
+            {show('check') && (
+              <button type="button" className={`mb-btn mb-btn-ghost${checkOpen ? ' is-active' : ''}`} onClick={() => { setCheckOpen(!checkOpen); setDrawer(checkOpen ? null : 'inspector'); }} title={t('Accessibility and quality check')} aria-pressed={checkOpen}>
+                {icon('check')}<span className="mb-btn-label">{t('Check')}</span>
+              </button>
+            )}
+            {hasInspector && (
+              <button type="button" className={`mb-btn mb-btn-ghost mb-drawer-toggle${drawer === 'inspector' ? ' is-active' : ''}${selection.kind !== 'body' ? ' has-dot' : ''}`} onClick={() => setDrawer(drawer === 'inspector' ? null : 'inspector')} aria-expanded={drawer === 'inspector'} title={t('Settings')}>
+                {icon('settings')}<span className="mb-btn-label">{t('Settings')}</span>
+              </button>
+            )}
+            {show('preview') && <button type="button" className="mb-btn mb-btn-primary" onClick={() => setPreview(true)} title={t('Preview')}>{icon('preview')}<span className="mb-btn-label">{t('Preview')}</span></button>}
           </div>
         </div>
         )}
         <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragLabel(null)}>
-          <div className="mb-main">
-            {!readOnly && config?.sidebar !== false && <Sidebar onAddBlock={(t) => addBlock(t)} onAddRow={(c) => addRow(c)} onAddSaved={(id) => addSaved(id)} onAddGroup={() => addGroup()} />}
+          <div className={`mb-main${drawer ? ` has-drawer is-${drawer}-open` : ''}`}>
+            {hasSidebar && (
+              <div className={`mb-drawer mb-drawer-start${drawer === 'sidebar' ? ' is-open' : ''}`}>
+                <div className="mb-drawer-head">
+                  <span>{t('Add content')}</span>
+                  <button type="button" className="mb-icon-btn" onClick={() => setDrawer(null)} aria-label={t('Close')}>{icon('close')}</button>
+                </div>
+                <Sidebar onAddBlock={(x) => { addBlock(x); setDrawer(null); }} onAddRow={(c) => { addRow(c); setDrawer(null); }} onAddSaved={(id) => { addSaved(id); setDrawer(null); }} onAddGroup={() => { addGroup(); setDrawer(null); }} />
+              </div>
+            )}
             <EditorContext.Provider value={{ ...ctx, design: view }}>
               <Canvas />
             </EditorContext.Provider>
-            {checkOpen ? <QualityPanel tokenPrefix={tokenPrefix} knownTags={[...(knownTags ?? []), ...(extraTags ?? []).map((t) => t.value)]} renderers={renderers} onClose={() => setCheckOpen(false)} /> : !readOnly && config?.inspector !== false && <Inspector />}
+            {(checkOpen || hasInspector) && (
+              <div className={`mb-drawer mb-drawer-end${drawer === 'inspector' ? ' is-open' : ''}`}>
+                <div className="mb-drawer-head">
+                  <span>{checkOpen ? t('Check') : t('Settings')}</span>
+                  <button type="button" className="mb-icon-btn" onClick={() => setDrawer(null)} aria-label={t('Close')}>{icon('close')}</button>
+                </div>
+                {checkOpen ? <QualityPanel tokenPrefix={tokenPrefix} knownTags={[...(knownTags ?? []), ...(extraTags ?? []).map((t) => t.value)]} renderers={renderers} onClose={() => { setCheckOpen(false); setDrawer(null); }} /> : <Inspector />}
+              </div>
+            )}
+            {drawer && <div className="mb-drawer-backdrop" onClick={() => setDrawer(null)} aria-hidden="true" />}
           </div>
           <DragOverlay dropAnimation={null}>{dragLabel ? <div className="mb-drag-overlay">{dragLabel}</div> : null}</DragOverlay>
         </DndContext>
