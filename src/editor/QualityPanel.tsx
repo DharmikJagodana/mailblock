@@ -2,26 +2,45 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { checkDesign, Issue } from '../quality/check';
 import { renderEmailInBrowser } from '../render/browser';
 import type { CustomBlockRenderer } from '../render/toMjml';
+import { findBlock, findRow, removeBlock, removeRow, updateBlockProps } from '../schema/ops';
+import type { EmailDesign } from '../schema/types';
 import { useEditor } from './context';
 import { useIcon, useT } from './config';
+import { BLOCK_META } from './meta';
 import { checkClientSupport, CLIENTS } from '../compat';
 
-const ICON: Record<Issue['level'], string> = { error: '⛔', warning: '⚠', info: 'ℹ' };
+/** Where an issue is, in words: "Text · Row 3", "Row 5", "Email settings". */
+export function issueLocation(design: EmailDesign, issue: Pick<Issue, 'nodeId' | 'nodeKind'>, t: (s: string, v?: Record<string, string | number>) => string): string {
+  if (issue.nodeKind === 'block' && issue.nodeId) {
+    const loc = findBlock(design, issue.nodeId);
+    if (loc) {
+      const rowIndex = design.rows.findIndex((r) => r.columns.some((c) => c.blocks.some((b) => b.id === issue.nodeId)));
+      const label = loc.block.type === 'custom' ? t('Custom') : t(BLOCK_META[loc.block.type]?.label ?? loc.block.type);
+      return `${label} · ${t('Row {n}', { n: rowIndex + 1 })}`;
+    }
+  }
+  if (issue.nodeKind === 'row' && issue.nodeId) {
+    const r = findRow(design, issue.nodeId);
+    if (r) return t('Row {n}', { n: r.index + 1 });
+  }
+  return t('Email settings');
+}
 
 export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { onClose: () => void; tokenPrefix: string; knownTags: string[]; renderers: Record<string, CustomBlockRenderer> }) {
   const t = useT();
-  const { design, view, schema, data, select, components, theme } = useEditor();
+  const icon = useIcon();
+  const { design, view, schema, data, select, update, components, theme } = useEditor();
   const [html, setHtml] = useState<string | undefined>();
   useEffect(() => {
     let live = true;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       renderEmailInBrowser(design, { data, tokenPrefix, customBlocks: renderers, ...(theme ? { theme } : {}), ...(components ? { components, onMissingComponent: 'skip' as const } : {}) })
         .then((r) => live && setHtml(r.html))
         .catch(() => undefined);
     }, 300);
     return () => {
       live = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [design, data, tokenPrefix, renderers, components, theme]);
   // Check the design as it will look: with the theme applied.
@@ -29,36 +48,63 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
   const compat = useMemo(() => (html ? checkClientSupport(html, view) : null), [html, view]);
   const counts = { error: 0, warning: 0, info: 0 };
   issues.forEach((i) => counts[i.level]++);
+
+  const show = (i: Issue) => {
+    if (i.nodeId && i.nodeKind === 'block') select({ kind: 'block', id: i.nodeId });
+    else if (i.nodeId && i.nodeKind === 'row') select({ kind: 'row', id: i.nodeId });
+    else select({ kind: 'body' });
+    if (i.nodeId) document.querySelector(`.mb-canvas [data-node-id="${i.nodeId}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  };
+  const applyFix = (i: Issue) => {
+    const f = i.fix;
+    if (!f || !i.nodeId) return;
+    if (f.remove) {
+      update((d) => (i.nodeKind === 'row' ? removeRow(d, i.nodeId!) : removeBlock(d, i.nodeId!)));
+      select({ kind: 'body' });
+    } else if (f.patch && i.nodeKind === 'block') update((d) => updateBlockProps(d, i.nodeId!, f.patch!));
+  };
+  /** Jump to the field that fixes it: alt text, preheader. */
+  const focusField = (i: Issue, label: string) => {
+    show(i);
+    setTimeout(() => document.querySelector<HTMLElement>(`.mb-inspector [data-mb-field="${label}"] input, .mb-inspector [data-mb-field="${label}"] textarea`)?.focus(), 120);
+  };
+  const field = (i: Issue) => (i.code === 'image-alt' ? 'Alt text' : i.code === 'preheader' ? 'Preheader' : null);
+  const plural = (n: number, one: string, many: string) => t(n === 1 ? one : many, { n });
+
   return (
-    <aside className="mb-inspector mb-quality">
+    <aside className="mb-inspector mb-quality" aria-label={t('Check')}>
       <div className="mb-inspector-head">
         <span>{t('Check')}</span>
         <button type="button" className="mb-link-btn" onClick={onClose}>{t('Close')}</button>
       </div>
       <div className="mb-inspector-body">
-        <div className="mb-quality-summary">
-          <span className="is-error">{counts.error} errors</span>
-          <span className="is-warning">{counts.warning} warnings</span>
-          <span className="is-info">{counts.info} tips</span>
+        <div className="mb-quality-summary" role="status">
+          <span className="is-error">{icon('error')} {plural(counts.error, '1 error', '{n} errors')}</span>
+          <span className="is-warning">{icon('warning')} {plural(counts.warning, '1 warning', '{n} warnings')}</span>
+          <span className="is-info">{icon('info')} {plural(counts.info, '1 tip', '{n} tips')}</span>
         </div>
         {!issues.length && <div className="mb-muted mb-center">{t('No problems found.')}</div>}
         <ul className="mb-issues">
-          {issues.map((i, k) => (
-            <li key={k} className={`is-${i.level}`}>
-              <button
-                type="button"
-                onClick={() => {
-                  if (i.nodeId && i.nodeKind === 'block') select({ kind: 'block', id: i.nodeId });
-                  else if (i.nodeId && i.nodeKind === 'row') select({ kind: 'row', id: i.nodeId });
-                  else select({ kind: 'body' });
-                  if (i.nodeId) document.querySelector(`[data-node-id="${i.nodeId}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                }}
-              >
-                <span className="mb-issue-icon">{ICON[i.level]}</span>
-                <span>{i.message}</span>
-              </button>
-            </li>
-          ))}
+          {issues.map((i, k) => {
+            const fieldName = field(i);
+            return (
+              <li key={k} className={`is-${i.level}`}>
+                <button type="button" className="mb-issue-main" onClick={() => show(i)}>
+                  <span className={`mb-issue-icon is-${i.level}`} aria-label={t(i.level === 'error' ? 'Error' : i.level === 'warning' ? 'Warning' : 'Tip')}>{icon(i.level)}</span>
+                  <span className="mb-issue-text">
+                    <span className="mb-issue-where">{issueLocation(view, i, t)}</span>
+                    <span>{i.message}</span>
+                  </span>
+                </button>
+                {(i.fix || fieldName) && (
+                  <div className="mb-issue-actions">
+                    {fieldName && <button type="button" className="mb-btn" onClick={() => focusField(i, fieldName)}>{t(i.code === 'image-alt' ? 'Add alt text' : 'Add preheader')}</button>}
+                    {i.fix && <button type="button" className="mb-btn" onClick={() => applyFix(i)}>{t(i.fix.label)}</button>}
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
         <h4 className="mb-quality-sub">{t('Email clients')}</h4>
         {!compat ? (
@@ -70,18 +116,18 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
             {compat.issues.map((i, k) => (
               <li key={k} className={`is-${i.level}`}>
                 <div className="mb-compat">
-                  <span className="mb-issue-icon">{ICON[i.level]}</span>
+                  <span className={`mb-issue-icon is-${i.level}`}>{icon(i.level)}</span>
                   <span>
                     <strong>{i.feature}</strong>
                     {i.count > 1 ? ` (${i.count})` : ''}: {i.message}
-                    <span className="mb-compat-clients">{i.clients.length === Object.keys(CLIENTS).length ? 'All clients' : i.clients.map((c) => CLIENTS[c].split(' (')[0]).join(' · ')}</span>
+                    <span className="mb-compat-clients">{i.clients.length === Object.keys(CLIENTS).length ? t('All clients') : i.clients.map((c) => CLIENTS[c].split(' (')[0]).join(' · ')}</span>
                   </span>
                 </div>
               </li>
             ))}
           </ul>
         )}
-        <p className="mb-hint mb-quality-note">{t('Checks alt text, links, colour contrast (WCAG AA), image-to-text balance, merge tags and size against Gmail\'s 102 KB cutoff.')}</p>
+        <p className="mb-hint mb-quality-note">{t('Checks alt text, link text and addresses, colour contrast (WCAG AA, including large-text rules and coloured text), heading order, image-to-text balance, merge tags and size against Gmail\'s 102 KB cutoff.')}</p>
       </div>
     </aside>
   );

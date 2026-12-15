@@ -103,6 +103,8 @@ The same work is available without React: `exportJson`, `importJson` (from a str
 
 **Editor features:** undo and redo, desktop, mobile and custom-width views, drag and drop from the palette and within the canvas, a Layers tree, copy, cut, paste and duplicate (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D), Alt+↑ / Alt+↓ to move, a Check panel that lists problems and jumps to them, image crop and resize before upload, 1 to 4 column layouts, inline rich text with a merge tag menu, a properties panel for every node, keyboard undo and redo (Ctrl+Z, Ctrl+Shift+Z), Delete to remove, a preview that renders the real HTML with its size (Gmail clips at 102 KB), an HTML view to copy, a plain-text view, Liquid and Handlebars template views, and light, dark and inverted previews.
 
+**Keyboard and accessibility:** every block on the canvas can be reached with Tab. Arrow ↑ / ↓ moves between blocks, Enter edits (text on the canvas, anything else in the inspector), Escape leaves text editing, and Delete removes the focused block. Links inside the email stay out of the Tab order. Adding, deleting, undoing and redoing are announced to screen readers; a deleted block shows an Undo toast, and a new block scrolls into view and flashes. On narrow screens the side panels open as dialogs that hold focus until closed. Touch drags start after a short press, so swipes still scroll. The editor's colour tokens meet WCAG AA contrast in light and dark.
+
 **Blocks:** heading, text, image, button, divider, spacer, social icons, menu, video (thumbnail that links out), static table, HTML, countdown timer, data field, and repeating table or list.
 
 ### Custom blocks
@@ -267,7 +269,7 @@ Handlebars output uses the helpers `eq`, `ne`, `contains`, `gt`, `gte`, `lt`, `l
 ```ts
 // Quality check
 import { checkDesign } from '@mailblock/core/quality';
-const issues = checkDesign(design, { html, schema }); // [{ level, code, message, nodeId }]
+const issues = checkDesign(design, { html, schema }); // [{ level, code, message, nodeId, fix? }]
 ```
 
 Without `data`, merge tags stay in the HTML as `{{tokens}}` and data fields become `{{item.<field>}}`, so you can fill them with your own merge step. With `data`, everything is resolved, including repeaters and conditions. Tags outside the known namespaces (for example `{{unsubscribe_url}}`) are always left in place.

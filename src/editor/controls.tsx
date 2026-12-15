@@ -24,7 +24,7 @@ export function Section({ title, children, defaultOpen = true }: { title: string
 export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   const t = useT();
   return (
-    <label className="mb-field">
+    <label className="mb-field" data-mb-field={label}>
       <span className="mb-label">{t(label)}</span>
       {children}
       {hint && <span className="mb-hint">{t(hint)}</span>}

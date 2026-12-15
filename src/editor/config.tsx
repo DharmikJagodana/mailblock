@@ -16,7 +16,7 @@ export type IconName =
   | 'undo' | 'redo' | 'desktop' | 'mobile' | 'customWidth' | 'check' | 'preview'
   | 'drag' | 'moveUp' | 'moveDown' | 'duplicate' | 'delete' | 'saveRow' | 'lock' | 'linked'
   | 'group' | 'expand' | 'collapse' | 'data'
-  | 'blocks' | 'settings' | 'close';
+  | 'blocks' | 'settings' | 'close' | 'error' | 'warning' | 'info';
 
 export const DEFAULT_ICONS: Record<IconName, React.ReactNode> = SVG_ICONS;
 

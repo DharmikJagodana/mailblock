@@ -360,7 +360,7 @@ function renderBlock(b: Block, ctx: Ctx, scope: Scope | null): string {
       const p = b.props;
       const src = resolveUrl(p.src, scope);
       if (!src) return `<mj-text${c} align="center" color="#9aa0a6">[image]</mj-text>`;
-      return `<mj-image${c}${attr('src', src)} alt="${escapeHtml(rText(p.alt, scope))}"${attr(
+      return `<mj-image${c}${attr('src', src)} alt="${p.decorative ? '' : escapeHtml(rText(p.alt, scope))}"${attr(
         'href',
         resolveUrl(p.href, scope)
       )}${attr('width', p.width ? px(p.width) : '')}${attr('align', p.align)}${attr(

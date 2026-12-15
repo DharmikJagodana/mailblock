@@ -34,8 +34,8 @@ export function Layers() {
         </button>
         {!readOnly && !isLocked(row.id) && (
           <span className="mb-layer-actions">
-            <button type="button" title={t('Move up')} disabled={index === 0} onClick={() => update((d) => moveRow(d, row.id, index - 1))}>{icon('moveUp')}</button>
-            <button type="button" title={t('Move down')} disabled={index === design.rows.length - 1} onClick={() => update((d) => moveRow(d, row.id, index + 2))}>{icon('moveDown')}</button>
+            <button type="button" title={t('Move up')} aria-label={t('Move up')} disabled={index === 0} onClick={() => update((d) => moveRow(d, row.id, index - 1))}>{icon('moveUp')}</button>
+            <button type="button" title={t('Move down')} aria-label={t('Move down')} disabled={index === design.rows.length - 1} onClick={() => update((d) => moveRow(d, row.id, index + 2))}>{icon('moveDown')}</button>
           </span>
         )}
       </div>
@@ -61,8 +61,8 @@ export function Layers() {
                     </button>
                     {!readOnly && !isLocked(b.id) && (
                       <span className="mb-layer-actions">
-                        <button type="button" title={t('Move up')} disabled={bi === 0} onClick={() => update((d) => moveBlock(d, b.id, c.id, bi - 1))}>{icon('moveUp')}</button>
-                        <button type="button" title={t('Move down')} disabled={bi === c.blocks.length - 1} onClick={() => update((d) => moveBlock(d, b.id, c.id, bi + 2))}>{icon('moveDown')}</button>
+                        <button type="button" title={t('Move up')} aria-label={t('Move up')} disabled={bi === 0} onClick={() => update((d) => moveBlock(d, b.id, c.id, bi - 1))}>{icon('moveUp')}</button>
+                        <button type="button" title={t('Move down')} aria-label={t('Move down')} disabled={bi === c.blocks.length - 1} onClick={() => update((d) => moveBlock(d, b.id, c.id, bi + 2))}>{icon('moveDown')}</button>
                       </span>
                     )}
                   </div>

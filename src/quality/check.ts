@@ -23,11 +23,23 @@ export interface Issue {
     | 'merge-tag'
     | 'heading-order'
     | 'timer-end'
-    | 'empty-row';
+    | 'empty-row'
+    | 'link-text';
   message: string;
+  /** A one-click fix the editor can offer, when there is an obvious one. */
+  fix?: IssueFix;
   /** The row or block the issue is about, for click-to-select. */
   nodeId?: string;
   nodeKind?: 'row' | 'block' | 'body';
+}
+
+export interface IssueFix {
+  /** Button text, e.g. "Mark as decorative". */
+  label: string;
+  /** Props to merge into the block (block issues). */
+  patch?: Record<string, unknown>;
+  /** Remove the row or block. */
+  remove?: boolean;
 }
 
 export interface CheckOptions {
@@ -43,18 +55,48 @@ export interface CheckOptions {
 
 // ---- colour maths (WCAG 2.1) ----
 
-function parseColor(c: string | undefined | null): [number, number, number] | null {
+type RGBA = [number, number, number, number];
+
+function parseColorA(c: string | undefined | null): RGBA | null {
   const s = String(c ?? '').trim().toLowerCase();
-  let m = /^#([0-9a-f]{3})$/.exec(s);
-  if (m) return [0, 1, 2].map((i) => parseInt(m![1][i] + m![1][i], 16)) as [number, number, number];
-  m = /^#([0-9a-f]{6})/.exec(s);
-  if (m) return [0, 2, 4].map((i) => parseInt(m![1].slice(i, i + 2), 16)) as [number, number, number];
-  m = /^rgba?\((\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(s);
-  if (m) return [+m[1], +m[2], +m[3]];
-  if (s === 'white') return [255, 255, 255];
-  if (s === 'black') return [0, 0, 0];
+  let m = /^#([0-9a-f]{3,4})$/.exec(s);
+  if (m) {
+    const h = m[1];
+    return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16), h[3] ? parseInt(h[3] + h[3], 16) / 255 : 1];
+  }
+  m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/.exec(s);
+  if (m) return [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16), parseInt(m[1].slice(4, 6), 16), m[2] ? parseInt(m[2], 16) / 255 : 1];
+  m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+%?)\s*)?\)/.exec(s);
+  if (m) return [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : +m[4]];
+  if (s === 'white') return [255, 255, 255, 1];
+  if (s === 'black') return [0, 0, 0, 1];
+  if (s === 'transparent') return [0, 0, 0, 0];
   return null;
 }
+
+function parseColor(c: string | undefined | null): [number, number, number] | null {
+  const v = parseColorA(c);
+  return v ? [v[0], v[1], v[2]] : null;
+}
+
+/** A semi-transparent colour as it looks over its background. */
+function blend(fg: string, bg: string): string {
+  const f = parseColorA(fg);
+  const b = parseColor(bg);
+  if (!f || !b || f[3] >= 1) return fg;
+  const mix = (i: number) => Math.round(f[i] * f[3] + b[i] * (1 - f[3]));
+  return `rgb(${mix(0)}, ${mix(1)}, ${mix(2)})`;
+}
+
+/**
+ * WCAG "large text": at least 24px, or at least 18.66px (14pt) when bold.
+ * Large text needs 3:1; everything else needs 4.5:1.
+ */
+export function isLargeText(fontSize: number, fontWeight = 400): boolean {
+  return fontSize >= 24 || (fontWeight >= 700 && fontSize >= 18.66);
+}
+
+const VAGUE_LINK = /^(click here|here|read more|learn more|more|this link|link|go|details)$/i;
 
 function luminance([r, g, b]: [number, number, number]): number {
   const f = (v: number) => {
@@ -69,6 +111,8 @@ export function contrastRatio(a: string, b: string): number | null {
   const ca = parseColor(a);
   const cb = parseColor(b);
   if (!ca || !cb) return null;
+  const fa = parseColorA(a);
+  if (fa && fa[3] < 1) return contrastRatio(blend(a, b), b);
   const [l1, l2] = [luminance(ca), luminance(cb)].sort((x, y) => y - x);
   return Math.round(((l1 + 0.05) / (l2 + 0.05)) * 100) / 100;
 }
@@ -127,12 +171,26 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
     }
   };
 
+  const contrast = (fg: string, bg: string, size: number, weight: number, what: string, nodeId: string) => {
+    const r = contrastRatio(blend(fg, bg), bg);
+    const need = isLargeText(size, weight) ? 3 : 4.5;
+    if (r !== null && r < need) push({ level: 'warning', code: 'contrast', message: `${what} contrast is ${r}:1 against its background; aim for at least ${need}:1.`, nodeId, nodeKind: 'block' });
+  };
+  // Inline colours inside rich text (spans the author coloured), and links.
+  const inlineColors = (html: string) => [...String(html ?? '').matchAll(/(?<![-\w])color:\s*(#[0-9a-f]{3,8}|rgba?\([^)]*\))/gi)].map((m) => m[1]);
+  const vagueLinks = (html: string, nodeId: string) => {
+    for (const m of String(html ?? '').matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)) {
+      const text = stripTags(m[1]);
+      if (VAGUE_LINK.test(text)) push({ level: 'info', code: 'link-text', message: `Link text "${text}" doesn't say where it goes; screen reader users often list links on their own.`, nodeId, nodeKind: 'block' });
+    }
+  };
+
   const bgOf = (row: Row, colBg: string, blockBg: string) => blockBg || colBg || row.props.contentBackgroundColor || body.contentBackgroundColor || row.props.backgroundColor || body.backgroundColor || '#ffffff';
 
   design.rows.forEach((row) => {
     const nested = !!row.repeat || !!(row.group && design.groups?.[row.group]?.repeat);
     const blocks = row.columns.flatMap((c) => c.blocks);
-    if (!blocks.length) push({ level: 'info', code: 'empty-row', message: 'Empty row: it adds space but no content.', nodeId: row.id, nodeKind: 'row' });
+    if (!blocks.length) push({ level: 'info', code: 'empty-row', message: 'Empty row: it adds space but no content.', nodeId: row.id, nodeKind: 'row', fix: { label: 'Remove row', remove: true } });
     row.columns.forEach((col) =>
       col.blocks.forEach((b) => {
         const bg = bgOf(row, col.props.backgroundColor, (b.props as { backgroundColor?: string }).backgroundColor ?? '');
@@ -141,7 +199,8 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
           case 'image': {
             images++;
             if (!b.props.src) push({ level: 'error', code: 'image-src', message: 'Image has no source.', nodeId: id, nodeKind: 'block' });
-            if (!b.props.alt.trim()) push({ level: 'warning', code: 'image-alt', message: 'Image has no alt text. Screen readers, and readers with images off, get nothing.', nodeId: id, nodeKind: 'block' });
+            if (!b.props.decorative && !b.props.alt.trim()) push({ level: 'warning', code: 'image-alt', message: 'Image has no alt text. Screen readers, and readers with images off, get nothing. If it is decorative, mark it so.', nodeId: id, nodeKind: 'block', fix: { label: 'Mark as decorative', patch: { decorative: true } } });
+            else if (!b.props.decorative && /\.(png|jpe?g|gif|webp|svg)$/i.test(b.props.alt.trim())) push({ level: 'warning', code: 'image-alt', message: `Alt text "${b.props.alt}" looks like a file name; describe the image instead.`, nodeId: id, nodeKind: 'block' });
             if (b.props.href) {
               const p = linkProblem(b.props.href);
               if (p === 'invalid') push({ level: 'error', code: 'link-invalid', message: `Image link "${b.props.href}" is not a valid URL.`, nodeId: id, nodeKind: 'block' });
@@ -157,8 +216,8 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
             textChars += b.props.text.length;
             const p = linkProblem(b.props.href);
             if (p) push({ level: 'error', code: p === 'empty' ? 'link-empty' : 'link-invalid', message: p === 'empty' ? `Button "${b.props.text}" has no link.` : `Button link "${b.props.href}" is not a valid URL.`, nodeId: id, nodeKind: 'block' });
-            const r = contrastRatio(b.props.textColor, b.props.buttonColor);
-            if (r !== null && r < 4.5) push({ level: 'warning', code: 'contrast', message: `Button text contrast is ${r}:1; aim for at least 4.5:1.`, nodeId: id, nodeKind: 'block' });
+            contrast(b.props.textColor, blend(b.props.buttonColor, bg), b.props.fontSize, b.props.fontWeight, 'Button text', id);
+            if (VAGUE_LINK.test(b.props.text.trim())) push({ level: 'info', code: 'link-text', message: `Button text "${b.props.text}" doesn't say what happens; try something like "View your quote".`, nodeId: id, nodeKind: 'block' });
             checkTags(b.props.text + b.props.href, nested, id, 'block');
             break;
           }
@@ -167,21 +226,25 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
             const t = stripTags(b.props.html);
             textChars += t.length;
             const color = b.props.color || body.textColor;
-            const r = contrastRatio(color, bg);
-            const large = b.type === 'heading' || b.props.fontSize >= 18;
-            if (r !== null && r < (large ? 3 : 4.5)) push({ level: 'warning', code: 'contrast', message: `${blockLabel(b)} contrast is ${r}:1 against its background; aim for at least ${large ? 3 : 4.5}:1.`, nodeId: id, nodeKind: 'block' });
+            const weight = b.type === 'heading' ? b.props.fontWeight ?? 700 : 400;
+            const size = b.props.fontSize || body.fontSize || 14;
+            contrast(color, bg, size, weight, blockLabel(b), id);
+            for (const c of inlineColors(b.props.html)) contrast(c, bg, size, weight, `Coloured text in this ${b.type}`, id);
+            if (/<a\b/i.test(b.props.html) && body.linkColor) contrast(body.linkColor, bg, size, weight, 'Link', id);
+            vagueLinks(b.props.html, id);
             for (const m of b.props.html.matchAll(/href="([^"]*)"/g)) {
               const p = linkProblem(m[1]);
               if (p) push({ level: 'error', code: p === 'empty' ? 'link-empty' : 'link-invalid', message: p === 'empty' ? 'A link in this text has no address.' : `Link "${m[1]}" is not a valid URL.`, nodeId: id, nodeKind: 'block' });
             }
             if (b.type === 'heading') {
-              if (lastHeading && b.props.level > lastHeading + 1) push({ level: 'info', code: 'heading-order', message: `Heading jumps from H${lastHeading} to H${b.props.level}.`, nodeId: id, nodeKind: 'block' });
+              if (lastHeading && b.props.level > lastHeading + 1) push({ level: 'info', code: 'heading-order', message: `Heading jumps from H${lastHeading} to H${b.props.level}.`, nodeId: id, nodeKind: 'block', fix: { label: `Make it H${lastHeading + 1}`, patch: { level: lastHeading + 1 } } });
               lastHeading = b.props.level;
             }
             checkTags(b.props.html, nested, id, 'block');
             break;
           }
           case 'menu':
+            contrast(b.props.color || body.textColor, bg, b.props.fontSize, 400, 'Menu text', id);
             b.props.items.forEach((it) => {
               textChars += it.text.length;
               const p = linkProblem(it.href);
@@ -196,9 +259,15 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
               if (p || bare) push({ level: p === 'invalid' ? 'error' : 'warning', code: p === 'invalid' ? 'link-invalid' : 'link-empty', message: `The ${ic.network} icon links to ${ic.href || 'nothing'}, not a profile.`, nodeId: id, nodeKind: 'block' });
             });
             break;
+          case 'table':
+            contrast(b.props.color || body.textColor, bg, b.props.fontSize, 400, 'Table text', id);
+            if (b.props.showHeader) contrast(b.props.headerColor || b.props.color || body.textColor, blend(b.props.headerBackground || bg, bg), b.props.fontSize, b.props.headerFontWeight, 'Table header', id);
+            if (b.props.stripe && b.props.stripeColor) contrast(b.props.color || body.textColor, blend(b.props.stripeColor, bg), b.props.fontSize, 400, 'Striped table rows', id);
+            b.props.rows.flat().forEach((cell) => vagueLinks(cell, id));
+            textChars += 80;
+            break;
           case 'field':
           case 'repeater':
-          case 'table':
             textChars += 80;
             if (b.type === 'field') checkTags(`{{${b.props.path.includes('.') ? b.props.path : `${prefix}.${b.props.path}`}}}`, nested, id, 'block');
             break;

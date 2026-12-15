@@ -132,7 +132,7 @@ export const BlockPropsSchemas = {
   text: z.strictObject(textProps).describe('Paragraphs of rich text'),
   heading: z.strictObject({ ...textProps, level: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]), fontWeight: tok(z.number()) }).describe('A heading (h1-h4)'),
   image: z
-    .strictObject({ ...common, src: z.string(), alt: z.string().describe('Required for accessibility'), href: z.string(), width: px('Width in px; 0 = full column'), align, borderRadius: px('px') })
+    .strictObject({ ...common, src: z.string(), alt: z.string().describe('Required for accessibility unless decorative'), decorative: z.boolean().optional().describe('Decorative image: empty alt, skipped by screen readers'), href: z.string(), width: px('Width in px; 0 = full column'), align, borderRadius: px('px') })
     .describe('An image, optionally linked'),
   button: z
     .strictObject({

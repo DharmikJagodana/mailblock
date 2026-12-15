@@ -59,6 +59,8 @@ export interface FontOption {
 }
 
 export interface EditorCtx {
+  /** True inside a linked component's preview (not editable, not focusable). */
+  linked?: boolean;
   design: EmailDesign;
   /** Apply a change; mergeKey groups rapid edits into one undo step. */
   update: (fn: (d: EmailDesign) => EmailDesign, mergeKey?: string) => void;
