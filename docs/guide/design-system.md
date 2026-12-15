@@ -59,7 +59,7 @@ const css = tokensToCss(acme, '.mb-editor[data-mb-theme="acme"]');
 | `radius` | `xs`, `sm`, `md`, `lg`, `xl`, `full` | `--mb-radius-md` |
 | `space` | `1` (4px) to `10` (40px) | `--mb-space-4` |
 | `shadow` | `sm`, `md`, `lg`, `xl` | `--mb-shadow-lg` |
-| `layout` | `sidebarWidth`, `inspectorWidth` | `--mb-layout-sidebar-width` |
+| `layout` | `sidebarWidth`, `inspectorWidth`, `topbarHeight`, `drawerWidth` | `--mb-layout-sidebar-width` |
 | `control` | `height`, `paddingX`, `paddingY` | `--mb-control-height` |
 | `motion` | `fast`, `base`, `slow` | `--mb-motion-base` |
 
@@ -69,6 +69,25 @@ What some colours mean:
 - The `outline*` colours are the canvas selection and hover outlines.
 
 `lightTokens`, `darkTokens` and `compactOverrides` are exported with their full values.
+
+## Icons
+
+The editor ships its own set of small SVG icons, drawn on a 24px grid in `currentColor`, so they follow the text colour around them. Swap any of them through `config.icons` (see [Configuring the editor](./config.md)). The defaults are exported as `DEFAULT_ICONS`.
+
+## Responsive layout
+
+The editor adapts to its own width, not the window's, so it works inside any host layout (a split view, a modal, a narrow side panel). It uses a CSS container query on `.mb-editor`.
+
+| Editor width | Layout |
+| --- | --- |
+| Over 1480px | Everything on one top bar row |
+| 1480px or less | Your `toolbarExtra` controls move to a second, scrollable row |
+| 1240px or less | Narrower sidebar and inspector |
+| 1080px or less | Viewport and undo/redo buttons show icons only |
+| 960px or less | The sidebar and inspector slide over the canvas. **Add** and **Settings** buttons open them; the backdrop or Escape closes them |
+| 600px or less | Panels open as bottom sheets, and the top bar shows icons only |
+
+On touch screens controls grow to 38px so they are easier to tap. Animations are turned off when the system asks for reduced motion.
 
 ## Your own UI in the same style
 

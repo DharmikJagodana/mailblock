@@ -9,20 +9,16 @@
  */
 import React, { createContext, useContext } from 'react';
 import type { BlockType } from '../schema/types';
+import { SVG_ICONS } from './design/icons';
 
 export type IconName =
   | BlockType
   | 'undo' | 'redo' | 'desktop' | 'mobile' | 'customWidth' | 'check' | 'preview'
   | 'drag' | 'moveUp' | 'moveDown' | 'duplicate' | 'delete' | 'saveRow' | 'lock' | 'linked'
-  | 'group' | 'expand' | 'collapse' | 'data';
+  | 'group' | 'expand' | 'collapse' | 'data'
+  | 'blocks' | 'settings' | 'close';
 
-export const DEFAULT_ICONS: Record<IconName, React.ReactNode> = {
-  heading: 'H', text: '¶', image: '🖼', button: '▭', divider: '―', spacer: '↕', social: '◎', menu: '☰', video: '▶',
-  table: '▦', html: '</>', field: '{x}', repeater: '⟳', timer: '⏱', custom: '✦',
-  undo: '↶', redo: '↷', desktop: '🖥', mobile: '📱', customWidth: '↔', check: '✓', preview: '',
-  drag: '⠿', moveUp: '↑', moveDown: '↓', duplicate: '⧉', delete: '🗑', saveRow: '☆', lock: '🔒', linked: '⧉',
-  group: '⟳', expand: '▸', collapse: '▾', data: '{x}',
-};
+export const DEFAULT_ICONS: Record<IconName, React.ReactNode> = SVG_ICONS;
 
 export type SidebarTab = 'blocks' | 'rows' | 'layers';
 
