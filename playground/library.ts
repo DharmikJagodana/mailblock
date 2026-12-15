@@ -42,5 +42,14 @@ export async function demoLibrary(): Promise<{ store: ReturnType<typeof createMe
 
   design = api.linkRows(design, { rowIds: [header.id], componentId: 'brand-header', version: 'stable' }).design;
   design = api.linkRows(design, { rowIds: [footer.id], componentId: 'brand-footer', version: 'latest' }).design;
+
+  // Template history for the History panel: a first draft, a copy edit, then the current design.
+  const firstDraft = { ...design, rows: design.rows.slice(0, Math.max(2, design.rows.length - 3)) };
+  await store.createTemplateVersion('welcome', firstDraft, { name: 'Welcome email', note: 'First draft', createdBy: 'Dana' });
+  const heading = design.rows.flatMap((r) => r.columns.flatMap((c) => c.blocks)).find((b) => b.type === 'heading' && b.id !== headingId);
+  const copyEdit = heading ? api.updateBlock(design, { blockId: heading.id, props: { html: 'Your deal is moving' } }).design : design;
+  await store.createTemplateVersion('welcome', copyEdit, { note: 'Copy edits', createdBy: 'Sam' });
+  await store.createTemplateVersion('welcome', design, { note: 'Added the line items table', createdBy: 'Dana' });
+  await store.setTemplateTag('welcome', 'live', 2);
   return { store, design };
 }

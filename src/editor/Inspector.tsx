@@ -4,6 +4,7 @@ import { defaultProps, ROW_LAYOUTS } from '../schema/defaults';
 import type { Block, BodyProps, Device, EmailDesign, RepeatSpec, Row, RowGroup, SocialNetwork } from '../schema/types';
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
+import { LanguageInput, MergeTagInput } from './inputs';
 import { AlignInput, BorderInput, ColorInput, Field, FontSelect, ImageInput, NumberInput, PaddingInput, Section, Segmented, Select, TextInput, Toggle } from './controls';
 import { ConditionEditor, FormatFields, PathPicker, RENDERERS, RepeatEditor, RepeaterColumnsEditor } from './DataControls';
 import { itemPathOptions, PathOption, sourcePathOptions } from './dataOptions';
@@ -13,6 +14,7 @@ import { setComponentOverrides, setComponentVersion, setComponentVersionEverywhe
 import { detachComponentRow, saveRowsAsComponent } from '../library/manage';
 import { useComponents } from './hooks';
 import { StyleSection, ThemeSection } from './ThemeControls';
+
 
 export function Inspector() {
   const t = useT();
@@ -181,18 +183,33 @@ function DarkModeEditor() {
 
 function BodyPanel() {
   const t = useT();
-  const { design, update } = useEditor();
+  const { design, update, subject } = useEditor();
   const b = design.body;
   const set = (patch: Partial<BodyProps>, key?: string) => update((d) => updateBody(d, patch), key);
   return (
     <>
+      {subject && (
+        <Section title={t('Inbox')}>
+          <Field label="Subject" hint={subject.onChange ? 'Saved by your app. Type {{ or press { } to add a merge tag.' : 'Set by your app.'}>
+            <MergeTagInput value={subject.value} onChange={subject.onChange} placeholder="What the inbox shows first" />
+          </Field>
+          <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
+            <MergeTagInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
+          </Field>
+        </Section>
+      )}
       <ThemeSection />
       <Section title={t('General')}>
-        <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
-          <TextInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
-        </Field>
+        {!subject && (
+          <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
+            <MergeTagInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
+          </Field>
+        )}
         <Field label="Content width">
           <NumberInput value={b.width} min={320} max={900} step={10} unit="px" onChange={(width) => set({ width }, 'body-w')} />
+        </Field>
+        <Field label="Language" hint="Language code such as en, de or ar-AE; screen readers use it">
+          <LanguageInput value={b.lang ?? ''} placeholder={t('Search languages')} onChange={(lang) => set({ lang: lang || undefined }, 'body-lang')} />
         </Field>
         <Field label="Text direction">
           <Segmented value={b.direction} onChange={(direction) => set({ direction })} options={[{ value: 'ltr', label: 'Left to right' }, { value: 'rtl', label: 'Right to left' }]} />
@@ -533,12 +550,12 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           </Field>
           {!block.props.decorative && (
             <Field label="Alt text" hint="Shown when images are blocked, read by screen readers">
-              <TextInput value={block.props.alt} onChange={(alt) => set({ alt }, 'alt')} />
+              <MergeTagInput value={block.props.alt} onChange={(alt) => set({ alt }, 'alt')} />
             </Field>
           )}
           <Toggle value={!!block.props.decorative} onChange={(decorative) => set({ decorative })} label="Decorative image (screen readers skip it)" />
           <Field label="Link">
-            <TextInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder={t('https://')} />
+            <MergeTagInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder={t('https://')} />
           </Field>
           <Field label="Width" hint="0 = full width">
             <NumberInput value={block.props.width} min={0} max={900} step={10} unit="px" onChange={(width) => set({ width }, 'w')} />
@@ -556,10 +573,10 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
         <>
           <Section title={t('Button')}>
             <Field label="Label">
-              <TextInput value={block.props.text} onChange={(text) => set({ text }, 'text')} />
+              <MergeTagInput value={block.props.text} onChange={(text) => set({ text }, 'text')} />
             </Field>
             <Field label="Link" hint="https://, mailto:, tel: or a merge tag">
-              <TextInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder={t('https://')} />
+              <MergeTagInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder={t('https://')} />
             </Field>
             <Field label="Align">
               <AlignInput value={block.props.align} onChange={(align) => set({ align })} />
@@ -635,7 +652,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           {icons.map((ic, i) => (
             <div className="mb-rule" key={i}>
               <Select value={ic.network} onChange={(network) => set({ icons: icons.map((x, j) => (j === i ? { ...x, network } : x)) })} options={NETWORKS.map((n) => ({ value: n, label: n }))} />
-              <TextInput value={ic.href} onChange={(href) => set({ icons: icons.map((x, j) => (j === i ? { ...x, href } : x)) }, `icon-${i}`)} placeholder={t('https://')} />
+              <MergeTagInput value={ic.href} onChange={(href) => set({ icons: icons.map((x, j) => (j === i ? { ...x, href } : x)) }, `icon-${i}`)} placeholder={t('https://')} />
               <button type="button" className="mb-icon-btn" title={t('Remove')} onClick={() => set({ icons: icons.filter((_, j) => j !== i) })}>
                 ×
               </button>
@@ -667,8 +684,8 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
         <Section title={t('Menu')}>
           {items.map((it, i) => (
             <div className="mb-rule" key={i}>
-              <TextInput value={it.text} onChange={(text) => set({ items: items.map((x, j) => (j === i ? { ...x, text } : x)) }, `mt-${i}`)} placeholder={t('Label')} />
-              <TextInput value={it.href} onChange={(href) => set({ items: items.map((x, j) => (j === i ? { ...x, href } : x)) }, `mh-${i}`)} placeholder={t('https://')} />
+              <MergeTagInput value={it.text} onChange={(text) => set({ items: items.map((x, j) => (j === i ? { ...x, text } : x)) }, `mt-${i}`)} placeholder={t('Label')} />
+              <MergeTagInput value={it.href} onChange={(href) => set({ items: items.map((x, j) => (j === i ? { ...x, href } : x)) }, `mh-${i}`)} placeholder={t('https://')} />
               <button type="button" className="mb-icon-btn" title={t('Remove')} onClick={() => set({ items: items.filter((_, j) => j !== i) })}>
                 ×
               </button>
@@ -705,7 +722,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
             <ImageInput value={block.props.thumbnail} onChange={(thumbnail) => set({ thumbnail }, 'th')} />
           </Field>
           <Field label="Alt text">
-            <TextInput value={block.props.alt} onChange={(alt) => set({ alt }, 'alt')} />
+            <MergeTagInput value={block.props.alt} onChange={(alt) => set({ alt }, 'alt')} />
           </Field>
           <Field label="Align">
             <AlignInput value={block.props.align} onChange={(align) => set({ align })} />
@@ -735,7 +752,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
             <Toggle value={p.showDays} onChange={(showDays) => set({ showDays })} label="Show days" />
             <Toggle value={p.showSeconds} onChange={(showSeconds) => set({ showSeconds })} label="Show seconds" />
             <Field label="After it ends">
-              <TextInput value={p.expiredText} onChange={(expiredText) => set({ expiredText }, 'exp')} />
+              <MergeTagInput value={p.expiredText} onChange={(expiredText) => set({ expiredText }, 'exp')} />
             </Field>
           </Section>
           <Section title={t('Live timer image')} defaultOpen={!!p.imageUrl}>
@@ -787,20 +804,20 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
             </Field>
             <FormatFields renderer={block.props.renderer} format={block.props.format} onChange={(format) => set({ format })} />
             <Field label="If empty, show">
-              <TextInput value={block.props.fallback} onChange={(fallback) => set({ fallback }, 'fb')} placeholder={t('Nothing (hide)')} />
+              <MergeTagInput value={block.props.fallback} onChange={(fallback) => set({ fallback }, 'fb')} placeholder={t('Nothing (hide)')} />
             </Field>
             <div className="mb-inline">
               <Field label="Before">
-                <TextInput value={block.props.prefix} onChange={(prefix) => set({ prefix }, 'pre')} />
+                <MergeTagInput value={block.props.prefix} onChange={(prefix) => set({ prefix }, 'pre')} />
               </Field>
               <Field label="After">
-                <TextInput value={block.props.suffix} onChange={(suffix) => set({ suffix }, 'suf')} />
+                <MergeTagInput value={block.props.suffix} onChange={(suffix) => set({ suffix }, 'suf')} />
               </Field>
             </div>
           </Section>
           <Section title={t('Label')}>
             <Field label="Label text">
-              <TextInput value={block.props.label} onChange={(label) => set({ label, labelPosition: label && block.props.labelPosition === 'none' ? 'left' : block.props.labelPosition }, 'lbl')} />
+              <MergeTagInput value={block.props.label} onChange={(label) => set({ label, labelPosition: label && block.props.labelPosition === 'none' ? 'left' : block.props.labelPosition }, 'lbl')} />
             </Field>
             <Field label="Position">
               <Segmented value={block.props.labelPosition} onChange={(labelPosition) => set({ labelPosition })} options={[{ value: 'none', label: 'Hidden' }, { value: 'left', label: 'Inline' }, { value: 'top', label: 'Above' }]} />
@@ -836,14 +853,14 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
                 <Toggle value={p.showTotals} onChange={(showTotals) => set({ showTotals })} label="Totals row" />
                 {p.showTotals && (
                   <Field label="Totals label">
-                    <TextInput value={p.totalsLabel} onChange={(totalsLabel) => set({ totalsLabel }, 'tl')} />
+                    <MergeTagInput value={p.totalsLabel} onChange={(totalsLabel) => set({ totalsLabel }, 'tl')} />
                   </Field>
                 )}
               </>
             ) : (
               <>
                 <Field label="Line template" hint="Merge tags read from each item, e.g. {{item.name}}">
-                  <TextInput value={p.listTemplate} onChange={(listTemplate) => set({ listTemplate }, 'lt')} />
+                  <MergeTagInput value={p.listTemplate} onChange={(listTemplate) => set({ listTemplate }, 'lt')} />
                 </Field>
                 <Field label="List style">
                   <Segmented value={p.listStyle} onChange={(listStyle) => set({ listStyle })} options={[{ value: 'bullets', label: 'Bullets' }, { value: 'numbers', label: 'Numbers' }, { value: 'plain', label: 'Plain' }]} />
@@ -851,7 +868,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               </>
             )}
             <Field label="When there are no items">
-              <TextInput value={p.emptyText} onChange={(emptyText) => set({ emptyText }, 'et')} placeholder={t('Hide the block')} />
+              <MergeTagInput value={p.emptyText} onChange={(emptyText) => set({ emptyText }, 'et')} placeholder={t('Hide the block')} />
             </Field>
           </Section>
           <TableStyleSection p={p} set={set} />
@@ -928,15 +945,15 @@ function TableFields({ block, set }: { block: Extract<Block, { type: 'table' }>;
         <div className="mb-table-grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
           {p.showHeader &&
             p.headers.map((h, i) => (
-              <input key={`h${i}`} className="mb-input mb-th" value={h} onChange={(e) => set({ headers: p.headers.map((x, j) => (j === i ? e.target.value : x)) }, `h${i}`)} />
+              <MergeTagInput key={`h${i}`} value={h} ariaLabel={t('Header {n}', { n: i + 1 })} onChange={(v) => set({ headers: p.headers.map((x, j) => (j === i ? v : x)) }, `h${i}`)} />
             ))}
           {p.rows.map((r, ri) =>
             r.map((cell, ci) => (
-              <input
+              <MergeTagInput
                 key={`${ri}-${ci}`}
-                className="mb-input"
                 value={cell}
-                onChange={(e) => set({ rows: p.rows.map((row, a) => (a === ri ? row.map((x, b) => (b === ci ? e.target.value : x)) : row)) }, `c${ri}-${ci}`)}
+                ariaLabel={t('Row {r}, column {c}', { r: ri + 1, c: ci + 1 })}
+                onChange={(v) => set({ rows: p.rows.map((row, a) => (a === ri ? row.map((x, b) => (b === ci ? v : x)) : row)) }, `c${ri}-${ci}`)}
               />
             ))
           )}
@@ -1137,3 +1154,4 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
     </Section>
   );
 }
+

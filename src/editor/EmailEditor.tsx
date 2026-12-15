@@ -9,23 +9,30 @@ import { normalizeDesign } from '../schema/normalize';
 import { exportJson, type ExportJsonOptions } from '../schema/json';
 import { tokensToCssVars, type EditorTokenOverrides } from './design/tokens';
 import { ConfigContext, resolveConfig, type EditorConfig } from './config';
+import { NumberDraft } from './controls';
 import { allBlocks, findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
 import type { BlockType, EmailDesign } from '../schema/types';
 import { Canvas } from './Canvas';
 import { CustomBlockDef, EditorContext, EditorCtx, FontOption, MergeTag, SavedRow, Selection } from './context';
 import { QualityPanel } from './QualityPanel';
-import { checkDesign } from '../quality/check';
+import { checkDesign, type Issue } from '../quality/check';
 import { copySelection, pasteClipboard } from './clipboard';
 import { buildMergeTags } from './dataOptions';
 import { useHistory } from './history';
 import { Inspector } from './Inspector';
 import { BLOCK_META } from './meta';
-import { Preview } from './Preview';
 import { Sidebar } from './Sidebar';
 import type { ComponentStore, ThemeStore } from '../library/types';
 import { applyTheme, designUsesTokens, resolveTheme } from '../theme/apply';
 import type { ResolvedTheme, ThemeContent } from '../theme/types';
 import { useResolvedTheme } from './hooks';
+import { ShortcutsDialog } from './Shortcuts';
+import { useSheetSwipe, useTypingBar } from './mobile';
+import { TranslationsPanel } from './TranslationsPanel';
+import { DataPanel } from './DataPanel';
+import { defaultLanguage, editInLanguage, listLanguages, localizeDesign } from '../api/translations';
+import { ToolbarMenu, type ToolbarMenuItem } from './Menu';
+import { languageName } from './langCodes';
 
 export interface EmailEditorProps {
   /** Initial design. Changing it later replaces the design and clears history. */
@@ -63,6 +70,15 @@ export interface EmailEditorProps {
   /** Called when the user clicks "Edit component" on a linked row. */
   onEditComponent?: (componentId: string, version: number) => void;
   /**
+   * The subject line, owned by your app. When given, Email settings shows it
+   * with merge tag help and reports edits through onSubjectChange; the editor
+   * never stores it in the design.
+   */
+  subject?: string;
+  onSubjectChange?: (subject: string) => void;
+  /** Called when someone switches Light/Dark/System or density in the More menu, so your app can remember it. */
+  onAppearanceChange?: (appearance: { theme: string; density: 'comfortable' | 'compact' }) => void;
+  /**
    * Your theme store. Enables the theme picker, variants and surfaces, and
    * draws the canvas in the design's theme.
    */
@@ -70,8 +86,8 @@ export interface EmailEditorProps {
   /** Draw and export with this theme instead of loading design.theme (e.g. while editing a theme). */
   theme?: ThemeContent | ResolvedTheme | null;
   /**
-   * Which built-in top bar controls to show. false hides the whole bar, so your
-   * app can drive undo, redo, viewport, check and preview through the ref.
+   * Which editor bar controls to show. false hides the whole bar, so your
+   * app can drive undo, redo, viewport and check through the ref.
    * Default: all shown.
    */
   toolbar?: false | ToolbarOptions;
@@ -86,7 +102,7 @@ export interface EmailEditorProps {
    * own UI. See EditorConfig.
    */
   config?: EditorConfig;
-  /** Your own controls on the right of the top bar (e.g. your app's save button). */
+  /** Your own controls, on the left of the top bar (e.g. your app's save button). Use ToolbarMenu to keep several behind one button. */
   toolbarExtra?: React.ReactNode;
   /** Canvas viewport, controlled. Use with onViewportChange. */
   viewport?: EditorViewport;
@@ -121,7 +137,16 @@ export interface ToolbarOptions {
   viewport?: boolean;
   sampleData?: boolean;
   check?: boolean;
-  preview?: boolean;
+  /** The problems chip that jumps between problems on the canvas. */
+  problems?: boolean;
+  /** Light/Dark/System and density in the More menu. */
+  appearance?: boolean;
+  /** The keyboard shortcuts button. */
+  shortcuts?: boolean;
+  /** The Languages button: language versions of the email. */
+  languages?: boolean;
+  /** The Data button: what data the email needs, and a data check. */
+  data?: boolean;
 }
 
 /** Width below which emails switch to their mobile layout (stacked columns, mobile-only blocks). */
@@ -159,12 +184,21 @@ export interface EmailEditorHandle {
   setViewport: (viewport: EditorViewport) => void;
   getSelection: () => Selection;
   select: (selection: Selection) => void;
-  /** Open or close the preview (rendered HTML, plain text, dark mode). */
-  openPreview: () => void;
-  closePreview: () => void;
   /** Open or close the accessibility and email client check panel. */
   openCheck: () => void;
   closeCheck: () => void;
+  /** Show the keyboard shortcuts dialog. */
+  openShortcuts: () => void;
+  /** Open or close the Languages panel. */
+  openLanguages: () => void;
+  closeLanguages: () => void;
+  /** The language shown on the canvas (null: the main language). */
+  getLanguage: () => string | null;
+  /** Show a language version on the canvas; edits to words, links and images then go to it. */
+  setLanguage: (language: string | null) => void;
+  /** Open or close the "Data this email needs" panel. */
+  openData: () => void;
+  closeData: () => void;
 }
 
 const collision: CollisionDetection = (args) => {
@@ -173,13 +207,26 @@ const collision: CollisionDetection = (args) => {
 };
 
 export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
-  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = 'desktop', onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, themes = null, theme: themeProp = null } = props;
+  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = 'desktop', onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, subject, onSubjectChange, onAppearanceChange, themes = null, theme: themeProp = null } = props;
   const cfg = useMemo(() => resolveConfig(config), [config]);
   const customBlocks = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, d])), [customList]);
   const renderers = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, { toHtml: d.toHtml, toMjml: d.toMjml }])), [customList]);
-  const [checkOpen, setCheckOpen] = useState(false);
+  /** The right-hand panel when it isn't the inspector. */
+  const [panel, setPanel] = useState<'check' | 'languages' | 'data' | null>(null);
+  /** The language version shown and edited on the canvas; null is the main language. */
+  const [editLang, setEditLang] = useState<string | null>(null);
+  const checkOpen = panel === 'check';
+  const setCheckOpen = (open: boolean) => setPanel(open ? 'check' : null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  /** Bumped to move focus into the palette search. */
+  const [searchTick, setSearchTick] = useState(0);
   const history = useHistory<EmailDesign>(normalizeDesign(value ?? createDesign()).design, onChange);
   const design = history.value;
+  const lang = editLang && design.translations?.[editLang] ? editLang : null;
+  const langRef = useRef(lang);
+  langRef.current = lang;
+  /** What the canvas and inspector show: the design in the chosen language. */
+  const shown = useMemo(() => (lang ? localizeDesign(design, lang) : design), [design, lang]);
   const [selection, setSelectionState] = useState<Selection>({ kind: 'body' });
   const selectionCb = useRef(onSelectionChange);
   selectionCb.current = onSelectionChange;
@@ -197,7 +244,14 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const device: 'desktop' | 'mobile' = canvasWidth < MOBILE_BREAKPOINT ? 'mobile' : 'desktop';
   const show = (k: keyof ToolbarOptions) => toolbar !== false && toolbar[k] !== false;
   const [showData, setShowData] = useState(true);
-  const [preview, setPreview] = useState(false);
+  /** Editor look: starts from the appearance prop, people can switch it in More. */
+  const [look, setLookState] = useState({ theme: appearance?.theme ?? 'light', density: appearance?.density ?? 'comfortable' });
+  useEffect(() => setLookState({ theme: appearance?.theme ?? 'light', density: appearance?.density ?? 'comfortable' }), [appearance?.theme, appearance?.density]);
+  const setLook = (patch: Partial<typeof look>) => {
+    const next = { ...look, ...patch };
+    setLookState(next);
+    onAppearanceChange?.(next as { theme: string; density: 'comfortable' | 'compact' });
+  };
   const [dragLabel, setDragLabel] = useState<string | null>(null);
   /** On narrow screens the sidebar and inspector slide over the canvas; this is the open one. */
   const [drawer, setDrawer] = useState<'sidebar' | 'inspector' | null>(null);
@@ -211,6 +265,16 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     noticeTimer.current = setTimeout(() => setNotice(null), undo ? 6000 : 2500);
   }, []);
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
+  const announceRef = useRef(announce);
+  announceRef.current = announce;
+  const cfgRef = useRef(cfg);
+  cfgRef.current = cfg;
+  /** While a language is shown, adding or moving content is off: it would change every language. */
+  const structureLocked = () => {
+    if (!langRef.current) return false;
+    announce(cfg.t('Layout and style are shared by all languages. Switch to the main language to change them.'));
+    return true;
+  };
   // Drawers (narrow screens) behave as dialogs: focus moves in, Tab stays inside, and focus returns on close.
   const drawerOpener = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -251,10 +315,24 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     if (loaded.data) return loaded.data;
     return design.theme || designUsesTokens(design) ? resolveTheme(null, { overrides: design.theme?.overrides }) : null;
   }, [themeProp, loaded.data, design]);
-  const view = useMemo(() => (theme ? applyTheme(design, theme).design : design), [design, theme]);
+  const view = useMemo(() => (theme ? applyTheme(shown, theme).design : shown), [shown, theme]);
 
+  /** Set when an edit made while showing a language changed layout or style, which stay shared. */
+  const dropped = useRef(false);
   const update = useCallback((fn: (d: EmailDesign) => EmailDesign, mergeKey?: string) => {
-    if (!readOnly) history.set(fn, mergeKey);
+    if (readOnly) return;
+    const l = langRef.current;
+    if (!l) return history.set(fn, mergeKey);
+    history.set((d) => {
+      const r = editInLanguage(d, l, fn);
+      if (r.dropped) dropped.current = true;
+      return r.design;
+    }, mergeKey ? `${l}:${mergeKey}` : undefined);
+    setTimeout(() => {
+      if (!dropped.current) return;
+      dropped.current = false;
+      announceRef.current(cfgRef.current.t('Layout and style are shared by all languages. Switch to the main language to change them.'));
+    });
   }, [history, readOnly]);
 
   const renderWith = useCallback(
@@ -334,11 +412,16 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     setViewport,
     getSelection: () => selection,
     select: setSelection,
-    openPreview: () => setPreview(true),
-    closePreview: () => setPreview(false),
-    openCheck: () => setCheckOpen(true),
-    closeCheck: () => setCheckOpen(false),
-  }), [design, history, renderWith, viewport, setViewport, selection, setSelection]);
+    openCheck: () => setPanel('check'),
+    closeCheck: () => setPanel((p) => (p === 'check' ? null : p)),
+    openShortcuts: () => setShortcutsOpen(true),
+    openLanguages: () => setPanel('languages'),
+    closeLanguages: () => setPanel((p) => (p === 'languages' ? null : p)),
+    getLanguage: () => lang,
+    setLanguage: (l) => setEditLang(l && l !== defaultLanguage(design) ? l : null),
+    openData: () => setPanel('data'),
+    closeData: () => setPanel((p) => (p === 'data' ? null : p)),
+  }), [design, lang, history, renderWith, viewport, setViewport, selection, setSelection]);
 
   const isLocked = useCallback(
     (id: string) => {
@@ -378,6 +461,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   };
 
   const addBlock = (type: BlockType | `custom:${string}`, at?: { columnId: string; index: number } | null) => {
+    if (structureLocked()) return;
     let block;
     if (type.startsWith('custom:')) {
       const def = customBlocks[type.slice(7)];
@@ -391,11 +475,13 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     setSelection({ kind: 'block', id: block.id });
   };
   const addRow = (cells: number[], index = rowIndexAfterSelection()) => {
+    if (structureLocked()) return;
     const row = createRow(cells);
     update((d) => insertRow(d, row, index));
     setSelection({ kind: 'row', id: row.id });
   };
   const addGroup = (index = rowIndexAfterSelection()) => {
+    if (structureLocked()) return;
     const a = createRow([1]);
     const b = createRow([1, 1]);
     let groupId: string | null = null;
@@ -410,6 +496,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     setTimeout(() => groupId && setSelection({ kind: 'group', id: groupId }));
   };
   const addSaved = (id: string, index = rowIndexAfterSelection()) => {
+    if (structureLocked()) return;
     const s = savedRows.find((x) => x.id === id);
     if (!s) return;
     const row = cloneWithNewIds(s.row);
@@ -473,10 +560,23 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     }
   };
 
+  // Keys act only when the editor is in use: focus inside it, or nothing focused after a click in it.
+  // Keys typed in the host page around the editor are left alone.
+  const engaged = useRef(false);
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      engaged.current = !!rootRef.current?.contains(e.target as Node);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, []);
+
   // Keyboard: undo / redo / delete selected / escape.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
+      const inEditor = !!rootRef.current?.contains(el) || ((el === document.body || el === document.documentElement) && engaged.current);
+      if (!inEditor) return;
       const typing = el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'z' && !typing) {
@@ -549,20 +649,56 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
           update((d) => removeGroup(d, selection.id));
           setSelection({ kind: 'body' });
         }
+      } else if (e.key === '?' && !typing && !mod) {
+        e.preventDefault();
+        setShortcutsOpen(true);
+      } else if (e.key === '/' && !typing && !mod && !readOnly && config?.sidebar !== false) {
+        e.preventDefault();
+        if (rootRef.current && rootRef.current.offsetWidth <= 960) setDrawer('sidebar');
+        setSearchTick((n) => n + 1);
       } else if (e.key === 'Escape' && !typing) setSelection({ kind: 'body' });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [history, undo, redo, selection, update, readOnly, design, isLocked, components, onEditComponent]);
+  }, [config, history, undo, redo, selection, update, readOnly, design, isLocked, components, onEditComponent]);
 
+  const allKnownTags = useMemo(() => [...(knownTags ?? []), ...(extraTags ?? []).map((x) => x.value)], [knownTags, extraTags]);
+  // A quick check (no rendering) for the count on the Check button.
+  const allIssues = useMemo(() => (show('check') || show('problems') ? checkDesign(view, { schema: dataSchema, tokenPrefix, knownTags: allKnownTags }) : []), [view, dataSchema, tokenPrefix, allKnownTags, toolbar]);
+  const problemCount = useMemo(() => allIssues.filter((i) => i.level !== 'info'), [allIssues]);
+  const errorCount = problemCount.filter((i) => i.level === 'error').length;
+  const warningCount = problemCount.length - errorCount;
+  /** Problems by row or block, for the markers on the canvas. */
+  const issuesByNode = useMemo(() => {
+    const m = new Map<string, Issue[]>();
+    for (const i of problemCount) if (i.nodeId && (i.nodeKind === 'block' || i.nodeKind === 'row')) m.set(i.nodeId, [...(m.get(i.nodeId) ?? []), i]);
+    return m;
+  }, [problemCount]);
+  /** The marker whose details are open; closes when something else is selected. */
+  const [openIssue, setOpenIssue] = useState<string | null>(null);
+  useEffect(() => {
+    if (openIssue && (selection.kind === 'body' || selection.id !== openIssue)) setOpenIssue(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selection]);
+  const nextProblem = () => {
+    const ids = [...issuesByNode.keys()];
+    if (!ids.length) return togglePanel('check');
+    const at = openIssue ? ids.indexOf(openIssue) : -1;
+    const id = ids[(at + 1) % ids.length];
+    const kind = issuesByNode.get(id)![0].nodeKind;
+    setSelection(kind === 'row' ? { kind: 'row', id } : { kind: 'block', id });
+    setTimeout(() => setOpenIssue(id));
+    setTimeout(() => rootRef.current?.querySelector(`.mb-canvas [data-node-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 30);
+  };
   const ctx: EditorCtx = {
-    design,
+    design: shown,
     update,
     selection,
     select: setSelection,
     device,
     canvasWidth,
     schema: dataSchema,
+    tokenPrefix,
     data,
     mergeTags,
     uploadImage: onUploadImage,
@@ -578,14 +714,65 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     themes,
     theme,
     view,
+    issues: show('problems') ? issuesByNode : undefined,
+    openIssue,
+    setOpenIssue,
+    subject: subject !== undefined ? { value: subject, onChange: onSubjectChange } : undefined,
   };
 
   const { t, icon } = cfg;
-  const allKnownTags = useMemo(() => [...(knownTags ?? []), ...(extraTags ?? []).map((x) => x.value)], [knownTags, extraTags]);
-  // A quick check (no rendering) for the count on the Check button.
-  const problemCount = useMemo(() => (show('check') ? checkDesign(view, { schema: dataSchema, tokenPrefix, knownTags: allKnownTags }).filter((i) => i.level !== 'info') : []), [view, dataSchema, tokenPrefix, allKnownTags, toolbar]);
-  const errorCount = problemCount.filter((i) => i.level === 'error').length;
+  const closeDrawer = useCallback(() => setDrawer(null), []);
+  const swipe = useSheetSwipe(closeDrawer);
+  const typingBar = useTypingBar(rootRef);
   const slots = config?.slots ?? {};
+  const panelTitle = checkOpen ? t('Check') : panel === 'languages' ? t('Languages') : panel === 'data' ? t('Data this email needs') : t('Settings');
+  const togglePanel = (p: 'languages' | 'data' | 'check') => {
+    const open = panel !== p;
+    setPanel(open ? p : null);
+    setDrawer(open ? 'inspector' : null);
+  };
+  const change = useCallback((fn: (d: EmailDesign) => EmailDesign, mergeKey?: string) => !readOnly && history.set(fn, mergeKey), [history, readOnly]);
+  const mainLang = defaultLanguage(design);
+  const langSummaries = useMemo(() => listLanguages(design), [design]);
+  const languageItems: ToolbarMenuItem[] = [
+    { kind: 'heading', label: t('Show on canvas') },
+    ...langSummaries.map((l): ToolbarMenuItem => ({
+      kind: 'radio',
+      label: languageName(l.code, l.name),
+      hint: l.isDefault ? t('main') : `${l.total ? Math.round((l.done / l.total) * 100) : 100}%`,
+      checked: (lang ?? mainLang) === l.code,
+      onSelect: () => setEditLang(l.isDefault ? null : l.code),
+    })),
+    { kind: 'separator' },
+    { label: langSummaries.length > 1 ? t('Manage languages…') : t('Add a language…'), icon: icon('globe'), onSelect: () => { setPanel('languages'); setDrawer('inspector'); } },
+  ];
+  // The More menu: the editor's own settings; on narrow screens also the tools that don't fit the bar.
+  const narrow = 'mb-narrow-only';
+  const moreItems: ToolbarMenuItem[] = [
+    ...(show('sampleData') && sample ? [{ kind: 'check' as const, label: t('Sample data'), icon: icon('sampleData'), checked: showData, onChange: setShowData, className: narrow }] : []),
+    ...(show('languages') ? [{ label: lang ? `${t('Languages')} (${lang})` : t('Languages'), icon: icon('globe'), onSelect: () => togglePanel('languages'), className: narrow }] : []),
+    ...(show('data') ? [{ label: t('Data this email needs'), icon: icon('dataContract'), onSelect: () => togglePanel('data'), className: narrow }] : []),
+    ...(show('viewport')
+      ? [
+          { kind: 'heading' as const, label: t('View'), className: 'mb-phone-only' },
+          { kind: 'radio' as const, label: t('Desktop'), checked: viewport === 'desktop', onSelect: () => setViewport('desktop'), className: 'mb-phone-only' },
+          { kind: 'radio' as const, label: t('Mobile'), checked: viewport === 'mobile', onSelect: () => setViewport('mobile'), className: 'mb-phone-only' },
+          { kind: 'separator' as const, className: 'mb-phone-only' },
+        ]
+      : []),
+    ...(show('appearance')
+      ? [
+          { kind: 'heading' as const, label: t('Appearance') },
+          ...(['light', 'dark', 'system'] as const).map((v) => ({ kind: 'radio' as const, label: t(v === 'light' ? 'Light' : v === 'dark' ? 'Dark' : 'System'), checked: look.theme === v, onSelect: () => setLook({ theme: v }) })),
+          { kind: 'check' as const, label: t('Compact'), checked: look.density === 'compact', onChange: (c: boolean) => setLook({ density: c ? 'compact' : 'comfortable' }) },
+          { kind: 'separator' as const },
+        ]
+      : []),
+    ...(show('shortcuts') ? [{ label: t('Keyboard shortcuts'), icon: icon('keyboard'), hint: '?', onSelect: () => setShortcutsOpen(true) }] : []),
+  ];
+  while (moreItems.length && (moreItems[moreItems.length - 1] as { kind?: string }).kind === 'separator') moreItems.pop();
+  /** The More button shows on wide screens only when it holds something there. */
+  const moreWide = moreItems.some((i) => !('className' in i && (i.className === narrow || i.className === 'mb-phone-only')) && (i as { kind?: string }).kind !== 'separator' && (i as { kind?: string }).kind !== 'heading');
   const hasSidebar = !readOnly && config?.sidebar !== false;
   const hasInspector = !readOnly && config?.inspector !== false;
   const tokenStyle = useMemo(() => (appearance?.tokens ? (tokensToCssVars(appearance.tokens) as React.CSSProperties) : null), [appearance?.tokens]);
@@ -596,87 +783,128 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
       <div
         ref={rootRef}
         className={`mb-editor${className ? ` ${className}` : ''}`}
-        data-mb-theme={appearance?.theme ?? 'light'}
-        data-mb-density={appearance?.density ?? 'comfortable'}
+        data-mb-theme={look.theme}
+        data-mb-density={look.density}
         onKeyDown={drawer ? (e) => { if (e.key === 'Escape') setDrawer(null); } : undefined}
         style={tokenStyle ? { ...tokenStyle, ...style } : style}
       >
         {toolbar !== false && (
-        <div className="mb-topbar">
+        <div className={`mb-topbar${lang ? ' is-translating' : ''}`}>
           <div className="mb-topbar-group mb-topbar-start">
             {hasSidebar && (
-              <button type="button" className={`mb-btn mb-btn-ghost mb-drawer-toggle${drawer === 'sidebar' ? ' is-active' : ''}`} onClick={() => setDrawer(drawer === 'sidebar' ? null : 'sidebar')} aria-expanded={drawer === 'sidebar'} title={t('Add content')}>
-                {icon('blocks')}<span className="mb-btn-label">{t('Add')}</span>
+              <button type="button" className={`mb-btn mb-btn-ghost mb-drawer-toggle${drawer === 'sidebar' ? ' is-active' : ''}`} onClick={() => setDrawer(drawer === 'sidebar' ? null : 'sidebar')} aria-expanded={drawer === 'sidebar'} title={t('Add content')} aria-label={t('Add content')}>
+                {icon('blocks')}
               </button>
             )}
             {slots.toolbarStart}
             {show('history') && (
-              <div className="mb-btn-pair">
-                <button type="button" className="mb-btn mb-btn-ghost" onClick={undo} disabled={!history.canUndo} title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')}>{icon('undo')}<span className="mb-btn-label">{t('Undo')}</span></button>
-                <button type="button" className="mb-btn mb-btn-ghost" onClick={redo} disabled={!history.canRedo} title={t('Redo (Ctrl+Shift+Z)')} aria-label={t('Redo')}>{icon('redo')}<span className="mb-btn-label">{t('Redo')}</span></button>
-              </div>
+              <>
+                <button type="button" className="mb-btn mb-btn-ghost" onClick={undo} disabled={!history.canUndo} title={t('Undo (Ctrl+Z)')} aria-label={t('Undo')}>{icon('undo')}</button>
+                <button type="button" className="mb-btn mb-btn-ghost" onClick={redo} disabled={!history.canRedo} title={t('Redo (Ctrl+Shift+Z)')} aria-label={t('Redo')}>{icon('redo')}</button>
+              </>
             )}
+            {toolbarExtra && <div className="mb-topbar-extra">{toolbarExtra}</div>}
           </div>
           {show('viewport') && (
             <div className="mb-topbar-group mb-topbar-center">
               <div className="mb-segmented" role="group" aria-label={t('Viewport')}>
-                <button type="button" className={viewport === 'desktop' ? 'is-active' : ''} aria-pressed={viewport === 'desktop'} onClick={() => setViewport('desktop')} title={t('Desktop')}>{icon('desktop')}<span className="mb-btn-label">{t('Desktop')}</span></button>
-                <button type="button" className={viewport === 'mobile' ? 'is-active' : ''} aria-pressed={viewport === 'mobile'} onClick={() => setViewport('mobile')} title={t('Mobile')}>{icon('mobile')}<span className="mb-btn-label">{t('Mobile')}</span></button>
-                <button type="button" className={typeof viewport === 'object' ? 'is-active' : ''} aria-pressed={typeof viewport === 'object'} onClick={() => setViewport({ width: typeof viewport === 'object' ? viewport.width : canvasWidth })} title={t('Custom')}>{icon('customWidth')}<span className="mb-btn-label">{t('Custom')}</span></button>
+                <button type="button" className={viewport === 'desktop' ? 'is-active' : ''} aria-pressed={viewport === 'desktop'} onClick={() => setViewport('desktop')} title={t('Desktop')} aria-label={t('Desktop')}>{icon('desktop')}</button>
+                <button type="button" className={viewport === 'mobile' ? 'is-active' : ''} aria-pressed={viewport === 'mobile'} onClick={() => setViewport('mobile')} title={t('Mobile')} aria-label={t('Mobile')}>{icon('mobile')}</button>
+                <button type="button" className={`mb-viewport-custom${typeof viewport === 'object' ? ' is-active' : ''}`} aria-pressed={typeof viewport === 'object'} onClick={() => setViewport({ width: typeof viewport === 'object' ? viewport.width : canvasWidth })} title={t('Custom width')} aria-label={t('Custom')}>{icon('customWidth')}</button>
               </div>
               {typeof viewport === 'object' && (
                 <label className="mb-viewport-width" title={t('Canvas width in pixels')}>
-                  <input type="number" min={200} max={2000} step={10} value={viewport.width} onChange={(e) => { const w = Number(e.target.value); if (w > 0) setViewport({ width: w }); }} aria-label={t('Canvas width')} />
+                  <NumberDraft min={200} max={2000} step={10} value={viewport.width} onChange={(w) => setViewport({ width: w })} ariaLabel={t('Canvas width')} />
                   <span>px</span>
                 </label>
               )}
             </div>
           )}
-          {toolbarExtra && <div className="mb-topbar-extra">{toolbarExtra}</div>}
           <div className="mb-topbar-group mb-topbar-end">
+            {show('problems') && problemCount.length > 0 && (
+              <button type="button" className={`mb-problems${errorCount ? ' is-error' : ''}`} onClick={nextProblem} title={t('Go to the next problem')}>
+                {icon(errorCount ? 'error' : 'warning')}
+                <span className="mb-problems-long">
+                  {[errorCount ? t(errorCount === 1 ? '1 error' : '{n} errors', { n: errorCount }) : '', warningCount ? t(warningCount === 1 ? '1 warning' : '{n} warnings', { n: warningCount }) : ''].filter(Boolean).join(' · ')}
+                </span>
+                <span className="mb-problems-short">{problemCount.length}</span>
+              </button>
+            )}
             {show('sampleData') && sample && (
-              <label className="mb-toggle" title={t('Show sample values on the canvas instead of merge tags')}>
-                <input type="checkbox" checked={showData} onChange={(e) => setShowData(e.target.checked)} aria-label={t('Sample data')} />
-                <span className="mb-toggle-track" />
-                <span className="mb-btn-label">{t('Sample data')}</span>
-              </label>
-            )}
-            {show('check') && (
-              <button type="button" className={`mb-btn mb-btn-ghost${checkOpen ? ' is-active' : ''}`} onClick={() => { setCheckOpen(!checkOpen); setDrawer(checkOpen ? null : 'inspector'); }} title={t('Accessibility and quality check')} aria-pressed={checkOpen}>
-                {icon('check')}<span className="mb-btn-label">{t('Check')}</span>
-                {problemCount.length > 0 && <span className={`mb-count${errorCount ? ' is-error' : ''}`} aria-label={t(problemCount.length === 1 ? '1 problem' : '{n} problems', { n: problemCount.length })}>{problemCount.length}</span>}
+              <button type="button" className={`mb-btn mb-btn-ghost mb-wide-only${showData ? ' is-active' : ''}`} onClick={() => setShowData(!showData)} aria-pressed={showData} title={t('Show sample values on the canvas instead of merge tags')} aria-label={t('Sample data')}>
+                {icon('sampleData')}
               </button>
             )}
+            {show('languages') && (
+              <ToolbarMenu
+                className="mb-lang-menu"
+                icon={<>{icon('globe')}<span className="mb-lang-current">{lang ? languageName(lang, design.translations?.[lang]?.name) : languageName(mainLang)}</span><span className="mb-lang-code-short">{(lang ?? mainLang).toUpperCase()}</span>{icon('chevronDown')}</>}
+                label={t('Language shown on the canvas')}
+                active={panel === 'languages' || !!lang}
+                items={languageItems}
+              />
+            )}
+            {lang && (
+              <button type="button" className="mb-btn mb-btn-primary mb-lang-back" onClick={() => setEditLang(null)} title={t('Show the main language again')}>
+                {t('Back to {name}', { name: languageName(mainLang) })}
+              </button>
+            )}
+            <span className="mb-topbar-sep" aria-hidden="true" />
+            <div className="mb-tools">
+              {show('data') && (
+                <button type="button" className={`mb-btn mb-btn-ghost mb-wide-only${panel === 'data' ? ' is-active' : ''}`} onClick={() => togglePanel('data')} title={t('Data this email needs')} aria-label={t('Data this email needs')} aria-pressed={panel === 'data'}>
+                  {icon('dataContract')}
+                </button>
+              )}
+              {show('check') && (
+                <button type="button" className={`mb-btn mb-btn-ghost${checkOpen ? ' is-active' : ''}`} onClick={() => togglePanel('check')} title={t('Accessibility and quality check')} aria-label={t('Check')} aria-pressed={checkOpen}>
+                  {icon('check')}
+                  {problemCount.length > 0 && <span className={`mb-count${errorCount ? ' is-error' : ''}`} aria-label={t(problemCount.length === 1 ? '1 problem' : '{n} problems', { n: problemCount.length })}>{problemCount.length}</span>}
+                </button>
+              )}
+              {moreItems.length > 0 && <ToolbarMenu className={moreWide ? '' : 'mb-narrow-only'} icon={icon('more')} label={t('More')} items={moreItems} />}
+            </div>
             {hasInspector && (
-              <button type="button" className={`mb-btn mb-btn-ghost mb-drawer-toggle${drawer === 'inspector' ? ' is-active' : ''}${selection.kind !== 'body' ? ' has-dot' : ''}`} onClick={() => setDrawer(drawer === 'inspector' ? null : 'inspector')} aria-expanded={drawer === 'inspector'} title={t('Settings')}>
-                {icon('settings')}<span className="mb-btn-label">{t('Settings')}</span>
+              <button type="button" className={`mb-btn mb-btn-ghost mb-drawer-toggle${drawer === 'inspector' ? ' is-active' : ''}${selection.kind !== 'body' ? ' has-dot' : ''}`} onClick={() => setDrawer(drawer === 'inspector' ? null : 'inspector')} aria-expanded={drawer === 'inspector'} title={t('Settings')} aria-label={t('Settings')}>
+                {icon('settings')}
               </button>
             )}
-            {show('preview') && <button type="button" className="mb-btn mb-btn-primary" onClick={() => setPreview(true)} title={t('Preview')}>{icon('preview')}<span className="mb-btn-label">{t('Preview')}</span></button>}
           </div>
         </div>
         )}
         <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragLabel(null)}>
           <div className={`mb-main${drawer ? ` has-drawer is-${drawer}-open` : ''}`}>
             {hasSidebar && (
-              <div className={`mb-drawer mb-drawer-start${drawer === 'sidebar' ? ' is-open' : ''}`} {...(drawer === 'sidebar' ? { role: 'dialog', 'aria-modal': true, 'aria-label': t('Add content'), onKeyDown: trapFocus } : {})}>
+              <div className={`mb-drawer mb-drawer-start${drawer === 'sidebar' ? ' is-open' : ''}`} {...swipe} {...(drawer === 'sidebar' ? { role: 'dialog', 'aria-modal': true, 'aria-label': t('Add content'), onKeyDown: trapFocus } : {})}>
                 <div className="mb-drawer-head">
                   <span>{t('Add content')}</span>
                   <button type="button" className="mb-icon-btn" onClick={() => setDrawer(null)} aria-label={t('Close')}>{icon('close')}</button>
                 </div>
-                <Sidebar onAddBlock={(x) => { addBlock(x); setDrawer(null); }} onAddRow={(c) => { addRow(c); setDrawer(null); }} onAddSaved={(id) => { addSaved(id); setDrawer(null); }} onAddGroup={() => { addGroup(); setDrawer(null); }} />
+                <div className="mb-sheet-grip" aria-hidden="true" />
+                <Sidebar searchTick={searchTick} onAddBlock={(x) => { addBlock(x); setDrawer(null); }} onAddRow={(c) => { addRow(c); setDrawer(null); }} onAddSaved={(id) => { addSaved(id); setDrawer(null); }} onAddGroup={() => { addGroup(); setDrawer(null); }} />
               </div>
             )}
             <EditorContext.Provider value={{ ...ctx, design: view }}>
-              <Canvas />
+              <div className="mb-canvas-wrap">
+                <Canvas />
+              </div>
             </EditorContext.Provider>
-            {(checkOpen || hasInspector) && (
-              <div className={`mb-drawer mb-drawer-end${drawer === 'inspector' ? ' is-open' : ''}`} {...(drawer === 'inspector' ? { role: 'dialog', 'aria-modal': true, 'aria-label': checkOpen ? t('Check') : t('Settings'), onKeyDown: trapFocus } : {})}>
+            {(panel || hasInspector) && (
+              <div className={`mb-drawer mb-drawer-end${drawer === 'inspector' ? ' is-open' : ''}`} {...swipe} {...(drawer === 'inspector' ? { role: 'dialog', 'aria-modal': true, 'aria-label': panelTitle, onKeyDown: trapFocus } : {})}>
+                <div className="mb-sheet-grip" aria-hidden="true" />
                 <div className="mb-drawer-head">
-                  <span>{checkOpen ? t('Check') : t('Settings')}</span>
+                  <span>{panelTitle}</span>
                   <button type="button" className="mb-icon-btn" onClick={() => setDrawer(null)} aria-label={t('Close')}>{icon('close')}</button>
                 </div>
-                {checkOpen ? <QualityPanel tokenPrefix={tokenPrefix} knownTags={allKnownTags} renderers={renderers} onClose={() => { setCheckOpen(false); setDrawer(null); }} /> : <Inspector />}
+                {checkOpen ? (
+                  <QualityPanel tokenPrefix={tokenPrefix} knownTags={allKnownTags} renderers={renderers} onClose={() => { setPanel(null); setDrawer(null); }} />
+                ) : panel === 'languages' ? (
+                  <TranslationsPanel design={design} change={change} editing={lang} onEdit={setEditLang} readOnly={readOnly} onClose={() => { setPanel(null); setDrawer(null); }} />
+                ) : panel === 'data' ? (
+                  <DataPanel design={design} change={change} schema={dataSchema} tokenPrefix={tokenPrefix} knownTags={allKnownTags} sample={sample} readOnly={readOnly} onClose={() => { setPanel(null); setDrawer(null); }} />
+                ) : (
+                  <Inspector />
+                )}
               </div>
             )}
             {drawer && <div className="mb-drawer-backdrop" onClick={() => setDrawer(null)} aria-hidden="true" />}
@@ -687,10 +915,15 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               </div>
             )}
             <div className="mb-sr-only" role="status" aria-live="polite">{notice?.text ?? ''}</div>
+            {typingBar && (
+              <div className="mb-typing-bar" style={{ bottom: typingBar.bottom }}>
+                <button type="button" className="mb-btn mb-btn-primary" onMouseDown={(e) => e.preventDefault()} onClick={typingBar.done}>{t('Done')}</button>
+              </div>
+            )}
           </div>
           <DragOverlay dropAnimation={null}>{dragLabel ? <div className="mb-drag-overlay">{dragLabel}</div> : null}</DragOverlay>
         </DndContext>
-        {preview && <Preview design={design} theme={theme} data={sample ? { ...sample, itemPrefixes: sample.itemPrefixes ?? [tokenPrefix] } : null} tokenPrefix={tokenPrefix} customBlocks={renderers} onClose={() => setPreview(false)} />}
+        {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       </div>
     </EditorContext.Provider>
     </ConfigContext.Provider>

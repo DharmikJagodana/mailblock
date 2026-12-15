@@ -39,8 +39,8 @@ export function TemplateEditor({ design, schema, theme }) {
 | `onHistoryChange({ canUndo, canRedo })` | Called when undo or redo becomes available or unavailable, for your own buttons. |
 | `onSelectionChange(selection)` | Called when the user selects the body, a row, column, group or block. |
 | `viewport`, `defaultViewport`, `onViewportChange` | Canvas width: `'desktop'` (the email's width), `'mobile'` (375px) or `{ width: 820 }`. Below 480px the canvas shows the mobile layout (stacked columns, mobile-only blocks). `viewport` makes it controlled. |
-| `toolbar` | Which built-in top bar controls to show: `{ history, viewport, sampleData, check, preview }`, each `true` by default. `false` hides the bar, so your app can drive everything through the ref. |
-| `toolbarExtra` | Your own controls on the right of the top bar. |
+| `toolbar` | Which editor bar controls to show: `{ history, viewport, problems, sampleData, languages, data, check, appearance, shortcuts }`, each `true` by default. `false` hides the bar, so your app can drive everything through the ref. |
+| `toolbarExtra` | Your own controls, on the left of the top bar. Keep them compact: `ToolbarMenu` (exported) puts several controls behind one button. |
 | `dataSchema` | Fields of the record the email is about. Fills the field, repeater, condition and merge tag pickers. |
 | `sampleData` | Data shown on the canvas and in preview. Defaults to generated sample values. |
 | `mergeTags` | Extra tags for the merge tag menu, e.g. `{ value: 'unsubscribe_url', label: 'Unsubscribe' }`. |
@@ -53,6 +53,8 @@ export function TemplateEditor({ design, schema, theme }) {
 | `canLock` | Whether this user may lock and unlock rows and blocks (default `true`). When `false`, locked content can't be edited, moved, deleted or dropped into. |
 | `knownTags` | Merge tags your send pipeline fills, so the quality check doesn't flag them. |
 | `components`, `onEditComponent` | Your component store, for linked rows (see Central components). |
+| `subject`, `onSubjectChange` | The subject line, owned by your app. When given, Email settings shows it with a merge tag menu; the editor never stores it in the design. |
+| `onAppearanceChange` | Called when someone picks Light, Dark, System or Compact in the More menu, so your app can remember it. |
 | `themes`, `theme` | Your theme store, or one theme object to draw and export with (see Themes). |
 | `config` | Text (translations, keyed by English), icons, which blocks and panels show, and slots for your own UI. See [Configuring the editor](https://dharmikjagodana.github.io/mailblock/guide/config). |
 | `appearance` | The editor's own look: `{ theme: 'light' \| 'dark' \| 'system' \| 'your-name', tokens, density: 'compact' }`. Everything is styled from `--mb-*` design tokens, so you can also theme it with plain CSS. See [Styling the editor](https://dharmikjagodana.github.io/mailblock/guide/design-system). |
@@ -68,15 +70,56 @@ export function TemplateEditor({ design, schema, theme }) {
 | `undo()`, `redo()`, `canUndo()`, `canRedo()`, `clearHistory()` | History. |
 | `getViewport()`, `setViewport(viewport)` | Desktop, mobile or a custom width. |
 | `getSelection()`, `select(selection)` | Selection. |
-| `openPreview()`, `closePreview()`, `openCheck()`, `closeCheck()` | The preview (HTML, plain text, dark mode) and the check panel. |
+| `openCheck()`, `closeCheck()` | The check panel. |
+| `openShortcuts()` | The keyboard shortcuts dialog. |
 
 The same work is available without React: `exportJson`, `importJson` (from a string or an object, repairs old shapes and reports problems), `renderEmail` / `renderEmailInBrowser` with `{ theme }` and the functional API.
 
-**Editor features:** undo and redo, desktop, mobile and custom-width views, drag and drop from the palette and within the canvas, a Layers tree, copy, cut, paste and duplicate (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D), Alt+↑ / Alt+↓ to move, a Check panel that lists problems and jumps to them, image crop and resize before upload, 1 to 4 column layouts, inline rich text with a merge tag menu, a properties panel for every node, keyboard undo and redo (Ctrl+Z, Ctrl+Shift+Z), Delete to remove, a preview that renders the real HTML with its size (Gmail clips at 102 KB), an HTML view to copy, a plain-text view, Liquid and Handlebars template views, and light, dark and inverted previews.
+**Editor features:** undo and redo, desktop, mobile and custom-width views, drag and drop from the palette and within the canvas, a Layers tree, copy, cut, paste and duplicate (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D), Alt+↑ / Alt+↓ to move, a Check panel that lists problems and jumps to them, image crop and resize before upload, 1 to 4 column layouts, inline rich text with a merge tag menu, a properties panel for every node, keyboard undo and redo (Ctrl+Z, Ctrl+Shift+Z), Delete to remove, problem markers on the blocks with one-click fixes, and a light, dark or compact editor look. `EmailPreview` (exported) renders the real HTML with its size (Gmail clips at 102 KB), plain text, Liquid and Handlebars views, and light, dark and inverted previews, for your app's own Preview button.
 
 **Keyboard and accessibility:** every block on the canvas can be reached with Tab. Arrow ↑ / ↓ moves between blocks, Enter edits (text on the canvas, anything else in the inspector), Escape leaves text editing, and Delete removes the focused block. Links inside the email stay out of the Tab order. Adding, deleting, undoing and redoing are announced to screen readers; a deleted block shows an Undo toast, and a new block scrolls into view and flashes. On narrow screens the side panels open as dialogs that hold focus until closed. Touch drags start after a short press, so swipes still scroll. The editor's colour tokens meet WCAG AA contrast in light and dark.
 
+**Starting and finding things:** an empty email shows a starter screen with ready-made layouts (Announcement, Newsletter, and Item update when there's a data schema) and "Start blank". Add your own with `config.starters`, or turn it off with `starters: false`. The Blocks tab has a search box that also knows other words for each block ("cta" finds Button, "loop" finds the repeating list); Enter adds the first match, and `/` jumps to the search from anywhere. `?` or the keyboard button opens a list of every shortcut (⌘ on Mac, Ctrl elsewhere).
+
+Keyboard shortcuts only act while the editor is in use (focus inside it, or a click in it last), so keys typed elsewhere in your app never edit the email.
+
+**Phones:** below 600px the side panels are bottom sheets with a grip; drag one down to close it. While someone types in a field or text block on a touch screen, a Done bar sits on top of the keyboard to close it.
+
+## What the editor does, and what your app does
+
+The editor only edits. Saving, the subject line, preview, version history, test sends and templates belong to your app, around the editor:
+
+- **Your buttons read the editor:** `ref.current.getDesign()` for Save, `ref.current.renderHtml(design, { data })` or `exportHtml()` for your own preview or send, `ref.current.setDesign(design)` to load a version.
+- **Subject:** pass `subject` and `onSubjectChange` to show it in Email settings with a merge tag menu. Leave them out and the editor shows no subject.
+- **Parts you can reuse:** `EmailPreview` is the preview dialog (desktop and mobile, light, dark and inverted, HTML, plain text, Liquid, Handlebars). `HistoryPanel` lists versions, shows what changed and compares them side by side; outside the editor give it `design` and `onSelect`. Wrap them in an element with the `mb-scope` class to get the editor's look.
+- **Inputs you can reuse:** `MergeTagInput` is the text field the editor uses wherever merge tags are allowed: tags show as named chips (unknown ones in amber), `{ }` opens a searchable picker, and typing `{{` suggests tags. The value stays plain text with `{{tags}}`. Outside the editor pass `tags`. `LanguageInput` is a searchable language picker that stores a code such as `de` or `pt-BR`. Use them for your own subject or settings fields so they match the editor.
+
+```tsx
+import { EmailEditor, EmailPreview, HistoryPanel, templateVersions } from '@mailblock/core/editor';
+
+<header>
+  <button onClick={() => save(ref.current!.getDesign())}>Save</button>
+  <button onClick={() => setPreview(true)}>Preview</button>
+</header>
+<EmailEditor ref={ref} value={design} subject={subject} onSubjectChange={setSubject} />
+{preview && <EmailPreview design={ref.current!.getDesign()} data={sample} onClose={() => setPreview(false)} />}
+{history && (
+  <div className="mb-scope">
+    <HistoryPanel source={templateVersions(store, id)} design={current} onSelect={(s) => ref.current?.select(s)}
+      render={(d, o) => ref.current!.renderHtml(d, o)} onRestore={(v, d) => ref.current?.setDesign(d)} onClose={() => setHistory(false)} />
+  </div>
+)}
+```
+
+The editor's bar holds only editing tools: undo and redo, Desktop/Mobile/Custom, a problems chip that jumps from problem to problem, sample data, the language shown on the canvas, Data, Check and More (appearance, density, shortcuts). Problems also show on the blocks themselves: a red or amber dot opens the message and its one-click fix.
+
+The same version comparison works without any UI: `diffDesigns(before, after)` from `@mailblock/core/schema` returns `{ kind: 'added' | 'removed' | 'changed' | 'moved', node, id, row, props, summary }[]`, matching rows and blocks by id.
+
 **Blocks:** heading, text, image, button, divider, spacer, social icons, menu, video (thumbnail that links out), static table, HTML, countdown timer, data field, and repeating table or list.
+
+## Languages and data
+
+The **Languages** button shows the email's language versions with their progress. Translate field by field, export a file for a translator, or show a language on the canvas and type in place; layout and style stay shared. The **Data** button lists the data the email needs, lets you mark values required and describe them, copies a JSON Schema for developers and checks sample data. See [Languages and data contracts](./languages).
 
 ## Custom blocks
 

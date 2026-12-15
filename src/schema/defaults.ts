@@ -133,7 +133,7 @@ export function defaultProps<T extends BlockType>(type: T): PropsOf<T> {
       textColor: '#ffffff',
       fontSize: 14,
       fontWeight: 600,
-      innerPadding: '10px 22px',
+      innerPadding: '14px 24px',
       borderRadius: 6,
       fullWidth: false,
       border: null,

@@ -7,6 +7,7 @@ import type { RenderData } from '../data/types';
 import type { EmailDesign } from '../schema/types';
 import { toMjml, ToMjmlOptions } from './toMjml';
 import { htmlToText } from './text';
+import { localizeDesign } from '../api/translations';
 
 /** An MJML compiler: `mjml` on the server, `mjml-browser` in the editor. */
 export type MjmlCompiler = (
@@ -16,6 +17,11 @@ export type MjmlCompiler = (
 
 export interface RenderOptions extends ToMjmlOptions {
   data?: RenderData | null;
+  /**
+   * Render this language version (a key of design.translations). Missing
+   * translations keep the default text. Default: the design's own language.
+   */
+  language?: string | null;
   /**
    * Strip indentation and line breaks between tags (default true). Cuts the
    * HTML by about a quarter without changing how it looks.
@@ -52,6 +58,8 @@ export const GMAIL_CLIP_KB = 102;
 
 export async function renderWith(compile: MjmlCompiler, design: EmailDesign, opts: RenderOptions = {}): Promise<RenderResult> {
   let resolveWarnings: string[] = [];
+  if (opts.language && !design.translations?.[opts.language] && opts.language !== (design.body.lang || 'en')) resolveWarnings.push(`No "${opts.language}" version of this email; rendered the default language.`);
+  design = localizeDesign(design, opts.language);
   let components: ResolvedUse[] = [];
   if (opts.components && design.rows.some((r) => r.component)) {
     const r = await resolveDesign(design, opts.components, { onMissing: opts.onMissingComponent });

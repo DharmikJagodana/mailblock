@@ -1,8 +1,11 @@
+import { IssueMarker } from './IssueMarker';
 import React from 'react';
 import { useDndMonitor, useDraggable, useDroppable } from '@dnd-kit/core';
-import { duplicateBlock, duplicateRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow, rowRuns, RowRun, ungroup } from '../schema/ops';
+import { duplicateBlock, duplicateRow, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow, rowRuns, RowRun, ungroup } from '../schema/ops';
 import type { Block, Column, Row } from '../schema/types';
 import { BlockView } from './BlockView';
+import { StarterScreen } from './Starter';
+import { createRow } from '../schema/defaults';
 import { EditorContext, useEditor, useWithin, WithinContext } from './context';
 import { useConfig, useIcon, useT } from './config';
 import { useAsync } from './hooks';
@@ -15,7 +18,7 @@ import { canvasBlocks, focusIntent } from './focus';
 export function Canvas() {
   const config = useConfig();
   const t = useT();
-  const { design, select, device, selection, canvasWidth } = useEditor();
+  const { design, select, device, selection, canvasWidth, update } = useEditor();
   const b = design.body;
   const width = canvasWidth;
   const [dragKind, setDragKind] = React.useState<'block' | 'row' | null>(null);
@@ -59,7 +62,20 @@ export function Canvas() {
             </React.Fragment>
           )
         )}
-        {!design.rows.length && (config.slots?.emptyCanvas ?? <div className="mb-empty">{t('Drag a block or a column layout here to start.')}</div>)}
+        {!design.rows.length && (config.slots?.emptyCanvas ?? (
+          <StarterScreen
+            onStart={(rows) => {
+              update((d) => ({ ...d, rows }));
+              const first = rows[0]?.columns[0]?.blocks[0];
+              if (first) select({ kind: 'block', id: first.id });
+            }}
+            onBlank={() => {
+              const row = createRow([1]);
+              update((d) => insertRow(d, row, 0));
+              select({ kind: 'row', id: row.id });
+            }}
+          />
+        ))}
       </div>
     </div>
   );
@@ -216,6 +232,7 @@ function PlainRowView({ row, index }: { row: Row; index: number }) {
         select({ kind: 'row', id: row.id });
       }}
     >
+      <IssueMarker nodeId={row.id} kind="row" />
       <div className="mb-row-badges">
         {row.repeat && <span className="mb-badge mb-badge-data">{t('Repeats per item')}</span>}
         {row.condition?.rules?.length ? <span className="mb-badge">{t('Conditional')}</span> : null}
@@ -402,6 +419,7 @@ function BlockWrapper({ block }: { block: Block }) {
         if (!selected) select({ kind: 'block', id: block.id });
       }}
     >
+      <IssueMarker nodeId={block.id} kind="block" />
       {(conditional || block.hideOn || block.locked) && (
         <div className="mb-block-badges">
           {conditional && <span className="mb-badge">{t('Conditional')}</span>}

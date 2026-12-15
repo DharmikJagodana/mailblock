@@ -65,6 +65,7 @@ export const BodyPropsSchema = z.strictObject({
   linkUnderline: z.boolean(),
   preheader: z.string().describe('Inbox preview text; merge tags allowed'),
   direction: z.enum(['ltr', 'rtl']),
+  lang: z.string().max(35).optional(),
   customCss: z.string(),
   webFonts: z.array(WebFontSchema).optional(),
   darkMode: DarkModeSchema.nullable().optional(),
@@ -320,6 +321,21 @@ export const DesignSchema = z
     groups: z.record(z.string(), RowGroupSchema).optional(),
     theme: ThemeRefSchema.nullable().optional(),
     meta: z.record(z.string(), z.unknown()).optional(),
+    translations: z
+      .record(
+        z.string(),
+        z.object({
+          name: z.string().optional(),
+          direction: z.enum(['ltr', 'rtl']).optional(),
+          content: z.record(z.string(), z.object({ text: z.unknown(), source: z.unknown() })),
+        })
+      )
+      .optional(),
+    contract: z
+      .object({
+        fields: z.record(z.string(), z.object({ required: z.boolean().optional(), description: z.string().optional(), example: z.string().optional(), type: z.string().optional() })).optional(),
+      })
+      .optional(),
   })
   .superRefine((d, ctx) => {
     d.rows.forEach((r, i) => {

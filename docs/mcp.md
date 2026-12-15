@@ -87,7 +87,7 @@ How it works:
 
 ## Tools
 
-**Design (47 tools).** Every operation of the mailblocks API is a tool that works on a draft and saves it. Each change returns the new outline, so the assistant always knows the row, column and block ids.
+**Design (57 tools).** Every operation of the mailblocks API is a tool that works on a draft and saves it. Each change returns the new outline, so the assistant always knows the row, column and block ids.
 
 | Area | Tools |
 | --- | --- |
@@ -99,6 +99,8 @@ How it works:
 | Linked components | `insert_component`, `set_component_version`, `set_component_version_everywhere`, `set_component_overrides`, `list_component_refs`, `component_from_rows` |
 | Theme | `set_theme`, `set_theme_overrides`, `set_variant`, `set_surface`, `reset_style`, `validate_theme` |
 | Content | `get_content_fields`, `get_content_schema`, `set_content` |
+| Languages | `list_languages`, `add_language`, `remove_language`, `get_translation_status`, `set_translation`, `confirm_translations` |
+| Data contract | `get_data_contract`, `get_data_json_schema`, `set_data_requirements`, `validate_data` |
 
 **Drafts.** `list_drafts`, `get_design`, `import_design`, and `apply_operations`, which runs many steps at once, all or nothing. In a step, `"$1"` stands for the id made by step 1.
 

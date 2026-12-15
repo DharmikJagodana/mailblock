@@ -72,7 +72,7 @@ export interface ToMjmlOptions {
   templateLanguage?: TemplateLanguage;
   /** "Now" for countdown timers without an image endpoint. Default: the moment of rendering. */
   now?: Date;
-  /** Language of the email (html lang), e.g. "en", "de-CH". Default: the data's locale, else "en". Screen readers use it. */
+  /** Language of the email (html lang), e.g. "en", "de-CH". Default: the design's body.lang, then the data's locale, else "en". Screen readers use it. */
   lang?: string;
 }
 
@@ -160,7 +160,7 @@ export function toMjml(design: EmailDesign, opts: ToMjmlOptions = {}): ToMjmlRes
       ${stripDangerous(body.customCss || '').replace(/<\/?[^>]+>/g, '')}
     </mj-style>
   </mj-head>`;
-  const lang = safeLang(opts.lang ?? opts.data?.locale ?? 'en');
+  const lang = safeLang(opts.lang ?? (body.lang?.trim() || undefined) ?? opts.data?.locale ?? 'en');
   const mjml = `<mjml lang="${lang}" dir="${body.direction === 'rtl' ? 'rtl' : 'ltr'}">
   ${head}
   <mj-body width="${body.width}px" background-color="${escapeHtml(body.backgroundColor)}" css-class="eb-body">

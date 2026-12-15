@@ -54,6 +54,8 @@ export interface BodyProps {
   preheader: string;
   /** Text direction for RTL languages. */
   direction: 'ltr' | 'rtl';
+  /** Language of the content as a BCP 47 tag ("en", "de-CH"); the html lang attribute. Screen readers use it. */
+  lang?: string;
   /** Free CSS appended to the <head> (power users). */
   customCss: string;
   /** Web fonts loaded in the head (clients that support them; others use the fallback stack). */
@@ -534,4 +536,26 @@ export interface EmailDesign {
   theme?: ThemeRef | null;
   /** Free metadata (importer warnings, source, etc). */
   meta?: Record<string, unknown>;
+  /**
+   * Other language versions of this email, by language code ("de", "ar-AE").
+   * The design itself is the default language (body.lang).
+   */
+  translations?: Record<string, LanguageVersion>;
+  /** What the author said about the data this email needs, on top of what is inferred from its merge tags. */
+  contract?: ContractOverrides;
+}
+
+/** One extra language: its own words, links and images by content key (see getContent). */
+export interface LanguageVersion {
+  /** Display name, e.g. "Deutsch". */
+  name?: string;
+  /** Overrides the direction implied by the language code. */
+  direction?: 'ltr' | 'rtl';
+  /** text = the translation; source = the default-language value it was made from (to spot outdated ones). */
+  content: Record<string, { text: unknown; source: unknown }>;
+}
+
+/** Author notes on the data contract, by data path ("item.status", "company.name", "item.children[].qty"). */
+export interface ContractOverrides {
+  fields?: Record<string, { required?: boolean; description?: string; example?: string; type?: string }>;
 }

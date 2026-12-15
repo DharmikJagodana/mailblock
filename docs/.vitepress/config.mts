@@ -30,6 +30,7 @@ export default defineConfig({
           { text: 'Functional API', link: '/guide/api' },
           { text: 'Rendering', link: '/guide/rendering' },
           { text: 'Data', link: '/guide/data' },
+          { text: 'Languages and data contracts', link: '/guide/languages' },
           { text: 'Themes', link: '/guide/themes' },
           { text: 'Components and versions', link: '/guide/components' },
           { text: 'Import from Unlayer', link: '/guide/unlayer' },
