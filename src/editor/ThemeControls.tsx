@@ -113,7 +113,7 @@ export function StyleSection({ target }: { target: Node }) {
         <Field label="Surface" hint="Background and the text, heading and link colours that read well on it.">
           <div className="mb-surfaces">
             <button type="button" className={`mb-surface${!surface ? ' is-active' : ''}`} onClick={() => update((d) => setSurface(d, { id, surface: null }).design)} title="From the theme or the row around it">
-              <span className="mb-surface-chip" style={{ background: 'repeating-linear-gradient(45deg,#eee 0 4px,#fff 4px 8px)' }} />
+              <span className="mb-surface-chip mb-surface-chip-none" />
               Auto
             </button>
             {surfaces.map((s) => (

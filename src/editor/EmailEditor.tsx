@@ -7,6 +7,7 @@ import type { RenderOptions, RenderResult } from '../render/render';
 import { cloneWithNewIds, createBlock, createDesign, createRow } from '../schema/defaults';
 import { normalizeDesign } from '../schema/normalize';
 import { exportJson, type ExportJsonOptions } from '../schema/json';
+import { tokensToCssVars, type EditorTokenOverrides } from './design/tokens';
 import { findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
 import type { BlockType, EmailDesign } from '../schema/types';
 import { Canvas } from './Canvas';
@@ -72,6 +73,12 @@ export interface EmailEditorProps {
    * Default: all shown.
    */
   toolbar?: false | ToolbarOptions;
+  /**
+   * The editor's look: a built-in or custom theme, token overrides and density.
+   * All styling goes through design tokens (--mb-*), so this restyles every part
+   * of the editor. Your own CSS on .mb-editor works too.
+   */
+  appearance?: EditorAppearance;
   /** Your own controls on the right of the top bar (e.g. your app's save button). */
   toolbarExtra?: React.ReactNode;
   /** Canvas viewport, controlled. Use with onViewportChange. */
@@ -85,6 +92,18 @@ export interface EmailEditorProps {
   onSelectionChange?: (selection: Selection) => void;
   className?: string;
   style?: React.CSSProperties;
+}
+
+export interface EditorAppearance {
+  /**
+   * 'light' (default), 'dark', 'system' (follows the OS), or the name of your own
+   * theme, set as data-mb-theme so your CSS can target [data-mb-theme="name"].
+   */
+  theme?: 'light' | 'dark' | 'system' | (string & {});
+  /** Token values to change, e.g. { color: { accent: '#e11d48' }, radius: { md: '2px' } }. */
+  tokens?: EditorTokenOverrides;
+  /** 'compact' gives smaller controls and narrower panels. */
+  density?: 'comfortable' | 'compact';
 }
 
 /** 'desktop' is the email's own width, 'mobile' is 375px, or give any width in px. */
@@ -147,7 +166,7 @@ const collision: CollisionDetection = (args) => {
 };
 
 export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
-  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, toolbarExtra, viewport: viewportProp, defaultViewport = 'desktop', onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, themes = null, theme: themeProp = null } = props;
+  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, toolbarExtra, viewport: viewportProp, defaultViewport = 'desktop', onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, themes = null, theme: themeProp = null } = props;
   const customBlocks = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, d])), [customList]);
   const renderers = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, { toHtml: d.toHtml, toMjml: d.toMjml }])), [customList]);
   const [checkOpen, setCheckOpen] = useState(false);
@@ -465,9 +484,16 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     view,
   };
 
+  const tokenStyle = useMemo(() => (appearance?.tokens ? (tokensToCssVars(appearance.tokens) as React.CSSProperties) : null), [appearance?.tokens]);
+
   return (
     <EditorContext.Provider value={ctx}>
-      <div className={`mb-editor${className ? ` ${className}` : ''}`} style={style}>
+      <div
+        className={`mb-editor${className ? ` ${className}` : ''}`}
+        data-mb-theme={appearance?.theme ?? 'light'}
+        data-mb-density={appearance?.density ?? 'comfortable'}
+        style={tokenStyle ? { ...tokenStyle, ...style } : style}
+      >
         {toolbar !== false && (
         <div className="mb-topbar">
           <div className="mb-topbar-group">

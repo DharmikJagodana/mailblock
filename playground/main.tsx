@@ -58,6 +58,8 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
   const [saved, setSaved] = useState<SavedRow[]>(() => JSON.parse(localStorage.getItem(ROWS_KEY) || '[]'));
   const [json, setJson] = useState<string | null>(null);
   const [admin, setAdmin] = useState(true);
+  const [look, setLook] = useState<'light' | 'dark' | 'system' | 'brand'>(() => (new URLSearchParams(location.search).get('theme') as any) || 'light');
+  const [density, setDensity] = useState<'comfortable' | 'compact'>(() => (new URLSearchParams(location.search).get('density') as any) || 'comfortable');
 
   useEffect(() => localStorage.setItem(ROWS_KEY, JSON.stringify(saved)), [saved]);
 
@@ -84,10 +86,21 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
         customBlocks={CUSTOM_BLOCKS}
         fonts={FONTS}
         canLock={admin}
+        appearance={look === 'brand' ? { theme: 'light', density, tokens: { color: { accent: '#e11d48', accentHover: '#be123c', accentSoft: '#ffe4e6', focus: 'rgba(225, 29, 72, .25)', outlineHover: '#fda4af', outlineBody: '#fecdd3' }, radius: { sm: '2px', md: '2px', lg: '4px', xl: '6px' }, font: { family: 'Georgia, serif' } } } : { theme: look, density }}
         savedRows={saved}
         onSaveRow={(row) => setSaved((s) => [...s.filter((x) => x.id !== row.id), { ...row, id: `${row.id}-${Date.now()}` }])}
         toolbarExtra={
           <>
+            <select className="mb-input" style={{ width: 'auto' }} value={look} onChange={(e) => setLook(e.target.value as any)} aria-label="Editor theme">
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="system">System</option>
+              <option value="brand">Custom tokens</option>
+            </select>
+            <select className="mb-input" style={{ width: 'auto' }} value={density} onChange={(e) => setDensity(e.target.value as any)} aria-label="Density">
+              <option value="comfortable">Comfortable</option>
+              <option value="compact">Compact</option>
+            </select>
             <label className="mb-toggle" title="Brand admins can lock and unlock rows. Regular users can't edit locked content.">
               <input type="checkbox" checked={admin} onChange={(e) => setAdmin(e.target.checked)} />
               <span className="mb-toggle-track" />
@@ -112,7 +125,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
         style={{ flex: 1 }}
       />
       {json !== null && (
-        <div className="mb-modal" onClick={() => setJson(null)}>
+        <div className="mb-scope mb-modal" data-mb-theme={look === 'brand' ? 'light' : look} onClick={() => setJson(null)}>
           <div className="mb-modal-panel" onClick={(e) => e.stopPropagation()}>
             <div className="mb-modal-head">
               <strong>Design JSON</strong>
