@@ -1,11 +1,11 @@
 # Configuring the editor
 
-The `config` prop controls what the editor says and shows: its text (for translations), its icons, which blocks and panels appear, and slots where your own UI goes. Every option is optional. Without it, you get the English editor with every block and panel.
+The `config` prop controls what the editor says and shows: its language and text, its icons, which blocks and panels appear, and slots where your own UI goes. Every option is optional. Without it, you get the English editor with every block and panel.
 
 ```tsx
 <EmailEditor
   config={{
-    messages: { Undo: 'Rückgängig', Preview: 'Vorschau', Heading: 'Überschrift' },
+    locale: 'de',
     icons: { undo: <UndoIcon />, delete: <TrashIcon /> },
     blocks: ['heading', 'text', 'image', 'button', 'custom:promo-code'],
     sidebar: { tabs: ['blocks', 'layers'], defaultTab: 'blocks' },
@@ -17,19 +17,37 @@ The `config` prop controls what the editor says and shows: its text (for transla
 
 Use it together with [`appearance`](/guide/design-system) for the look and [`toolbar`](/guide/editor) for the top bar's controls.
 
-## Text and translations
+## Editor language and direction
 
-Text is keyed by its English wording, so a translation is a plain object:
+Set `locale` to show the editor in your user's language. The editor ships with Arabic, German, French and Spanish, and loads only the one you pick:
 
-```ts
-const de = { Undo: 'Rückgängig', 'Move up': 'Nach oben', '{n} columns': '{n} Spalten' };
-<EmailEditor config={{ messages: de }} />
+```tsx
+<EmailEditor config={{ locale: 'ar-AE' }} />
 ```
 
-- Placeholders look like `{n}`.
+- The lookup goes from the full locale to its language to English: `de-CH` uses the German pack, `pt-BR` with no Portuguese pack stays English.
+- Right-to-left languages (Arabic, Hebrew, Persian, Urdu and others) flip the editor: panels swap sides, and arrows and switches mirror. Set `dir: 'rtl'` or `'ltr'` to override.
+- The email itself is not flipped. It keeps its own language and direction, set in the email settings.
+- `locale` only changes the editor's own text. Dates and numbers in the email follow the [reader's locale](/guide/formats).
+
+## Adding a language
+
+A translation is a plain object keyed by the English text, one per language. Pass it under `locales`:
+
+```ts
+import { EDITOR_MESSAGES } from '@mailblock/core/editor';
+
+const pt = { Undo: 'Desfazer', 'Move up': 'Mover para cima', '{n} columns': '{n} colunas' };
+<EmailEditor config={{ locale: 'pt-BR', locales: { pt } }} />
+```
+
+- `EDITOR_MESSAGES` lists every string the editor uses (about 625), so you can hand it to translators. Placeholders such as `{n}` must stay as they are.
 - Any text you don't translate stays in English.
-- You can also pass `translate: (english) => string | undefined` to look strings up in your own i18n library.
-- `EDITOR_MESSAGES` (from `@mailblock/core/editor`) lists every string the editor uses (about 370), so you can hand it to translators.
+- Your `locales` win over the built-in packs, so you can also fix a single word in German with `locales: { de: { Layers: 'Struktur' } }`.
+- `messages` overrides single strings whatever the language, and `translate: (english) => string | undefined` lets you look strings up in your own i18n library. The order is `messages`, then `translate`, then the language pack, then English.
+- Under the hood this uses [i18next](https://www.i18next.com/). `createEditorI18n(locale, locales)` gives you the same instance if you want to share it.
+
+To add a pack to the package itself, copy `src/editor/locales/ar.ts`, translate the values, and add it to `BUILT_IN_LOCALES` in `src/editor/i18n.ts`. A test fails if any string is missing or a placeholder is lost.
 
 ## Icons
 

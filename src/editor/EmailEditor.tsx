@@ -9,6 +9,7 @@ import { normalizeDesign } from '../schema/normalize';
 import { exportJson, type ExportJsonOptions } from '../schema/json';
 import { tokensToCssVars, type EditorTokenOverrides } from './design/tokens';
 import { ConfigContext, resolveConfig, type EditorConfig } from './config';
+import { baseLanguage, builtInFor, loadBuiltInLocale } from './i18n';
 import { NumberDraft } from './controls';
 import { allBlocks, findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
 import type { BlockType, EmailDesign } from '../schema/types';
@@ -208,7 +209,20 @@ const collision: CollisionDetection = (args) => {
 
 export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
   const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = 'desktop', onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, subject, onSubjectChange, onAppearanceChange, themes = null, theme: themeProp = null } = props;
-  const cfg = useMemo(() => resolveConfig(config), [config]);
+  // The built-in translation for the interface locale loads on demand.
+  const uiLocale = config?.locale || 'en';
+  const [loadedLocale, setLoadedLocale] = useState<Record<string, Record<string, string>>>({});
+  useEffect(() => {
+    let live = true;
+    if (baseLanguage(uiLocale) === 'en' && !builtInFor(uiLocale)) return;
+    loadBuiltInLocale(uiLocale)
+      .then((r) => live && setLoadedLocale(r ? { [r.locale]: r.messages } : {}))
+      .catch(() => live && setLoadedLocale({}));
+    return () => {
+      live = false;
+    };
+  }, [uiLocale]);
+  const cfg = useMemo(() => resolveConfig(config, loadedLocale), [config, loadedLocale]);
   const customBlocks = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, d])), [customList]);
   const renderers = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, { toHtml: d.toHtml, toMjml: d.toMjml }])), [customList]);
   /** The right-hand panel when it isn't the inspector. */
@@ -801,6 +815,8 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
       <div
         ref={rootRef}
         className={`mb-editor${className ? ` ${className}` : ''}`}
+        dir={cfg.dir}
+        lang={cfg.locale}
         data-mb-theme={look.theme}
         data-mb-density={look.density}
         onKeyDown={drawer ? (e) => { if (e.key === 'Escape') setDrawer(null); } : undefined}
@@ -877,7 +893,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               {show('check') && (
                 <button type="button" className={`mb-btn mb-btn-ghost${checkOpen ? ' is-active' : ''}`} onClick={() => togglePanel('check')} title={t('Accessibility and quality check')} aria-label={problemCount.length ? `${t('Check')}: ${t(problemCount.length === 1 ? '1 problem' : '{n} problems', { n: problemCount.length })}` : t('Check')} aria-pressed={checkOpen}>
                   {icon('check')}
-                  {problemCount.length > 0 && <span className={`mb-count${errorCount ? ' is-error' : ''}`} aria-hidden="true">{problemCount.length}</span>}
+                  {problemCount.length > 0 && <span className={`mb-count${errorCount ? ' is-error' : ''}`} data-count={problemCount.length} aria-hidden="true" />}
                 </button>
               )}
               {moreItems.length > 0 && <ToolbarMenu className={moreWide ? '' : 'mb-narrow-only'} icon={icon('more')} label={t('More')} items={moreItems} />}

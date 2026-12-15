@@ -57,22 +57,23 @@ export function TextInput({ value, onChange, placeholder: rawPlaceholder, multil
 
 export function NumberInput({ value, onChange, min, max, step = 1, unit }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; unit?: string }) {
   const { theme } = useEditor();
+  const t = useT();
   const tok = typeof value === 'string' ? TOKEN.exec(value) : null;
   if (tok) {
     const n = Number(theme?.tokens[tok[1]]?.[tok[2]]);
     return (
       <div className="mb-color">
         <span className="mb-token-chip" title="Follows the theme">{tok[1]}.{tok[2]}{Number.isFinite(n) ? ` · ${n}${unit ?? ''}` : ''}</span>
-        <button type="button" className="mb-icon-btn" title="Use a fixed value" onClick={() => onChange(Number.isFinite(n) ? n : 0)}>×</button>
+        <button type="button" className="mb-icon-btn" title={t('Use a fixed value')} onClick={() => onChange(Number.isFinite(n) ? n : 0)}>×</button>
       </div>
     );
   }
   return (
     <div className="mb-number">
-      <button type="button" onClick={() => onChange(clamp((value || 0) - step, min, max))} aria-label="Decrease">−</button>
+      <button type="button" onClick={() => onChange(clamp((value || 0) - step, min, max))} aria-label={t('Decrease')}>−</button>
       <NumberDraft value={value} min={min} max={max} step={step} onChange={onChange} />
       {unit && <span className="mb-unit">{unit}</span>}
-      <button type="button" onClick={() => onChange(clamp((value || 0) + step, min, max))} aria-label="Increase">+</button>
+      <button type="button" onClick={() => onChange(clamp((value || 0) + step, min, max))} aria-label={t('Increase')}>+</button>
     </div>
   );
 }
@@ -131,6 +132,7 @@ const TOKEN = /^\{([a-zA-Z][\w-]*)\.([\w-]+)\}$/;
  */
 export function ColorInput({ value, onChange, allowEmpty = true, noTokens }: { value: string; onChange: (v: string) => void; allowEmpty?: boolean; noTokens?: boolean }) {
   const { theme } = useEditor();
+  const t = useT();
   const tok = TOKEN.exec(value || '');
   const resolved = tok && theme ? String(theme.tokens[tok[1]]?.[tok[2]] ?? '') : value;
   const shown = resolved && TOKEN.test(resolved) && theme ? String(theme.tokens.color[TOKEN.exec(resolved)![2]] ?? '') : resolved;
@@ -144,21 +146,21 @@ export function ColorInput({ value, onChange, allowEmpty = true, noTokens }: { v
   return (
     <div className="mb-color-wrap">
       <div className="mb-color">
-        <input type="color" value={hex} onChange={(e) => onChange(e.target.value)} aria-label="Pick colour" />
+        <input type="color" value={hex} onChange={(e) => onChange(e.target.value)} aria-label={t('Pick colour')} />
         {tok ? (
-          <span className="mb-token-chip" title={`Theme colour: ${shown}`}>
+          <span className="mb-token-chip" title={t('Theme colour: {value}', { value: shown })}>
             <span className="mb-token-dot" style={{ background: shown }} />
             {tok[2]}
           </span>
         ) : (
-          <input className="mb-input" value={value ?? ''} placeholder={allowEmpty ? (theme ? 'theme' : 'none') : '#000000'} onChange={(e) => onChange(e.target.value)} />
+          <input className="mb-input" value={value ?? ''} placeholder={allowEmpty ? (theme ? t('theme') : t('none')) : '#000000'} onChange={(e) => onChange(e.target.value)} />
         )}
         {(allowEmpty || tok) && value && (
-          <button type="button" className="mb-icon-btn" onClick={() => onChange(allowEmpty ? '' : shown || '#000000')} title={tok ? 'Use a fixed colour' : 'Clear'}>×</button>
+          <button type="button" className="mb-icon-btn" onClick={() => onChange(allowEmpty ? '' : shown || '#000000')} title={tok ? t('Use a fixed colour') : t('Clear')}>×</button>
         )}
       </div>
       {colors.length > 0 && (
-        <div className="mb-token-swatches" role="list" aria-label="Theme colours">
+        <div className="mb-token-swatches" role="list" aria-label={t('Theme colours')}>
           {colors.map((name) => (
             <button
               key={name}
@@ -232,6 +234,7 @@ export function AlignInput({ value, onChange, justify }: { value: string; onChan
 
 /** CSS padding shorthand editor: all sides, or each side. */
 export function PaddingInput({ value, onChange }: { value: Padding; onChange: (v: Padding) => void }) {
+  const tr = useT();
   const parts = String(value || '0px').trim().split(/\s+/).map((p) => parseFloat(p) || 0);
   const [t, r, b, l] =
     parts.length === 1 ? [parts[0], parts[0], parts[0], parts[0]] : parts.length === 2 ? [parts[0], parts[1], parts[0], parts[1]] : parts.length === 3 ? [parts[0], parts[1], parts[2], parts[1]] : parts;
@@ -246,7 +249,7 @@ export function PaddingInput({ value, onChange }: { value: Padding; onChange: (v
         <div className="mb-padding-grid">
           {(['Top', 'Right', 'Bottom', 'Left'] as const).map((side, i) => (
             <label key={side}>
-              <span>{side}</span>
+              <span>{tr(side)}</span>
               <input
                 type="number"
                 min={0}
@@ -262,7 +265,7 @@ export function PaddingInput({ value, onChange }: { value: Padding; onChange: (v
         </div>
       )}
       <button type="button" className="mb-link-btn" onClick={() => setMore(!more)}>
-        {more ? 'Same on all sides' : 'Each side'}
+        {more ? tr('Same on all sides') : tr('Each side')}
       </button>
     </div>
   );

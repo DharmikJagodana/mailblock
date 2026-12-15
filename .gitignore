@@ -6,3 +6,5 @@ coverage
 .DS_Store
 docs/.vitepress/dist
 docs/.vitepress/cache
+test-results
+playwright-report

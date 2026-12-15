@@ -2,6 +2,8 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EDITOR_MESSAGES } from '../src/editor/messages';
 import { createTranslator } from '../src/editor/config';
+import { CALENDARS, NUMBERINGS } from '../src/data/dates';
+import { DATE_PRESETS } from '../src/editor/formats';
 
 const dir = join(__dirname, '../src/editor');
 
@@ -11,14 +13,34 @@ function extract(): string[] {
   const str = String.raw`'((?:[^'\\]|\\.)*)'`;
   const patterns = [
     new RegExp(String.raw`(?<![\w.])t\(\s*` + str, 'g'),
-    new RegExp(String.raw`<(?:Field|Section|Toggle)[^>]*?\b(?:label|title|hint)="([^"]+)"`, 'g'),
-    new RegExp(String.raw`<(?:Field|Section|Toggle)[^>]*?\bhint="([^"]+)"`, 'g'),
+    new RegExp(String.raw`<(?:Field|Section|Toggle)(?:[^>]|=>)*?\b(?:label|title|hint)="([^"]+)"`, 'g'),
+    new RegExp(String.raw`<(?:Field|Section|Toggle)(?:[^>]|=>)*?\bhint="([^"]+)"`, 'g'),
     new RegExp(String.raw`\b(?:label|title): ` + str, 'g'),
+    // t("…") with double quotes
+    /(?<![\w.])t\(\s*"([^"]+)"/g,
+    // Label maps: const TAB_LABEL = { blocks: 'Blocks', ... }
+    /_LABEL[^=]*=\s*\{([^}]*)\}/g,
+    // Text props on any component: label="…", hint="…", placeholder="…", emptyLabel="…"
+    new RegExp(String.raw`<[A-Z]\w*(?:[^>]|=>)*?\b(?:label|title|hint|placeholder|emptyLabel)="([^"{}]+)"`, 'g'),
+    // Defaults of text props: emptyLabel = '…'
+    new RegExp(String.raw`\b(?:emptyLabel|label|placeholder) = ` + str, 'g'),
+    // Either side of a choice: t(x ? '…' : '…'), label={x ? '…' : '…'}
+    new RegExp(String.raw`(?:t\(|(?:label|title|hint)=\{)[^()'"]*?\?\s*` + str + String.raw`\s*:\s*'`, 'g'),
+    new RegExp(String.raw`(?:t\(|(?:label|title|hint)=\{)[^()'"]*?\?\s*'(?:[^'\\]|\\.)*'\s*:\s*` + str, 'g'),
+    // Lists of labels for t(): (['Top', 'Right', ...] as const).map(... t(side))
+    new RegExp(String.raw`\(\[((?:'[A-Z][^']*',?\s*)+)\] as const\)\.map`, 'g'),
   ];
   for (const f of readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && f !== 'messages.ts')) {
     const src = readFileSync(join(dir, f), 'utf8');
-    for (const re of patterns) for (const m of src.matchAll(re)) out.add(m[1].replace(/\\'/g, "'"));
+    for (const re of patterns)
+      for (const m of src.matchAll(re)) {
+        if (m[1].startsWith("'") || /^\s*\w+: '/.test(m[1])) for (const x of m[1].matchAll(/'([^']*)'/g)) out.add(x[1]);
+        else out.add(m[1].replace(/\\'/g, "'"));
+      }
   }
+  out.add('System');
+  // Labels kept in lists outside the editor files.
+  for (const [, label] of [...CALENDARS, ...NUMBERINGS, ...DATE_PRESETS]) out.add(label);
   return [...out].filter((s) => /[A-Za-z]/.test(s)).sort();
 }
 

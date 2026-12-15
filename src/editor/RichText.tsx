@@ -141,7 +141,7 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
               setTagsOpen(!tagsOpen);
             }}
           >
-            {'{{ }}'} Merge tags
+            {'{{ }}'} {t('Merge tags')}
           </button>
           {tagsOpen && (
             <MergeTagMenu

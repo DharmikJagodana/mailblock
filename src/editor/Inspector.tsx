@@ -97,6 +97,7 @@ export function Inspector() {
 
 function LockSection({ kind, id }: { kind: 'row' | 'block'; id: string }) {
   const { design, update, canLock } = useEditor();
+  const t = useT();
   if (!canLock) return null;
   const node = kind === 'row' ? findRow(design, id)?.row : findBlock(design, id)?.block;
   if (!node) return null;
@@ -106,9 +107,9 @@ function LockSection({ kind, id }: { kind: 'row' | 'block'; id: string }) {
       <Toggle
         value={locked}
         onChange={(v) => update((d) => (kind === 'row' ? updateRow(d, id, { locked: v }) : updateBlock(d, id, { locked: v } as Partial<Block>)))}
-        label={kind === 'row' ? 'Lock this row' : 'Lock this block'}
+        label={kind === 'row' ? t('Lock this row') : t('Lock this block')}
       />
-      <span className="mb-hint">{locked ? 'Users without lock rights cannot edit, move or delete it.' : 'Lock brand content such as headers and footers.'}</span>
+      <span className="mb-hint">{locked ? t('Users without lock rights cannot edit, move or delete it.') : t('Lock brand content such as headers and footers.')}</span>
     </div>
   );
 }
@@ -1023,7 +1024,7 @@ function LinkedRowPanel({ row }: { row: Row }) {
   if (!components) return <p className="mb-hint">{t('Pass the components prop to manage linked components.')}</p>;
   const c = info.data;
   const options = [
-    { value: 'latest', label: `Latest${c ? ` (v${c.latestVersion})` : ''}` },
+    { value: 'latest', label: `${t('Latest')}${c ? ` (v${c.latestVersion})` : ''}` },
     ...Object.entries(c?.tags ?? {}).map(([t, n]) => ({ value: t, label: `${t} (v${n})` })),
     ...(versions.data ?? []).map((v) => ({ value: `v${v.version}`, label: `v${v.version}${v.note ? ` · ${v.note}` : ''}` })),
   ];

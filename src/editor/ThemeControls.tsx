@@ -20,7 +20,7 @@ export function ThemeSection() {
   const [note, setNote] = React.useState('');
   if (!themes && !theme) return null;
   const versionOptions = [
-    { value: 'latest', label: `Latest${info ? ` (v${info.latestVersion})` : ''}` },
+    { value: 'latest', label: `${t('Latest')}${info ? ` (v${info.latestVersion})` : ''}` },
     ...Object.entries(info?.tags ?? {}).map(([t, n]) => ({ value: t, label: `${t} (v${n})` })),
     ...(versions.data ?? []).map((v) => ({ value: `v${v.version}`, label: `v${v.version}${v.note ? ` · ${v.note}` : ''}` })),
   ];
@@ -86,7 +86,7 @@ export function StyleSection({ target }: { target: Node }) {
   const id = target.node.id;
   const variant = target.node.variant ?? '';
   const surface = target.kind === 'block' ? null : ((target.node as Row).surface ?? '');
-  const implicit = target.kind === 'block' && target.node.type === 'heading' ? `h${target.node.props.level}` : 'theme default';
+  const implicit = target.kind === 'block' && target.node.type === 'heading' ? `h${target.node.props.level}` : t('theme default');
   if (!variants.length && target.kind === 'block' && target.node.type !== 'heading') {
     return (
       <Section title={t('Theme style')}>
@@ -108,7 +108,7 @@ export function StyleSection({ target }: { target: Node }) {
                 return keys.length ? resetStyle(next, { id, keys }).design : next;
               })
             }
-            options={[{ value: '', label: `None (${implicit})` }, ...variants.map((v) => ({ value: v, label: label(v) }))]}
+            options={[{ value: '', label: t('None ({value})', { value: implicit }) }, ...variants.map((v) => ({ value: v, label: label(v) }))]}
           />
         </Field>
       )}

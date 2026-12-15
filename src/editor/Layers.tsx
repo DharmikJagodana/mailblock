@@ -27,9 +27,9 @@ export function Layers() {
     <li key={row.id}>
       <div className={`mb-layer${sel('row', row.id) ? ' is-active' : ''}`}>
         <button type="button" className="mb-layer-name" onClick={() => select({ kind: 'row', id: row.id })}>
-          ▤ {row.name || `Row ${index + 1}`} <span className="mb-muted">({row.cells.length} col)</span>
-          {row.repeat && <span className="mb-layer-tag">repeats</span>}
-          {row.condition?.rules?.length ? <span className="mb-layer-tag">if</span> : null}
+          ▤ {row.name || t('Row {n}', { n: index + 1 })} <span className="mb-muted">({t('{n} col', { n: row.cells.length })})</span>
+          {row.repeat && <span className="mb-layer-tag">{t('repeats')}</span>}
+          {row.condition?.rules?.length ? <span className="mb-layer-tag">{t('if')}</span> : null}
           {row.locked && ' 🔒'}
         </button>
         {!readOnly && !isLocked(row.id) && (
@@ -56,7 +56,7 @@ export function Layers() {
                     <button type="button" className="mb-layer-name" onClick={() => select({ kind: 'block', id: b.id })}>
                       <span className="mb-layer-icon">{b.type === 'custom' ? customBlocks[b.props.kind]?.icon ?? icon('custom') : icon(b.type)}</span>
                       {blockName(b, (k) => customBlocks[k]?.label, t)}
-                      {b.condition?.rules?.length ? <span className="mb-layer-tag">if</span> : null}
+                      {b.condition?.rules?.length ? <span className="mb-layer-tag">{t('if')}</span> : null}
                       {b.locked && ' 🔒'}
                     </button>
                     {!readOnly && !isLocked(b.id) && (

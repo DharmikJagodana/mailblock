@@ -64,7 +64,7 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
   const set = (c: Condition) => onChange(c.rules.length ? c : null);
   return (
     <div className="mb-condition">
-      {!cond.rules.length && <div className="mb-muted">{emptyLabel}</div>}
+      {!cond.rules.length && <div className="mb-muted">{t(emptyLabel)}</div>}
       {cond.rules.length > 1 && (
         <Select
           value={cond.match}
@@ -90,7 +90,7 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
         );
       })}
       <button type="button" className="mb-btn" onClick={() => set({ ...cond, rules: [...cond.rules, { path: options[0]?.value ?? 'name', op: 'notEmpty', value: '' }] })}>
-        + Add rule
+        + {t('Add rule')}
       </button>
     </div>
   );
@@ -200,7 +200,7 @@ export function RepeaterColumnsEditor({ columns, onChange, options }: { columns:
         </details>
       ))}
       <button type="button" className="mb-btn" onClick={() => onChange([...columns, defaultRepeaterColumn(options[1]?.value ?? 'name', options[1]?.label ?? 'Column')])}>
-        + Add column
+        + {t('Add column')}
       </button>
     </div>
   );

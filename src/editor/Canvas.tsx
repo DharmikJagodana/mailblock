@@ -99,9 +99,9 @@ function GroupView({ run }: { run: RowRun }) {
     >
       <div className="mb-group-head">
         <span className="mb-group-label">
-          ⟳ {group.name || 'Repeating group'}
-          {label ? ` · repeats for each of ${label}` : ' · not repeating'}
-          {group.condition?.rules?.length ? ' · conditional' : ''}
+          ⟳ {group.name || t('Repeating group')}
+          {label ? ` · ${t('repeats for each of {label}', { label })}` : ` · ${t('not repeating')}`}
+          {group.condition?.rules?.length ? ` · ${t('conditional')}` : ''}
         </span>
         {!readOnly && selected && (
           <span className="mb-group-actions" onClick={stop}>
