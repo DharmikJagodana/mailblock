@@ -104,14 +104,14 @@ const shared = {
   font: {
     family: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
     mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-    size: { xs: '10.5px', sm: '11.5px', md: '12.5px', base: '13px', lg: '14px', xl: '16px' },
+    size: { xs: '11.5px', sm: '12.5px', md: '13px', base: '14px', lg: '15px', xl: '17px' },
     weight: { regular: 400, medium: 500, semibold: 600, bold: 700 },
-    lineHeight: '1.45',
+    lineHeight: '1.5',
   },
   radius: { xs: '4px', sm: '6px', md: '8px', lg: '10px', xl: '14px', full: '999px' },
   space: { 1: '4px', 2: '8px', 3: '12px', 4: '16px', 5: '20px', 6: '24px', 8: '32px', 10: '40px' },
-  layout: { sidebarWidth: '264px', inspectorWidth: '320px', topbarHeight: '52px', drawerWidth: '340px' },
-  control: { height: '32px', paddingX: '10px', paddingY: '6px' },
+  layout: { sidebarWidth: '272px', inspectorWidth: '336px', topbarHeight: '52px', drawerWidth: '340px' },
+  control: { height: '34px', paddingX: '10px', paddingY: '6px' },
   motion: { fast: '.12s', base: '.18s', slow: '.26s' },
 };
 
@@ -217,7 +217,7 @@ export const darkTokens: EditorTokens = {
 
 /** Smaller controls and panels, for dense admin UIs. */
 export const compactOverrides: EditorTokenOverrides = {
-  font: { size: { xs: '10px', sm: '10.5px', md: '11.5px', base: '12px', lg: '13px', xl: '15px' } },
+  font: { size: { xs: '11px', sm: '11.5px', md: '12px', base: '13px', lg: '14px', xl: '16px' } },
   control: { height: '28px', paddingX: '8px', paddingY: '4px' },
   layout: { sidebarWidth: '232px', inspectorWidth: '288px', topbarHeight: '44px' },
 };

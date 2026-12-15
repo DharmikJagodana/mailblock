@@ -240,7 +240,25 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     if (viewportProp === undefined) setOwnViewport(v);
     onViewportChange?.(v);
   }, [viewportProp, onViewportChange]);
-  const canvasWidth = viewportWidth(viewport, history.value.body.width);
+  /** Room the canvas has; on a small screen the email shrinks to fit, like it would in a phone's mail app. */
+  const canvasWrapRef = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState<number | null>(null);
+  useEffect(() => {
+    const el = canvasWrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const c = el.querySelector('.mb-canvas') as HTMLElement | null;
+      const cs = c ? getComputedStyle(c) : null;
+      const pad = cs ? parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) : 0;
+      setRoom(Math.floor(el.clientWidth - pad));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const wanted = viewportWidth(viewport, history.value.body.width);
+  const canvasWidth = viewport !== 'mobile' && room && room > 200 && room < wanted ? room : wanted;
   const device: 'desktop' | 'mobile' = canvasWidth < MOBILE_BREAKPOINT ? 'mobile' : 'desktop';
   const show = (k: keyof ToolbarOptions) => toolbar !== false && toolbar[k] !== false;
   const [showData, setShowData] = useState(true);
@@ -810,7 +828,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               <div className="mb-segmented" role="group" aria-label={t('Viewport')}>
                 <button type="button" className={viewport === 'desktop' ? 'is-active' : ''} aria-pressed={viewport === 'desktop'} onClick={() => setViewport('desktop')} title={t('Desktop')} aria-label={t('Desktop')}>{icon('desktop')}</button>
                 <button type="button" className={viewport === 'mobile' ? 'is-active' : ''} aria-pressed={viewport === 'mobile'} onClick={() => setViewport('mobile')} title={t('Mobile')} aria-label={t('Mobile')}>{icon('mobile')}</button>
-                <button type="button" className={`mb-viewport-custom${typeof viewport === 'object' ? ' is-active' : ''}`} aria-pressed={typeof viewport === 'object'} onClick={() => setViewport({ width: typeof viewport === 'object' ? viewport.width : canvasWidth })} title={t('Custom width')} aria-label={t('Custom')}>{icon('customWidth')}</button>
+                <button type="button" className={`mb-viewport-custom${typeof viewport === 'object' ? ' is-active' : ''}`} aria-pressed={typeof viewport === 'object'} onClick={() => setViewport({ width: typeof viewport === "object" ? viewport.width : wanted })} title={t('Custom width')} aria-label={t('Custom')}>{icon('customWidth')}</button>
               </div>
               {typeof viewport === 'object' && (
                 <label className="mb-viewport-width" title={t('Canvas width in pixels')}>
@@ -839,7 +857,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               <ToolbarMenu
                 className="mb-lang-menu"
                 icon={<>{icon('globe')}<span className="mb-lang-current">{lang ? languageName(lang, design.translations?.[lang]?.name) : languageName(mainLang)}</span><span className="mb-lang-code-short">{(lang ?? mainLang).toUpperCase()}</span>{icon('chevronDown')}</>}
-                label={t('Language shown on the canvas')}
+                label={`${(lang ?? mainLang).toUpperCase()} ${lang ? languageName(lang, design.translations?.[lang]?.name) : languageName(mainLang)}, ${t('language shown on the canvas')}`}
                 active={panel === 'languages' || !!lang}
                 items={languageItems}
               />
@@ -857,9 +875,9 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
                 </button>
               )}
               {show('check') && (
-                <button type="button" className={`mb-btn mb-btn-ghost${checkOpen ? ' is-active' : ''}`} onClick={() => togglePanel('check')} title={t('Accessibility and quality check')} aria-label={t('Check')} aria-pressed={checkOpen}>
+                <button type="button" className={`mb-btn mb-btn-ghost${checkOpen ? ' is-active' : ''}`} onClick={() => togglePanel('check')} title={t('Accessibility and quality check')} aria-label={problemCount.length ? `${t('Check')}: ${t(problemCount.length === 1 ? '1 problem' : '{n} problems', { n: problemCount.length })}` : t('Check')} aria-pressed={checkOpen}>
                   {icon('check')}
-                  {problemCount.length > 0 && <span className={`mb-count${errorCount ? ' is-error' : ''}`} aria-label={t(problemCount.length === 1 ? '1 problem' : '{n} problems', { n: problemCount.length })}>{problemCount.length}</span>}
+                  {problemCount.length > 0 && <span className={`mb-count${errorCount ? ' is-error' : ''}`} aria-hidden="true">{problemCount.length}</span>}
                 </button>
               )}
               {moreItems.length > 0 && <ToolbarMenu className={moreWide ? '' : 'mb-narrow-only'} icon={icon('more')} label={t('More')} items={moreItems} />}
@@ -885,7 +903,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               </div>
             )}
             <EditorContext.Provider value={{ ...ctx, design: view }}>
-              <div className="mb-canvas-wrap">
+              <div className="mb-canvas-wrap" ref={canvasWrapRef}>
                 <Canvas />
               </div>
             </EditorContext.Provider>

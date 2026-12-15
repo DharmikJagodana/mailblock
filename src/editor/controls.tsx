@@ -21,8 +21,12 @@ export function Section({ title, children, defaultOpen = true }: { title: string
   );
 }
 
+/** The id of the enclosing Field's label, for inputs that a <label> can't name (contenteditable, comboboxes). */
+export const FieldLabelContext = React.createContext<string | undefined>(undefined);
+
 export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   const t = useT();
+  const labelId = React.useId();
   return (
     <label
       className="mb-field"
@@ -34,8 +38,8 @@ export function Field({ label, children, hint }: { label: string; children: Reac
         (e.currentTarget.querySelector('input:not([type=hidden]), select, textarea, [contenteditable=true], [role=combobox]') as HTMLElement | null)?.focus();
       }}
     >
-      <span className="mb-label">{t(label)}</span>
-      {children}
+      <span className="mb-label" id={labelId}>{t(label)}</span>
+      <FieldLabelContext.Provider value={labelId}>{children}</FieldLabelContext.Provider>
       {hint && <span className="mb-hint">{t(hint)}</span>}
     </label>
   );
