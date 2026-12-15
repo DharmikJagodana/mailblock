@@ -7,11 +7,11 @@
  * plain object: { 'Undo': 'Rückgängig', 'Move up': 'Nach oben' }. Placeholders
  * look like {name}: 'Row {n}'.
  */
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import type { BlockType } from '../schema/types';
 import { SVG_ICONS } from './design/icons';
 import type { i18n as I18n } from 'i18next';
-import { createEditorI18n, localeDirection } from './i18n';
+import { baseLanguage, browserLocale, builtInFor, createEditorI18n, loadBuiltInLocale, localeDirection } from './i18n';
 import { fillTemplate, type Text } from '../text';
 import type { StarterTemplate } from './Starter';
 
@@ -45,7 +45,9 @@ export interface EditorConfig {
    * Language of the editor's own interface, a BCP 47 tag ("ar-AE", "de",
    * "fr-CA"). Picks the built-in translation (falling back from region to
    * language to English), the reading direction and how dates and numbers
-   * in panels are written. Default "en".
+   * in panels are written. Default (or "auto"): the browser's language, the
+   * first of navigator.languages the editor has a translation for, else
+   * English. Pass "en" to always show English.
    */
   locale?: string;
   /** Reading direction of the interface. Default: the locale's own (Arabic, Hebrew, Persian and Urdu read right to left). */
@@ -101,9 +103,9 @@ export interface ResolvedConfig {
   dir: 'ltr' | 'rtl';
 }
 
-const identity: ResolvedConfig = { t: createTranslator(null), icon: (n) => DEFAULT_ICONS[n], config: {}, locale: 'en', dir: 'ltr' };
+export const DEFAULT_RESOLVED_CONFIG: ResolvedConfig = { t: createTranslator(null), icon: (n) => DEFAULT_ICONS[n], config: {}, locale: 'en', dir: 'ltr' };
 
-export const ConfigContext = createContext<ResolvedConfig>(identity);
+export const ConfigContext = createContext<ResolvedConfig>(DEFAULT_RESOLVED_CONFIG);
 
 /**
  * Resolve the config. `loaded` holds translations loaded on demand (the
@@ -116,6 +118,40 @@ export function resolveConfig(config: EditorConfig = {}, loaded: Record<string, 
   for (const [k, v] of Object.entries(config.locales ?? {})) locales[k] = { ...(locales[k] ?? {}), ...v };
   const i18n = Object.keys(locales).length ? createEditorI18n(locale, locales) : null;
   return { t: createTranslator(config, i18n), icon: (n) => icons[n], config, locale, dir: config.dir ?? localeDirection(locale) };
+}
+
+/**
+ * The config with its interface language worked out: config.locale, or
+ * (without one, or "auto") the browser's languages, following them when they
+ * change. The built-in translation for that language loads on demand.
+ */
+export function useResolvedConfig(config: EditorConfig | undefined): ResolvedConfig {
+  const extra = config?.locales;
+  const auto = !config?.locale || config.locale === 'auto';
+  const [browserLang, setBrowserLang] = useState(() => browserLocale(Object.keys(extra ?? {})));
+  useEffect(() => {
+    if (!auto || typeof window === 'undefined') return;
+    const update = () => setBrowserLang(browserLocale(Object.keys(extra ?? {})));
+    update();
+    window.addEventListener('languagechange', update);
+    return () => window.removeEventListener('languagechange', update);
+  }, [auto, extra]);
+  const uiLocale = auto ? browserLang : config!.locale!;
+  const [loaded, setLoaded] = useState<Record<string, Record<string, string>>>({});
+  useEffect(() => {
+    let live = true;
+    if (baseLanguage(uiLocale) === 'en' && !builtInFor(uiLocale)) {
+      setLoaded({});
+      return;
+    }
+    loadBuiltInLocale(uiLocale)
+      .then((r) => live && setLoaded(r ? { [r.locale]: r.messages } : {}))
+      .catch(() => live && setLoaded({}));
+    return () => {
+      live = false;
+    };
+  }, [uiLocale]);
+  return useMemo(() => resolveConfig({ ...config, locale: uiLocale }, loaded), [config, uiLocale, loaded]);
 }
 
 /** The interface locale and direction of the current editor. */

@@ -66,14 +66,26 @@ const BLOCK_CONTENT: Partial<Record<BlockType, { prop: string; kind: ContentFiel
     { prop: 'fallback', kind: 'text', hint: 'Shown when the value is empty.', maxLength: 60 },
   ],
   repeater: [
+    { prop: 'headers', kind: 'list', hint: 'Column headings of the table layout, one string per column, in order.' },
     { prop: 'emptyText', kind: 'text', hint: 'Shown when there are no items.', maxLength: 80 },
     { prop: 'totalsLabel', kind: 'text', hint: 'Label of the totals row.', maxLength: 30 },
   ],
   timer: [
     { prop: 'endAt', kind: 'dateTime', hint: 'End time: ISO date-time ("2026-12-31T18:00") or a merge tag.' },
     { prop: 'expiredText', kind: 'text', hint: 'Shown once the time has passed.', maxLength: 80 },
+    { prop: 'labels', kind: 'values', hint: 'Unit labels: { days, hours, minutes, seconds }. Left at the English defaults, each language version uses its own words.' },
   ],
   custom: [{ prop: 'values', kind: 'values', hint: 'The custom block\'s values object.' }],
+};
+
+/** Content that lives inside other props: a repeater's column headings sit in its columns. */
+const VIRTUAL: Partial<Record<BlockType, Record<string, { get: (p: Record<string, unknown>) => unknown; set: (p: Record<string, unknown>, v: unknown) => Record<string, unknown> }>>> = {
+  repeater: {
+    headers: {
+      get: (p) => ((p.columns as { header?: string }[] | undefined) ?? []).map((c) => c.header ?? ''),
+      set: (p, v) => ({ columns: ((p.columns as { header?: string }[] | undefined) ?? []).map((c, i) => (Array.isArray(v) && typeof v[i] === 'string' ? { ...c, header: v[i] } : c)) }),
+    },
+  },
 };
 
 const KIND_SCHEMA: Record<ContentField['kind'], () => z.ZodTypeAny> = {
@@ -116,7 +128,9 @@ export function contentFields(design: EmailDesign): ContentField[] {
       col.blocks.forEach((b) => {
         if (b.locked || row.locked) return;
         for (const c of BLOCK_CONTENT[b.type] ?? []) {
-          const value = (b.props as unknown as Record<string, unknown>)[c.prop];
+          const props = b.props as unknown as Record<string, unknown>;
+          const virtual = VIRTUAL[b.type]?.[c.prop];
+          const value = virtual ? virtual.get(props) : props[c.prop];
           out.push({
             key: `${b.id}.${c.prop}`,
             blockId: b.id,
@@ -173,6 +187,11 @@ const isTokenOnly = (s: string) => /^\s*\{\{[^}]+\}\}\s*$/.test(s);
  * (merge tags are allowed), unknown keys are refused. Returns warnings for
  * text over its suggested length and missing alt text.
  */
+function findBlock(design: EmailDesign, id: string): Block | undefined {
+  for (const r of design.rows) for (const c of r.columns) for (const b of c.blocks) if (b.id === id) return b;
+  return undefined;
+}
+
 export function setContent(design: EmailDesign, input: { content: Record<string, unknown> }): { design: EmailDesign; warnings: ContentWarning[] } {
   const fields = new Map(contentFields(design).map((f) => [f.key, f]));
   const parsed = contentSchema(design).safeParse(input.content);
@@ -197,6 +216,19 @@ export function setContent(design: EmailDesign, input: { content: Record<string,
     if (key === 'email.subject') next = { ...next, meta: { ...(next.meta ?? {}), subject: String(v) } };
     else if (key === 'email.preheader') next = { ...next, body: { ...next.body, preheader: String(v) } };
     else byBlock.set(f.blockId!, { ...(byBlock.get(f.blockId!) ?? {}), [f.prop]: v });
+  }
+  // Virtual props become the real props they live in.
+  for (const [id, changes] of byBlock) {
+    const block = findBlock(next, id);
+    const virtual = block ? VIRTUAL[block.type] : undefined;
+    if (!block || !virtual) continue;
+    let props: Record<string, unknown> = { ...(block.props as unknown as Record<string, unknown>), ...changes };
+    for (const [prop, v] of Object.entries(changes)) {
+      if (!virtual[prop]) continue;
+      props = { ...props, ...virtual[prop].set(props, v) };
+      delete props[prop];
+    }
+    byBlock.set(id, props);
   }
   if (byBlock.size) {
     next = {

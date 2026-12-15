@@ -38,6 +38,29 @@ export function localeDirection(locale: string | undefined | null): 'ltr' | 'rtl
   return RTL.has(baseLanguage(locale)) ? 'rtl' : 'ltr';
 }
 
+/**
+ * The reader's own language for the editor: the first of the browser's
+ * languages (navigator.languages) that the editor has a translation for,
+ * built in or in `extra` (your config.locales). English counts as one.
+ * The full tag is kept ("de-AT"), so panels write dates and numbers the
+ * Austrian way. "en" outside a browser or when none fits.
+ */
+export function browserLocale(extra: string[] = [], languages?: readonly string[]): string {
+  const list = languages ?? (typeof navigator !== 'undefined' ? (navigator.languages?.length ? navigator.languages : [navigator.language]) : []);
+  const have = new Set(['en', ...Object.keys(BUILT_IN_LOCALES), ...extra].map((x) => x.toLowerCase()));
+  for (const tag of list) {
+    if (!tag) continue;
+    if (have.has(tag.toLowerCase()) || have.has(baseLanguage(tag))) {
+      try {
+        return Intl.getCanonicalLocales(tag)[0];
+      } catch {
+        return baseLanguage(tag);
+      }
+    }
+  }
+  return 'en';
+}
+
 /** The built-in translation for a locale: the exact one, else its language's. */
 export function builtInFor(locale: string): string | null {
   const want = locale.toLowerCase();

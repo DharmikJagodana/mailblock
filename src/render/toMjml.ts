@@ -35,11 +35,23 @@ import type {
 } from '../schema/types';
 import { sanitizeRichText, stripDangerous } from './sanitize';
 import { rowRuns, RowRun } from '../schema/ops';
-import { parseEnd, remaining, timerHtml, timerImageUrl } from './timer';
+import { isolateLtr } from '../data/scope';
+import { localTimerLabels, parseEnd, remaining, timerHtml, timerImageUrl } from './timer';
 import { conditionTags, endLoop, loopTags, newTemplateState, out, TemplateLanguage, TemplateState, tplTokens, tplVar } from './template';
+
+/** The end time as words in the email's language, for the timer image's alt text. */
+function endLabel(end: Date, lang: string | undefined, timeZone: string | undefined): string {
+  try {
+    return new Intl.DateTimeFormat(lang || 'en', { dateStyle: 'long', timeStyle: 'short', ...(timeZone ? { timeZone } : { timeZone: 'UTC' }) }).format(end);
+  } catch {
+    return end.toUTCString();
+  }
+}
 
 /** Template-language state for the render in progress (toMjml is synchronous). */
 let TPL: TemplateState | null = null;
+/** True while rendering a right-to-left email: left-to-right values get set apart. */
+let RTL = false;
 
 /** Merge tags in plain text: resolved with data, rewritten in template mode, else left as they are. */
 function rText(s: string, scope: Scope | null): string {
@@ -129,25 +141,30 @@ export function toMjml(design: EmailDesign, opts: ToMjmlOptions = {}): ToMjmlRes
   TPL = !ctx.scope && opts.templateLanguage ? newTemplateState(opts.templateLanguage, ['item'], Object.keys(design.meta?.globals ?? {})) : null;
   let rows: string;
   let preheader: string;
+  let title = opts.title ?? '';
+  RTL = body.direction === 'rtl';
   try {
     rows = rowRuns(design).map((run) => renderRun(run, ctx)).join('\n');
     preheader = rText(body.preheader || '', ctx.scope);
+    // The subject is the page title (a browser tab, a webmail "view in browser" page, screen readers).
+    if (!title && typeof design.meta?.subject === 'string') title = rText(design.meta.subject, ctx.scope);
     if (TPL) ctx.warnings.push(...Array.from(new Set(TPL.warnings)));
   } finally {
     TPL = null;
+    RTL = false;
   }
   const linkDecoration = body.linkUnderline ? 'underline' : 'none';
   const head = `<mj-head>
-    ${opts.title ? `<mj-title>${escapeHtml(opts.title)}</mj-title>` : ''}
+    ${title ? `<mj-title>${escapeHtml(title)}</mj-title>` : ''}
     ${preheader ? `<mj-preview>${escapeHtml(preheader)}${PREHEADER_FILLER}</mj-preview>` : ''}
     <mj-breakpoint width="480px" />
     <mj-raw><meta name="x-apple-disable-message-reformatting"><meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no"></mj-raw>
     ${fontTags(body)}${body.darkMode ? '<mj-raw><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"></mj-raw>' : ''}
     <mj-attributes>
       <mj-all font-family="${escapeHtml(body.fontFamily)}" />
-      <mj-text font-size="${body.fontSize}px" color="${escapeHtml(body.textColor)}" line-height="1.5" padding="10px" />
-      <mj-section padding="0px" />
-      <mj-column padding="0px" />
+      <mj-text font-size="${body.fontSize}px" color="${escapeHtml(body.textColor)}" line-height="1.5" padding="10px"${body.direction === 'rtl' ? ' align="right"' : ''} />
+      <mj-section padding="0px"${body.direction === 'rtl' ? ' direction="rtl"' : ''} />
+      <mj-column padding="0px"${body.direction === 'rtl' ? ' direction="rtl"' : ''} />${body.direction === 'rtl' ? '\n      <mj-group direction="rtl" />' : ''}
       <mj-table font-size="${body.fontSize}px" color="${escapeHtml(body.textColor)}" />
     </mj-attributes>
     <mj-style>
@@ -160,6 +177,7 @@ export function toMjml(design: EmailDesign, opts: ToMjmlOptions = {}): ToMjmlRes
         .eb-hide-mobile { display: none !important; max-height: 0 !important; overflow: hidden !important; }
         .eb-hide-desktop { display: block !important; max-height: none !important; overflow: visible !important; }
         td.eb-hide-mobile, th.eb-hide-mobile { display: none !important; }
+        .eb-tbl td, .eb-tbl th { padding-left: 4px !important; padding-right: 4px !important; }
       }
       ${darkCss(body)}
       ${stripDangerous(body.customCss || '').replace(/<\/?[^>]+>/g, '')}
@@ -198,18 +216,54 @@ function fontTags(body: BodyProps): string {
 export function darkCss(body: BodyProps): string {
   const d = body.darkMode;
   if (!d) return '';
+  const raised = mixHex(d.contentBackgroundColor, '#ffffff', 0.06);
+  const muted = mixHex(d.textColor, d.contentBackgroundColor, 0.25);
   const rules = (pre: string) => `
       ${pre}.eb-body, ${pre}.eb-body > div { background-color: ${d.backgroundColor} !important; }
       ${pre}.eb-c, ${pre}.eb-c > table { background: ${d.contentBackgroundColor} !important; background-color: ${d.contentBackgroundColor} !important; }
+      ${pre}.eb-c2, ${pre}.eb-c2 > table { background: ${raised} !important; background-color: ${raised} !important; }
+      ${pre}.eb-w2, ${pre}.eb-w2 > table { background: ${d.backgroundColor} !important; background-color: ${d.backgroundColor} !important; }
       ${pre}.eb-t div, ${pre}.eb-t p, ${pre}.eb-t li, ${pre}.eb-t td, ${pre}.eb-t th, ${pre}.eb-t h1, ${pre}.eb-t h2, ${pre}.eb-t h3, ${pre}.eb-t h4, ${pre}.eb-t span:not([style*="background"]) { color: ${d.textColor} !important; }
       ${pre}.eb-t a { color: ${d.linkColor} !important; }
       ${pre}.eb-tbl td, ${pre}.eb-tbl th { color: ${d.textColor} !important; border-color: rgba(255,255,255,.14) !important; }
+      ${pre}.eb-tbl div, ${pre}.eb-tbl li, ${pre}.eb-tbl p { color: ${d.textColor} !important; }
+      ${pre}.eb-m div, ${pre}.eb-m p, ${pre}.eb-m li, ${pre}.eb-m span:not([style*="background"]) { color: ${muted} !important; }
       ${pre}.eb-tbl tr[style*="background"], ${pre}.eb-tbl td[style*="background"], ${pre}.eb-tbl th[style*="background"] { background: ${d.contentBackgroundColor} !important; background-color: ${d.contentBackgroundColor} !important; }
       ${pre}.eb-tbl a { color: ${d.linkColor} !important; }`;
   return `:root { color-scheme: light dark; supported-color-schemes: light dark; }
       @media (prefers-color-scheme: dark) {${rules('')}
         body { background-color: ${d.backgroundColor} !important; }
       }${rules('[data-ogsc] ')}`;
+}
+
+const rgbOf = (c: string): [number, number, number] | null => {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? m[1].replace(/./g, (x) => x + x) : m[1];
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+};
+
+/** A light colour (a pale card or band) that dark mode should darken. */
+function isLightColor(c: string): boolean {
+  const rgb = rgbOf(c);
+  if (!rgb) return false;
+  const [r, g, b] = rgb.map((v) => v / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6;
+}
+
+/** A dark grey (little colour, not light): muted text that needs a lighter grey on dark backgrounds. */
+function isDarkNeutral(c: string): boolean {
+  const rgb = rgbOf(c);
+  if (!rgb) return false;
+  return Math.max(...rgb) - Math.min(...rgb) < 48 && !isLightColor(c) && rgb.reduce((a, v) => a + v, 0) / 3 < 160;
+}
+
+/** Blend two hex colours (amount of b, 0 to 1). */
+function mixHex(a: string, b: string, amount: number): string {
+  const x = rgbOf(a);
+  const y = rgbOf(b);
+  if (!x || !y) return a;
+  return `#${x.map((v, i) => Math.round(v + (y[i] - v) * amount).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** Class for a theme surface; the theme's CSS sets link and dark-mode colours on it. */
@@ -282,7 +336,9 @@ function renderRowOnce(row: Row, ctx: Ctx, scope: Scope | null): string {
     .map((c, i) => renderColumn(c, (row.cells[i] / sum) * 100, ctx, scope))
     .join('\n');
   const inner = p.stackOnMobile === false ? `<mj-group>${cols}</mj-group>` : cols;
-  const classes = [hideClass(row.hideOn), ctx.opts.annotate ? `eb-row-${row.id}` : '', !p.contentBackgroundColor ? 'eb-c' : '', surfaceClass(row.surface)].filter(Boolean).join(' ');
+  // A row with its own light colour (a card, a footer band) gets a raised dark surface in dark mode, so its light text stays readable.
+  const lightCard = !!p.contentBackgroundColor && !p.backgroundImage && isLightColor(p.contentBackgroundColor);
+  const classes = [hideClass(row.hideOn), ctx.opts.annotate ? `eb-row-${row.id}` : '', !p.contentBackgroundColor ? 'eb-c' : lightCard ? 'eb-c2' : '', surfaceClass(row.surface)].filter(Boolean).join(' ');
   const sectionBg = p.contentBackgroundColor || ctx.body.contentBackgroundColor;
   const section = `<mj-section${attr('background-color', sectionBg)}${attr('padding', p.padding)}${attr(
     'background-url',
@@ -295,7 +351,7 @@ ${inner}
 </mj-section>`;
   if (p.backgroundColor) {
     // Outer colour band: a full-width wrapper around the content section.
-    return `<mj-wrapper full-width="full-width" padding="0px"${attr('background-color', p.backgroundColor)}>${section}</mj-wrapper>`;
+    return `<mj-wrapper full-width="full-width" padding="0px"${attr('background-color', p.backgroundColor)}${isLightColor(p.backgroundColor) ? ' css-class="eb-w2"' : ''}>${section}</mj-wrapper>`;
   }
   return section;
 }
@@ -316,7 +372,10 @@ ${blocks || '<mj-spacer height="1px" />'}
 
 function commonAttrs(b: Block, ctx: Ctx): string {
   const usesBodyText = ['text', 'heading', 'menu', 'field', 'html', 'table', 'repeater', 'timer', 'custom'].includes(b.type) && !(b.props as { color?: string }).color;
-  const classes = [hideClass(b.hideOn), ctx.opts.annotate ? `eb-block-${b.id}` : '', usesBodyText ? 'eb-t' : '', ctx.design.body.darkMode && (b.type === 'table' || b.type === 'repeater') ? 'eb-tbl' : ''].filter(Boolean).join(' ');
+  // Grey text someone picked (a muted footer) turns a lighter grey in dark mode instead of staying dark on dark.
+  const own = (b.props as { color?: string }).color;
+  const mutedText = !usesBodyText && !!own && isDarkNeutral(own);
+  const classes = [hideClass(b.hideOn), ctx.opts.annotate ? `eb-block-${b.id}` : '', usesBodyText ? 'eb-t' : '', mutedText ? 'eb-m' : '', ctx.design.body.darkMode && (b.type === 'table' || b.type === 'repeater') ? 'eb-tbl' : ''].filter(Boolean).join(' ');
   const p = b.props as { padding?: string; backgroundColor?: string };
   return `${attr('padding', p.padding)}${attr('container-background-color', p.backgroundColor)}${attr('css-class', classes)}`;
 }
@@ -335,7 +394,7 @@ function resolveHtml(html: string, scope: Scope | null): string {
   const withAttrs = html.replace(/(\s(?:href|src|alt|title)\s*=\s*")([^"]*)(")/gi, (_m, a, v, z) =>
     `${a}${replaceTokens(v, scope, { inAttribute: true })}${z}`
   );
-  return replaceTokens(withAttrs, scope);
+  return replaceTokens(withAttrs, scope, { isolate: RTL });
 }
 
 function resolveUrl(url: string, scope: Scope | null): string {
@@ -364,7 +423,7 @@ function renderBlock(b: Block, ctx: Ctx, scope: Scope | null): string {
     case 'image': {
       const p = b.props;
       const src = resolveUrl(p.src, scope);
-      if (!src) return `<mj-text${c} align="center" color="#9aa0a6">[image]</mj-text>`;
+      if (!src) return `<mj-text${c} align="center" color="#6b7280">[image]</mj-text>`;
       return `<mj-image${c}${attr('src', src)} alt="${p.decorative ? '' : escapeHtml(rText(p.alt, scope))}"${attr(
         'href',
         resolveUrl(p.href, scope)
@@ -438,7 +497,7 @@ function renderBlock(b: Block, ctx: Ctx, scope: Scope | null): string {
       const p = b.props;
       const url = resolveUrl(p.url, scope);
       const thumb = safeUrl(p.thumbnail) || videoThumbnail(url);
-      if (!thumb) return `<mj-text${c} align="center" color="#9aa0a6">[video]</mj-text>`;
+      if (!thumb) return `<mj-text${c} align="center" color="#6b7280">[video]</mj-text>`;
       return `<mj-image${c}${attr('src', thumb)}${attr('href', url)} alt="${escapeHtml(p.alt || 'Play video')}"${attr(
         'width',
         p.width ? px(p.width) : ''
@@ -455,7 +514,7 @@ function renderBlock(b: Block, ctx: Ctx, scope: Scope | null): string {
     case 'repeater':
       return renderRepeater(b.props, c, scope, ctx);
     case 'timer': {
-      const p = b.props;
+      const p = { ...b.props, labels: localTimerLabels(b.props.labels, ctx.body.lang) };
       const single = /^\s*\{\{\s*([a-zA-Z0-9_.\-]+)\s*(?:\|[^{}]*)?\}\}\s*$/.exec(p.endAt);
       const fv = scope && single ? resolvePath(scope, single[1]) : undefined;
       const endText = fv ? (fv.date ? (fv.time ? `${fv.date}T${fv.time}` : fv.date) : fv.to ?? fv.at ?? fv.text) : rText(p.endAt, scope);
@@ -463,7 +522,7 @@ function renderBlock(b: Block, ctx: Ctx, scope: Scope | null): string {
       const end = hasToken ? null : parseEnd(endText, p.timezone);
       if (p.imageUrl && !hasToken) {
         const src = safeUrl(timerImageUrl(p, end));
-        if (src) return `<mj-image${c}${attr('src', src)} alt="${escapeHtml(end ? end.toUTCString() : 'Countdown')}"${attr('width', p.width ? px(p.width) : '')}${attr('align', p.align)} />`;
+        if (src) return `<mj-image${c}${attr('src', src)} alt="${escapeHtml(end ? endLabel(end, ctx.body.lang, p.timezone) : 'Countdown')}"${attr('width', p.width ? px(p.width) : '')}${attr('align', p.align)} />`;
       }
       if (!endText) ctx.warnings.push('Countdown timer has no end time.');
       const r = end ? remaining(end, ctx.opts.now) : null;
@@ -513,7 +572,7 @@ function renderField(p: FieldProps, c: string, scope: Scope | null, ctx: Ctx): s
       if (!p.fallback) return '';
       valueHtml = escapeHtml(p.fallback);
     } else {
-      valueHtml = f.html;
+      valueHtml = RTL ? isolateLtr(f.html, f.text) : f.html;
     }
   }
   const content = `${escapeHtml(p.prefix)}${valueHtml}${escapeHtml(p.suffix)}`;
@@ -643,7 +702,8 @@ function tableHtml(
 ): string {
   const border = s.borderWidth ? `${s.borderWidth}px solid ${s.borderColor}` : 'none';
   const cell = (align = 'left') =>
-    `padding:${s.cellPadding};border-bottom:${border};text-align:${align};vertical-align:top;font-size:${s.fontSize}px;color:${s.color};`;
+    `padding:${s.cellPadding};border-bottom:${border};text-align:${align};vertical-align:top;word-break:normal;overflow-wrap:break-word;font-size:${s.fontSize}px;color:${s.color};`;
+  const iso = (v: string) => (RTL ? isolateLtr(v, v.replace(/<[^>]+>/g, '')) : v);
   const cls = (i: number) => (cols[i]?.hideOnMobile ? ' class="eb-hide-mobile"' : '');
   const width = (i: number) => (cols[i]?.width ? ` width="${cols[i].width}%"` : '');
   const thead = head
@@ -658,12 +718,12 @@ function tableHtml(
     .map(
       (r, ri) =>
         `<tr${s.stripe && ri % 2 === 1 ? ` style="background-color:${s.stripeColor};"` : ''}>${r
-          .map((v, i) => `<td${cls(i)} style="${cell(cols[i]?.align)}">${v}</td>`)
+          .map((v, i) => `<td${cls(i)} style="${cell(cols[i]?.align)}">${iso(v)}</td>`)
           .join('')}</tr>`
     )
     .join('');
   const tfoot = totals
-    ? `<tr>${totals.map((v, i) => `<td${cls(i)} style="${cell(cols[i]?.align)}font-weight:700;border-bottom:none;">${v}</td>`).join('')}</tr>`
+    ? `<tr>${totals.map((v, i) => `<td${cls(i)} style="${cell(cols[i]?.align)}font-weight:700;border-bottom:none;">${iso(v)}</td>`).join('')}</tr>`
     : '';
   return `${thead}${tbody}${tfoot}`;
 }
@@ -684,7 +744,13 @@ export function blockPreviewHtml(block: Block, design: EmailDesign, data?: Rende
     ctx.scope = first ? childScope(ctx.scope, first, 0) : null;
   }
   const clone = { ...block, condition: null, hideOn: null } as Block;
-  const out = renderBlock(clone, ctx, ctx.scope);
+  let out: string;
+  RTL = design.body.direction === 'rtl';
+  try {
+    out = renderBlock(clone, ctx, ctx.scope);
+  } finally {
+    RTL = false;
+  }
   const styleOf = (attrs: string) => {
     const a: Record<string, string> = {};
     attrs.replace(/([a-z-]+)="([^"]*)"/g, (_m, k: string, v: string) => ((a[k] = v), ''));

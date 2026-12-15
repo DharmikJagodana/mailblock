@@ -216,6 +216,8 @@ export function findHardCoded(): string[] {
   for (const s of editorSources()) {
     walk(s, (n) => {
       if (ts.isJsxText(n) && isLanguage(n.text)) flag(s, n, 'JSX text', n.text);
+      // {'Email'} or {x ? 'Email' : 'HTML'} shown as an element's content.
+      if (ts.isJsxExpression(n) && (ts.isJsxElement(n.parent) || ts.isJsxFragment(n.parent))) checkValue(s, n, n.expression, 'JSX text');
       if (ts.isJsxAttribute(n) && n.initializer) {
         const tag = tagName(n);
         const prop = n.name.getText();

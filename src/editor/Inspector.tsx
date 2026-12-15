@@ -1156,7 +1156,7 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
           }
         }}
       >
-        {busy ? 'Saving…' : isNew ? 'Save component' : 'Save new version'}
+        {busy ? t('Saving…') : isNew ? t('Save component') : t('Save new version')}
       </button>
       {msg && <p className="mb-hint">{msg}</p>}
     </Section>

@@ -9,7 +9,7 @@ import { dealSchema, renderData } from '../test/fixtures/deal';
 
 // The canvas follows the email's own Formats settings; send a locale with the data to preview a reader's.
 /** Editor interface languages the playground offers. */
-const UI_LOCALES: [string, string][] = [['en', 'English'], ['ar', 'Arabic'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['pseudo', 'pseudo text (shows untranslated strings)']];
+const UI_LOCALES: [string, string][] = [['auto', 'your browser\'s language'], ['en', 'English'], ['ar', 'Arabic'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['pseudo', 'pseudo text (shows untranslated strings)']];
 
 /** ?config=demo: a host app that trims and relabels the editor. */
 const DEMO_CONFIG: EditorConfig = {
@@ -27,25 +27,84 @@ import { demoLibrary } from './library';
 import { addLanguage, setTranslation, textOnly, translatableFields } from '../src/api/translations';
 
 /** A German version with some fields translated, to show the Languages panel (the rest shows as to do). */
-const GERMAN: Record<string, string> = {
-  'Your quote is ready': 'Ihr Angebot ist fertig',
-  'Review and sign': 'Prüfen und unterschreiben',
-  'Line items': 'Positionen',
-  'Your contacts': 'Ihre Ansprechpartner',
-  'Your quote for {{item.name}} is ready': 'Ihr Angebot für {{item.name}} ist fertig',
+/** The demo's German and Arabic versions, keyed by the English text (merge tags stay as written). */
+const VERSIONS: Record<string, { name: string; text: Record<string, string> }> = {
+  de: {
+    name: 'Deutsch',
+    text: {
+      'Your quote is ready': 'Ihr Angebot ist fertig',
+      'Your quote for {{item.name}} is ready': 'Ihr Angebot für {{item.name}} ist fertig',
+      'Hi there, here is the quote for {{item.name}}. It was prepared by {{item.person}} and is valid until {{item.close_date}}.':
+        '<p>Hallo, hier ist das Angebot für <strong>{{item.name}}</strong>. Erstellt von {{item.person}}, gültig bis {{item.close_date}}.</p>',
+      'This offer has ended.': 'Dieses Angebot ist abgelaufen.',
+      Stage: 'Phase',
+      'Project window': 'Projektzeitraum',
+      'Quote value': 'Angebotswert',
+      Progress: 'Fortschritt',
+      'Line items': 'Positionen',
+      'Each item in detail': 'Jede Position im Detail',
+      Quantity: 'Menge',
+      'Unit price': 'Stückpreis',
+      Due: 'Fällig',
+      Status: 'Status',
+      Total: 'Summe',
+      'Your contacts': 'Ihre Ansprechpartner',
+      'Review and sign': 'Prüfen und unterschreiben',
+      'Nothing to show.': 'Nichts anzuzeigen.',
+      'Item|Qty|Unit price|Total|Status': 'Position|Menge|Stückpreis|Summe|Status',
+      Name: 'Name',
+    },
+  },
+  ar: {
+    name: 'العربية',
+    text: {
+      'Your quote is ready': 'عرض السعر جاهز',
+      'Your quote for {{item.name}} is ready': 'عرض السعر لـ {{item.name}} جاهز',
+      'Hi there, here is the quote for {{item.name}}. It was prepared by {{item.person}} and is valid until {{item.close_date}}.':
+        '<p>مرحبًا، هذا عرض السعر لـ <strong>{{item.name}}</strong>. أعدّه {{item.person}} وهو صالح حتى {{item.close_date}}.</p>',
+      'This offer has ended.': 'انتهى هذا العرض.',
+      Stage: 'المرحلة',
+      'Project window': 'مدة المشروع',
+      'Quote value': 'قيمة العرض',
+      Progress: 'التقدم',
+      'Line items': 'البنود',
+      'Each item in detail': 'تفاصيل كل بند',
+      Quantity: 'الكمية',
+      'Unit price': 'سعر الوحدة',
+      Due: 'الاستحقاق',
+      Status: 'الحالة',
+      Total: 'الإجمالي',
+      'Your contacts': 'جهات الاتصال',
+      'Review and sign': 'راجِع ووقّع',
+      'Nothing to show.': 'لا يوجد ما يُعرض.',
+      'Item|Qty|Unit price|Total|Status': 'البند|الكمية|سعر الوحدة|الإجمالي|الحالة',
+      Name: 'الاسم',
+    },
+  },
 };
-function withGerman(d: EmailDesign): EmailDesign {
-  if (d.translations?.de) return d;
-  let out = addLanguage(d, { language: 'de', name: 'Deutsch' }).design;
-  const content: Record<string, string> = {};
-  for (const f of translatableFields(out)) {
-    const text = typeof f.value === 'string' ? textOnly(f.value) : '';
-    if (GERMAN[text]) content[f.key] = typeof f.value === 'string' && f.value.startsWith('<p>') ? `<p>${GERMAN[text]}</p>` : GERMAN[text];
+function withVersions(d: EmailDesign): EmailDesign {
+  let out = d;
+  for (const [code, v] of Object.entries(VERSIONS)) {
+    if (out.translations?.[code]) continue;
+    out = addLanguage(out, { language: code, name: v.name }).design;
+    const content: Record<string, unknown> = {};
+    for (const f of translatableFields(out)) {
+      if (Array.isArray(f.value) && f.value.every((x) => typeof x === 'string')) {
+        const t = v.text[(f.value as string[]).join('|')];
+        if (t) content[f.key] = t.split('|');
+        continue;
+      }
+      const text = typeof f.value === 'string' ? textOnly(f.value) : '';
+      const t = v.text[text];
+      if (!t) continue;
+      content[f.key] = t.startsWith('<p>') || typeof f.value !== 'string' || !f.value.startsWith('<p>') ? t : `<p>${t}</p>`;
+    }
+    out = setTranslation(out, { language: code, content }).design;
   }
-  return setTranslation(out, { language: 'de', content }).design;
+  return out;
 }
 
-const KEY = 'mailblocks-playground-design-v4';
+const KEY = 'mailblocks-playground-design-v5';
 
 /** Example plugin block: a promo code box. */
 const CUSTOM_BLOCKS: CustomBlockDef[] = [
@@ -93,7 +152,7 @@ function Root() {
 function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>['store']; linked: EmailDesign }) {
   const ref = useRef<EmailEditorHandle>(null);
   // ?empty=1 starts from an empty email (the starter screen).
-  const [initial] = useState(() => (new URLSearchParams(location.search).get('empty') ? createDesign() : load(withGerman(linked))));
+  const [initial] = useState(() => (new URLSearchParams(location.search).get('empty') ? createDesign() : load(withVersions(linked))));
   const [historyKey, setHistoryKey] = useState(0);
   const versions = React.useMemo(() => templateVersions(store, 'welcome'), [store, historyKey]);
   const [saved, setSaved] = useState<SavedRow[]>(() => JSON.parse(localStorage.getItem(ROWS_KEY) || '[]'));
@@ -108,12 +167,13 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
   const [subject, setSubject] = useState(() => localStorage.getItem('mb-subject') ?? 'Your quote for {{item.name}}');
   const [status, setStatus] = useState('All changes saved');
   const [panel, setPanel] = useState<'history' | 'preview' | null>(null);
-  const [uiLocale, setUiLocale] = useState(() => localStorage.getItem('mb-ui-locale') || 'en');
+  // Until someone picks a language, the editor follows the browser's ("auto").
+  const [uiLocale, setUiLocale] = useState(() => localStorage.getItem('mb-ui-locale') || 'auto');
   useEffect(() => localStorage.setItem('mb-ui-locale', uiLocale), [uiLocale]);
   const editorConfig = useMemo<EditorConfig>(
     () => ({
       ...(demoConfig ? DEMO_CONFIG : {}),
-      locale: uiLocale === 'pseudo' ? 'en' : uiLocale,
+      locale: uiLocale === 'pseudo' ? 'en' : uiLocale === 'auto' ? undefined : uiLocale,
       // Pseudo: every translated string shows in [brackets], so untranslated text stands out.
       ...(uiLocale === 'pseudo'
         ? {
@@ -239,7 +299,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
       </div>
       {panel === 'preview' && (
         <div data-mb-theme={hostTheme}>
-          <EmailPreview design={current} data={renderData} components={store} onClose={() => setPanel(null)} />
+          <EmailPreview design={current} data={renderData} components={store} themes={store} config={editorConfig} onClose={() => setPanel(null)} />
         </div>
       )}
       {json !== null && (

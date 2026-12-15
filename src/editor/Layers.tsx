@@ -84,7 +84,7 @@ export function Layers() {
             <li key={run.group + run.start}>
               <div className={`mb-layer mb-layer-group${sel('group', g.id) ? ' is-active' : ''}`}>
                 <button type="button" className="mb-layer-name" onClick={() => select({ kind: 'group', id: g.id })}>
-                  ⟳ {g.name || 'Repeating group'}
+                  ⟳ {g.name || t('Repeating group')}
                 </button>
               </div>
               <ul>{run.rows.map((r, i) => rowItem(r, run.start + i))}</ul>

@@ -18,6 +18,6 @@ export { ToolbarMenu } from './Menu';
 export type { ToolbarMenuItem } from './Menu';
 export { MergeTagInput, MergeTagMenu, LanguageInput, LocaleInput, TimeZoneInput, CurrencyInput, ComboInput } from './inputs';
 export { DateFormatInput, FormatsEditor, TagFormatPanel } from './formats';
-export { BUILT_IN_LOCALES, builtInFor, loadBuiltInLocale, localeDirection, createEditorI18n } from './i18n';
+export { BUILT_IN_LOCALES, browserLocale, builtInFor, loadBuiltInLocale, localeDirection, createEditorI18n } from './i18n';
 export type { EditorMessages } from './i18n';
 export { Preview as EmailPreview } from './Preview';

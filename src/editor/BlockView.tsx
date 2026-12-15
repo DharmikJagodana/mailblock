@@ -221,7 +221,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
     case 'field':
       return (
         <div className="mb-data-block" data-kind={block.type}>
-          <span className="mb-data-badge">{block.type === 'repeater' ? 'Repeats' : 'Field'}</span>
+          <span className="mb-data-badge">{block.type === 'repeater' ? t('Repeats') : t('Field')}</span>
           <div className="mb-preview-html" style={{ fontFamily: body.fontFamily, color: body.textColor, fontSize: body.fontSize, lineHeight: 1.5 }} dangerouslySetInnerHTML={{ __html: html ?? '' }} />
         </div>
       );

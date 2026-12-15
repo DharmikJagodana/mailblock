@@ -72,7 +72,7 @@ export async function renderWith(compile: MjmlCompiler, design: EmailDesign, opt
   if (opts.language && !design.translations?.[opts.language] && opts.language !== (design.body.lang || 'en')) resolveWarnings.push(`No "${opts.language}" version of this email; rendered the default language.`);
   const language = pickLanguage(design, opts.language, opts.data, opts.recipient);
   design = localizeDesign(design, language);
-  if (opts.data) opts = { ...opts, data: withEmailFormats(withRecipient(opts.data, opts.recipient), design.body) };
+  if (opts.data) opts = { ...opts, data: withEmailFormats(withRecipient(opts.data, opts.recipient, design.body.lang), design.body) };
   let components: ResolvedUse[] = [];
   if (opts.components && design.rows.some((r) => r.component)) {
     const r = await resolveDesign(design, opts.components, { onMissing: opts.onMissingComponent });
@@ -163,5 +163,9 @@ export function finalizeHtml(html: string, design: EmailDesign): string {
     extra.push(`body, table, td, th, div, p, a, span, li, h1, h2, h3, h4 { font-family: ${safe} !important; }`);
   }
   const block = `<!--[if mso]><style type="text/css">${extra.join(' ')}</style><![endif]-->`;
+  // Outlook for Windows lays out its own column tables and ignores the page's direction: give them dir too.
+  if (design.body.direction === 'rtl') html = html.replace(/<!--\[if mso \| IE\]>[\s\S]*?<!\[endif\]-->/g, (block) => block.replace(/<table (?![^>]*\bdir=)/g, '<table dir="rtl" '));
+  // The preheader: Outlook for Windows can show display:none text unless it is also mso-hide:all.
+  html = html.replace(/(<body[^>]*>\s*<div style=")(display:none;font-size:1px;)/, '$1$2mso-hide:all;visibility:hidden;');
   return html.includes('</head>') ? html.replace('</head>', `${block}</head>`) : html;
 }

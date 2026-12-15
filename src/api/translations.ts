@@ -172,11 +172,45 @@ export function localizeDesign(design: EmailDesign, language?: string | null): E
     }
   }
   const direction = v.direction ?? (isRtlLanguage(language) ? 'rtl' : design.body.direction);
+  // A layout made for one reading direction mirrors for the other: start-aligned text and asymmetric padding swap sides.
+  if ((direction === 'rtl') !== (design.body.direction === 'rtl')) out = mirrorDesign(out);
   // The email's format locale is for its main language; another language version uses its own (de-CH stays for de, en-GB doesn't carry to de).
   const langOf = (x: string) => x.split(/[-_]/)[0].toLowerCase();
   const f = out.body.formats;
   const formats = f?.locale && langOf(f.locale) !== langOf(language) ? { ...f, locale: undefined } : f;
   return { ...out, body: { ...out.body, lang: language, direction, ...(formats ? { formats } : {}) } };
+}
+
+/**
+ * The design mirrored for the other reading direction: left and right
+ * alignments swap, and four-side paddings ("8px 24px 8px 0") swap their
+ * left and right sides. Column order is left to the renderer, which lays
+ * columns out right to left for right-to-left emails.
+ */
+export function mirrorDesign(design: EmailDesign): EmailDesign {
+  const swap = (v: unknown) => (v === 'left' ? 'right' : v === 'right' ? 'left' : v);
+  const pad = (v: unknown) => {
+    if (typeof v !== 'string') return v;
+    const parts = v.trim().split(/\s+/);
+    return parts.length === 4 ? [parts[0], parts[3], parts[2], parts[1]].join(' ') : v;
+  };
+  const props = <T extends object>(p: T): T => {
+    const out = { ...p } as Record<string, unknown>;
+    for (const [k, v] of Object.entries(out)) {
+      if (k === 'align' || /Align$/.test(k)) out[k] = swap(v);
+      else if (k === 'padding' || /Padding$/.test(k)) out[k] = pad(v);
+      else if (k === 'columns' && Array.isArray(v)) out[k] = v.map((c) => (c && typeof c === 'object' && !Array.isArray(c) ? props(c as object) : c));
+    }
+    return out as T;
+  };
+  return {
+    ...design,
+    rows: design.rows.map((r) => ({
+      ...r,
+      props: props(r.props),
+      columns: r.columns.map((c) => ({ ...c, ...(c.props ? { props: props(c.props) } : {}), blocks: c.blocks.map((b) => ({ ...b, props: props(b.props as object) }) as typeof b) })),
+    })),
+  };
 }
 
 /** A file for a translator or translation service: each field's source and the current translation. */

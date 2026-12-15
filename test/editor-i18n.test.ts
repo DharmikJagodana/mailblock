@@ -44,3 +44,14 @@ describe('editor locale', () => {
     expect(resolveConfig({ dir: 'rtl' }).dir).toBe('rtl');
   });
 });
+
+describe('the editor follows the browser language', () => {
+  it('picks the first browser language it has a translation for', async () => {
+    const { browserLocale } = await import('../src/editor/i18n');
+    expect(browserLocale([], ['ja-JP', 'de-AT', 'en'])).toBe('de-AT');
+    expect(browserLocale([], ['ar-AE'])).toBe('ar-AE');
+    expect(browserLocale([], ['ja-JP', 'ko'])).toBe('en');
+    expect(browserLocale(['pt-BR'], ['pt-BR', 'en'])).toBe('pt-BR');
+    expect(browserLocale([], [])).toBe('en');
+  });
+});

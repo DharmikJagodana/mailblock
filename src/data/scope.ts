@@ -376,7 +376,20 @@ export function tagValue(scope: Scope, path: string, filterPart: string | undefi
  * Values are HTML-escaped unless `rich` (then fields use their display style).
  * Tags may carry filters: {{item.due | date: "long"}}, {{item.amount | currency: "EUR"}}.
  */
-export function replaceTokens(html: string, scope: Scope | null, opts: { rich?: boolean; inAttribute?: boolean } = {}): string {
+const RTL_CHAR = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+const LTR_CHAR = /[A-Za-z\u00C0-\u024F\u0370-\u052F\u0E00-\u0E7F\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/;
+
+/**
+ * A value set apart from the text around it, for right-to-left emails: Latin
+ * names, dates and ranges ("5 Jan – 31 Mar 2027") would otherwise have their
+ * parts reordered by the Arabic or Hebrew around them. dir on a span is read
+ * by every client, Outlook included.
+ */
+export function isolateLtr(html: string, text: string): string {
+  return LTR_CHAR.test(text) && !RTL_CHAR.test(text) ? `<span dir="ltr">${html}</span>` : html;
+}
+
+export function replaceTokens(html: string, scope: Scope | null, opts: { rich?: boolean; inAttribute?: boolean; isolate?: boolean } = {}): string {
   if (!scope) return html;
   return html.replace(mergeTagRe(), (whole, path: string, filterPart: string) => {
     if (!isOwnToken(scope, path)) return whole;
@@ -387,7 +400,8 @@ export function replaceTokens(html: string, scope: Scope | null, opts: { rich?: 
       return fv ? escapeHtml(fv.url ?? fv.email ?? fv.text ?? '') : '';
     }
     const v = tagValue(scope, path, fp, { rich: opts.rich && !opts.inAttribute });
-    return v.html ?? escapeHtml(v.text);
+    const out = v.html ?? escapeHtml(v.text);
+    return opts.isolate && !opts.inAttribute && out ? isolateLtr(out, v.text) : out;
   });
 }
 
