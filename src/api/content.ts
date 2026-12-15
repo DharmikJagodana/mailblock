@@ -12,6 +12,7 @@ import { safeUrl } from '../data/format';
 import { sanitizeRichText } from '../render/sanitize';
 import type { Block, BlockType, EmailDesign } from '../schema/types';
 import { MailblocksError } from './functions';
+import { BLOCK_NAMES, text, type Text } from '../text';
 
 /** One writable piece of content. */
 export interface ContentField {
@@ -23,6 +24,8 @@ export interface ContentField {
   kind: 'text' | 'richText' | 'url' | 'imageUrl' | 'list' | 'table' | 'dateTime' | 'values';
   /** Where it sits, for a writer: "Row 2 (Hero) › column 1 › heading (h1)". */
   where: string;
+  /** The same place as a translatable template, for the editor. */
+  whereText?: Text;
   /** Suggested limit in characters (plain text). */
   maxLength?: number;
   required?: boolean;
@@ -84,6 +87,12 @@ const KIND_SCHEMA: Record<ContentField['kind'], () => z.ZodTypeAny> = {
   values: () => z.record(z.string(), z.unknown()),
 };
 
+function blockText(b: Block): Text {
+  if (b.type === 'heading') return text('Heading (H{level})', { level: b.props.level });
+  if (b.type === 'custom') return text('Custom block "{kind}"', { kind: b.props.kind });
+  return text(BLOCK_NAMES[b.type] ?? b.type);
+}
+
 function blockLabel(b: Block): string {
   if (b.type === 'heading') return `heading (h${b.props.level})`;
   if (b.type === 'custom') return `custom block "${b.props.kind}"`;
@@ -93,11 +102,15 @@ function blockLabel(b: Block): string {
 /** Every writable piece of content in the design, in reading order. */
 export function contentFields(design: EmailDesign): ContentField[] {
   const out: ContentField[] = [
-    { key: 'email.subject', prop: 'subject', kind: 'text', where: 'Email', maxLength: 60, required: true, hint: 'Subject line. Under 60 characters; the main benefit first.', value: (design.meta?.subject as string) ?? '' },
-    { key: 'email.preheader', prop: 'preheader', kind: 'text', where: 'Email', maxLength: 100, hint: 'Inbox preview text after the subject. Adds to it; does not repeat it.', value: design.body.preheader },
+    { key: 'email.subject', prop: 'subject', kind: 'text', where: 'Email', whereText: text('Subject'), maxLength: 60, required: true, hint: 'Subject line. Under 60 characters; the main benefit first.', value: (design.meta?.subject as string) ?? '' },
+    { key: 'email.preheader', prop: 'preheader', kind: 'text', where: 'Email', whereText: text('Preheader'), maxLength: 100, hint: 'Inbox preview text after the subject. Adds to it; does not repeat it.', value: design.body.preheader },
   ];
   design.rows.forEach((row, ri) => {
     if (row.component) return; // Linked components are written through their slots (setComponentOverrides).
+    const groupName = row.group ? (design.groups?.[row.group]?.name ?? row.group) : '';
+    let rowText = row.name ? text('Row {n} ({name})', { n: ri + 1, name: row.name }) : text('Row {n}', { n: ri + 1 });
+    if (row.group) rowText = text('{row} in group "{group}"', { row: rowText, group: groupName });
+    if (row.repeat) rowText = text('{row}, repeats per item', { row: rowText });
     const rowName = `Row ${ri + 1}${row.name ? ` (${row.name})` : ''}${row.group ? ` in group "${design.groups?.[row.group]?.name ?? row.group}"` : ''}${row.repeat ? ', repeats per item' : ''}`;
     row.columns.forEach((col, ci) => {
       col.blocks.forEach((b) => {
@@ -111,6 +124,7 @@ export function contentFields(design: EmailDesign): ContentField[] {
             prop: c.prop,
             kind: c.kind,
             where: `${rowName} › column ${ci + 1} › ${blockLabel(b)}`,
+            whereText: text('{row} › column {column} › {block}', { row: rowText, column: ci + 1, block: blockText(b) }),
             ...(c.maxLength ? { maxLength: c.maxLength } : {}),
             ...(c.required ? { required: true } : {}),
             hint: c.hint,

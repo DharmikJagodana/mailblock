@@ -8,6 +8,7 @@
  * The default language is body.lang (or "en"). Render a language with
  * renderEmail(design, { language: 'de' }) or localizeDesign(design, 'de').
  */
+import type { Text } from '../text';
 import type { EmailDesign, LanguageVersion } from '../schema/types';
 import { contentFields, setContent, type ContentField } from './content';
 import { MailblocksError } from './functions';
@@ -171,7 +172,11 @@ export function localizeDesign(design: EmailDesign, language?: string | null): E
     }
   }
   const direction = v.direction ?? (isRtlLanguage(language) ? 'rtl' : design.body.direction);
-  return { ...out, body: { ...out.body, lang: language, direction } };
+  // The email's format locale is for its main language; another language version uses its own (de-CH stays for de, en-GB doesn't carry to de).
+  const langOf = (x: string) => x.split(/[-_]/)[0].toLowerCase();
+  const f = out.body.formats;
+  const formats = f?.locale && langOf(f.locale) !== langOf(language) ? { ...f, locale: undefined } : f;
+  return { ...out, body: { ...out.body, lang: language, direction, ...(formats ? { formats } : {}) } };
 }
 
 /** A file for a translator or translation service: each field's source and the current translation. */
@@ -180,7 +185,7 @@ export interface TranslationFile {
   version: 1;
   sourceLanguage: string;
   language: string;
-  fields: { key: string; where: string; hint: string; maxLength?: number; source: unknown; text: unknown; state: TranslationState }[];
+  fields: { key: string; where: string; whereText?: Text; hint: string; maxLength?: number; source: unknown; text: unknown; state: TranslationState }[];
 }
 
 export function exportTranslations(design: EmailDesign, input: { language: string; onlyMissing?: boolean }): TranslationFile {
@@ -192,7 +197,7 @@ export function exportTranslations(design: EmailDesign, input: { language: strin
     language: input.language,
     fields: s.fields
       .filter((f) => !empty(f.source) && (!input.onlyMissing || f.state !== 'done'))
-      .map((f) => ({ key: f.key, where: f.where, hint: f.hint, ...(f.maxLength ? { maxLength: f.maxLength } : {}), source: f.source, text: f.text ?? null, state: f.state })),
+      .map((f) => ({ key: f.key, where: f.where, ...(f.whereText ? { whereText: f.whereText } : {}), hint: f.hint, ...(f.maxLength ? { maxLength: f.maxLength } : {}), source: f.source, text: f.text ?? null, state: f.state })),
   };
 }
 

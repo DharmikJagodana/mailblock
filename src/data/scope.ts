@@ -4,7 +4,9 @@
  * sources, filters, sorting and display conditions.
  */
 import type { Condition, ConditionRule, DataSource, SortSpec } from '../schema/types';
-import { escapeHtml, formatValue, FormatContext } from './format';
+import { contextLocale, escapeHtml, formatValue, FormatContext, formatDate, valueDate } from './format';
+import { formatNumberIn, type NumberSpec } from './dates';
+import { mergeTagRe, parseFilters, isFormatFilter, type TagFilter } from './filters';
 import type { DataItem, FieldValue, RenderData } from './types';
 
 export interface Scope {
@@ -28,7 +30,8 @@ export function childScope(parent: Scope, item: DataItem, index: number): Scope 
 }
 
 export function formatContext(scope: Scope): FormatContext {
-  return { locale: scope.root.locale, timezone: scope.root.timezone, dateFormat: scope.root.dateFormat };
+  const r = scope.root;
+  return { locale: r.locale, timezone: r.timezone, calendar: r.calendar, numbering: r.numbering, dateFormat: r.dateFormat, currency: r.currency };
 }
 
 const text = (id: string, t: unknown, type = 'text'): FieldValue => ({ id, type, text: t == null ? '' : String(t) });
@@ -250,7 +253,6 @@ export function repeatItems(
   return { items, total };
 }
 
-const TOKEN = /\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/g;
 const BUILTIN_TOKENS = new Set(['index', 'count', 'total', 'name']);
 
 /** True when a merge tag belongs to us (item prefixes, globals, parent, index...). */
@@ -262,29 +264,140 @@ export function isOwnToken(scope: Scope, path: string): boolean {
   return dot > 0 && !!scope.root.globals?.[path.slice(0, dot)];
 }
 
+function numberOf(fv: FieldValue): number | null {
+  if (typeof fv.number === 'number' && isFinite(fv.number)) return fv.number;
+  if (typeof fv.percent === 'number') return fv.percent;
+  if (typeof fv.rating === 'number') return fv.rating;
+  const t = String(fv.text ?? '').trim();
+  if (!t) return null;
+  const n = parseFloat(t.replace(/[^0-9.\-]/g, ''));
+  return isFinite(n) ? n : null;
+}
+
+function dateOf(fv: FieldValue): { date: Date; hasTime: boolean } | null {
+  const v = valueDate(fv);
+  if (v) return v;
+  const t = String(fv.text ?? '').trim();
+  if (!t || /^\d+(\.\d+)?$/.test(t)) return null;
+  const d = new Date(t);
+  return isNaN(d.getTime()) ? null : { date: d, hasTime: /\d:\d/.test(t) };
+}
+
+const intArg = (a: string | undefined) => (a !== undefined && /^\d+$/.test(a.trim()) ? Math.min(20, parseInt(a, 10)) : undefined);
+
+/** One date or number filter on a value; null when the value isn't a date or number. */
+function formatWith(fv: FieldValue, f: TagFilter, ctx: FormatContext): string | null {
+  const locale = contextLocale(ctx);
+  if (f.name === 'date') {
+    const v = dateOf(fv);
+    if (!v) return null;
+    const tz = v.hasTime ? f.args[1] || ctx.timezone : 'UTC';
+    return formatDate(v.date, f.args[0] || ctx.dateFormat || 'medium', tz, locale, ctx.now);
+  }
+  const n = numberOf(fv);
+  if (n === null) return null;
+  const [a0, a1] = f.args;
+  let spec: NumberSpec;
+  switch (f.name) {
+    case 'number':
+      spec = { style: 'number', decimals: intArg(a0) ?? (Number.isInteger(n) ? 0 : 2) };
+      break;
+    case 'currency':
+    case 'accounting': {
+      const code = a0 && !/^\d+$/.test(a0) ? a0 : ctx.currency;
+      spec = { style: f.name, currency: code || 'USD', decimals: intArg(/^\d+$/.test(a0 ?? '') ? a0 : a1) };
+      break;
+    }
+    case 'percent':
+      spec = { style: 'percent', decimals: intArg(a0) };
+      break;
+    case 'compact':
+      spec = { style: 'compact', decimals: intArg(a0) };
+      break;
+    case 'unit':
+      spec = { style: 'unit', unit: a0 || undefined, unitDisplay: a1 === 'long' || a1 === 'narrow' ? a1 : 'short' };
+      break;
+    default:
+      return null;
+  }
+  return formatNumberIn(n, spec, locale);
+}
+
+function caseOf(s: string, name: string, locale: string): string {
+  try {
+    if (name === 'upper') return s.toLocaleUpperCase(locale.split('-u-')[0]);
+    if (name === 'lower') return s.toLocaleLowerCase(locale.split('-u-')[0]);
+    if (name === 'capitalize') return s.charAt(0).toLocaleUpperCase(locale.split('-u-')[0]) + s.slice(1);
+  } catch {
+    /* bad locale: fall through */
+  }
+  return name === 'upper' ? s.toUpperCase() : name === 'lower' ? s.toLowerCase() : name === 'capitalize' ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
+/**
+ * A merge tag's value with its filters applied ({{item.due | date: "long"}}).
+ * Returns HTML when `rich` and no filter changes the text; otherwise plain text
+ * in `text` (the caller escapes it).
+ */
+export function tagValue(scope: Scope, path: string, filterPart: string | undefined, opts: { rich?: boolean } = {}): { text: string; html?: string } {
+  const filters = parseFilters(filterPart);
+  const fv = resolvePath(scope, path);
+  const ctx = formatContext(scope);
+  const dflt = filters.find((f) => f.name === 'default');
+  let text = '';
+  let html: string | undefined;
+  if (fv) {
+    const fmt = filters.find(isFormatFilter);
+    const formatted = fmt ? formatWith(fv, fmt, ctx) : null;
+    if (formatted !== null) text = formatted;
+    else {
+      const f = formatValue(fv, 'auto', {}, ctx);
+      text = f.text;
+      if (opts.rich) html = f.html;
+    }
+  }
+  if (!text.trim() && dflt) {
+    text = dflt.args[0] ?? '';
+    html = undefined;
+  }
+  const locale = contextLocale(ctx);
+  for (const f of filters) {
+    if (f.name === 'upper' || f.name === 'lower' || f.name === 'capitalize') {
+      text = caseOf(text, f.name, locale);
+      html = undefined;
+    }
+  }
+  return { text, html };
+}
+
 /**
  * Replace merge tags in an HTML string. Only our namespaces are resolved; any
  * other token (e.g. {{unsubscribe_link}}) is left for the send pipeline.
  * Values are HTML-escaped unless `rich` (then fields use their display style).
+ * Tags may carry filters: {{item.due | date: "long"}}, {{item.amount | currency: "EUR"}}.
  */
 export function replaceTokens(html: string, scope: Scope | null, opts: { rich?: boolean; inAttribute?: boolean } = {}): string {
   if (!scope) return html;
-  return html.replace(TOKEN, (whole, path: string) => {
+  return html.replace(mergeTagRe(), (whole, path: string, filterPart: string) => {
     if (!isOwnToken(scope, path)) return whole;
-    const fv = resolvePath(scope, path);
-    if (!fv) return '';
-    if (opts.inAttribute) return escapeHtml(fv.url ?? fv.email ?? fv.text ?? '');
-    const f = formatValue(fv, 'auto', {}, formatContext(scope));
-    return opts.rich ? f.html : escapeHtml(f.text);
+    // HTML in a text block escapes quotes in filter arguments.
+    const fp = filterPart ? decodeQuotes(filterPart) : filterPart;
+    if (opts.inAttribute && !fp?.trim()) {
+      const fv = resolvePath(scope, path);
+      return fv ? escapeHtml(fv.url ?? fv.email ?? fv.text ?? '') : '';
+    }
+    const v = tagValue(scope, path, fp, { rich: opts.rich && !opts.inAttribute });
+    return v.html ?? escapeHtml(v.text);
   });
 }
 
 /** Plain-text replacement (subject lines, preheader). */
 export function replaceTokensText(s: string, scope: Scope | null): string {
   if (!scope) return s;
-  return s.replace(TOKEN, (whole, path: string) => {
+  return s.replace(mergeTagRe(), (whole, path: string, filterPart: string) => {
     if (!isOwnToken(scope, path)) return whole;
-    const fv = resolvePath(scope, path);
-    return fv ? formatValue(fv, 'auto', {}, formatContext(scope)).text : '';
+    return tagValue(scope, path, filterPart).text;
   });
 }
+
+const decodeQuotes = (s: string) => s.replace(/&quot;|&#34;/g, '"').replace(/&#39;|&apos;/g, "'");

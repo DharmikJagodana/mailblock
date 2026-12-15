@@ -24,6 +24,8 @@ const data: RenderData = {
 };
 ```
 
+`locale` and `timezone` format the dates and numbers; a `recipient` object (`{ locale, timezone, calendar, numbering, currency, dateFormat, language }`) does the same for one reader and also picks their language version. See [Dates, numbers and locales](./formats).
+
 Field types: `text`, `long_text`, `rich_text`, `number`, `status`, `date`, `datetime`, `date_range`, `time`, `boolean`, `rating`, `progress`, `breakdown`, `email`, `phone`, `link`, `location`, `country`, `color`, `id`, `audit`, `duration`, `people`, `tags`, `files`, `relation`, `lookup`. Each type has a default display (coloured label, chips, stars, progress bar, formatted number or date), which a block can override.
 
 A repeater or repeated row loops over one source:

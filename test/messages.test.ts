@@ -1,30 +1,14 @@
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EDITOR_MESSAGES } from '../src/editor/messages';
 import { createTranslator } from '../src/editor/config';
+import { collectKeys } from './ui-text';
 
 const dir = join(__dirname, '../src/editor');
 
-/** Every English string the editor passes through t(): t('…') calls and the text props of Field, Section, Toggle, Select and Segmented. */
-function extract(): string[] {
-  const out = new Set<string>();
-  const str = String.raw`'((?:[^'\\]|\\.)*)'`;
-  const patterns = [
-    new RegExp(String.raw`(?<![\w.])t\(\s*` + str, 'g'),
-    new RegExp(String.raw`<(?:Field|Section|Toggle)[^>]*?\b(?:label|title|hint)="([^"]+)"`, 'g'),
-    new RegExp(String.raw`<(?:Field|Section|Toggle)[^>]*?\bhint="([^"]+)"`, 'g'),
-    new RegExp(String.raw`\b(?:label|title): ` + str, 'g'),
-  ];
-  for (const f of readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && f !== 'messages.ts')) {
-    const src = readFileSync(join(dir, f), 'utf8');
-    for (const re of patterns) for (const m of src.matchAll(re)) out.add(m[1].replace(/\\'/g, "'"));
-  }
-  return [...out].filter((s) => /[A-Za-z]/.test(s)).sort();
-}
-
 describe('editor messages', () => {
   it('EDITOR_MESSAGES lists every translatable string', () => {
-    const want = extract();
+    const want = collectKeys();
     if (process.env.UPDATE_MESSAGES) {
       writeFileSync(
         join(dir, 'messages.ts'),

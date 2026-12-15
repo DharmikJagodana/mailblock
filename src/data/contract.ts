@@ -11,6 +11,11 @@ import type { Block, Condition, DataSource, EmailDesign, Row } from '../schema/t
 import type { DataItem, DataSchema, FieldDef, FieldValue, RenderData } from './types';
 import { fromPlainData, isRenderData, type PlainData } from './plain';
 import { listItems, resolvePath, rootScope } from './scope';
+import { MERGE_TAG } from './filters';
+import { BLOCK_NAMES, english, text as tx, type Text } from '../text';
+
+/** A place in the design: plain English for APIs, and a template the editor translates. */
+type Where = { s: string; t: Text };
 
 export type ContractUse = 'text' | 'link' | 'image' | 'field' | 'list' | 'condition' | 'date';
 
@@ -22,7 +27,7 @@ export interface ContractField {
   /** Must have a value for the email to read right. Fields only used in conditions, or with a fallback, are optional. */
   required: boolean;
   /** Where the template uses it. */
-  usedIn: { nodeId?: string; where: string; as: ContractUse }[];
+  usedIn: { nodeId?: string; where: string; whereText?: Text; as: ContractUse }[];
   description?: string;
   example?: string;
   /** For list entries: the list it belongs to ("item.children[]"). */
@@ -41,7 +46,7 @@ export interface ContractOptions {
   knownTags?: string[];
 }
 
-const TAG = /\{\{\s*([a-zA-Z_][\w.\-]*)\s*\}\}/g;
+const TAG = MERGE_TAG;
 const LOOP_VARS = new Set(['index', 'count', 'total']);
 
 /** The list path for a repeat source, relative to the scope it sits in. */
@@ -83,10 +88,10 @@ export function dataContract(design: EmailDesign, opts: ContractOptions = {}): D
   const byPath = new Map<string, ContractField>();
   const lists = new Map<string, DataSource>();
 
-  const add = (path: string, as: ContractUse, where: string, nodeId: string | undefined, required: boolean, list?: string) => {
+  const add = (path: string, as: ContractUse, where: Where, nodeId: string | undefined, required: boolean, list?: string) => {
     const f = byPath.get(path) ?? { path, type: 'unknown', required: false, usedIn: [], ...(list ? { list } : {}) };
     f.required = f.required || required;
-    if (!f.usedIn.some((u) => u.nodeId === nodeId && u.as === as)) f.usedIn.push({ ...(nodeId ? { nodeId } : {}), where, as });
+    if (!f.usedIn.some((u) => u.nodeId === nodeId && u.as === as)) f.usedIn.push({ ...(nodeId ? { nodeId } : {}), where: where.s, whereText: where.t, as });
     byPath.set(path, f);
   };
 
@@ -105,28 +110,29 @@ export function dataContract(design: EmailDesign, opts: ContractOptions = {}): D
     return p; // globals: company.name
   };
 
-  const scanText = (text: unknown, as: ContractUse, where: string, nodeId: string | undefined, scopes: string[]) => {
+  const scanText = (text: unknown, as: ContractUse, where: Where, nodeId: string | undefined, scopes: string[]) => {
     if (typeof text !== 'string') return;
     for (const m of text.matchAll(TAG)) {
       const p = toPath(m[1], scopes);
-      if (p) add(p, as, where, nodeId, true, scopes.length > 1 && p.startsWith(scopes[scopes.length - 1] + '.') ? scopes[scopes.length - 1] : undefined);
+      // A tag with a default ({{item.first_name | default: "there"}}) can be missing.
+      if (p) add(p, as, where, nodeId, !/\|\s*default\b/.test(m[2] ?? ''), scopes.length > 1 && p.startsWith(scopes[scopes.length - 1] + '.') ? scopes[scopes.length - 1] : undefined);
     }
   };
-  const scanCondition = (c: Condition | null | undefined, where: string, nodeId: string | undefined, scopes: string[]) => {
+  const scanCondition = (c: Condition | null | undefined, where: Where, nodeId: string | undefined, scopes: string[]) => {
     for (const r of c?.rules ?? []) {
       const p = toPath(r.path.includes('.') || scopes.length > 1 ? r.path : `${prefix}.${r.path}`, scopes);
       if (p) add(p, 'condition', where, nodeId, false);
     }
   };
-  const enterList = (src: DataSource, scopes: string[], where: string, nodeId: string, required: boolean) => {
+  const enterList = (src: DataSource, scopes: string[], where: Where, nodeId: string, required: boolean) => {
     const list = sourcePath(scopes[scopes.length - 1], src);
     lists.set(list, src);
     add(list, 'list', where, nodeId, required);
     return [...scopes, list];
   };
 
-  const scanBlock = (b: Block, where: string, scopes: string[]) => {
-    const w = `${where} › ${b.type}`;
+  const scanBlock = (b: Block, where: Where, scopes: string[]) => {
+    const w: Where = { s: `${where.s} › ${b.type}`, t: tx('{where} › {block}', { where: where.t, block: tx(BLOCK_NAMES[b.type] ?? b.type) }) };
     scanCondition(b.condition, w, b.id, scopes);
     const props = b.props as unknown as Record<string, unknown>;
     switch (b.type) {
@@ -165,16 +171,16 @@ export function dataContract(design: EmailDesign, opts: ContractOptions = {}): D
     }
   };
 
-  scanText(design.meta?.subject, 'text', 'Subject', undefined, ['item']);
-  scanText(design.body.preheader, 'text', 'Preheader', undefined, ['item']);
+  scanText(design.meta?.subject, 'text', { s: 'Subject', t: tx('Subject') }, undefined, ['item']);
+  scanText(design.body.preheader, 'text', { s: 'Preheader', t: tx('Preheader') }, undefined, ['item']);
   const groupScopes = new Map<string, string[]>();
   design.rows.forEach((row: Row, ri) => {
     if (row.component) return;
-    const where = `Row ${ri + 1}${row.name ? ` (${row.name})` : ''}`;
+    const where: Where = { s: `Row ${ri + 1}${row.name ? ` (${row.name})` : ''}`, t: row.name ? tx('Row {n} ({name})', { n: ri + 1, name: row.name }) : tx('Row {n}', { n: ri + 1 }) };
     let scopes = ['item'];
     const g = row.group ? design.groups?.[row.group] : null;
     if (g?.repeat) {
-      if (!groupScopes.has(g.id)) groupScopes.set(g.id, enterList(g.repeat.source, scopes, `Group "${g.name ?? g.id}"`, g.id, true));
+      if (!groupScopes.has(g.id)) groupScopes.set(g.id, enterList(g.repeat.source, scopes, { s: `Group "${g.name ?? g.id}"`, t: tx('Group "{name}"', { name: g.name ?? g.id }) }, g.id, true));
       scopes = groupScopes.get(g.id)!;
     }
     scanCondition(row.condition, where, row.id, scopes);
@@ -300,6 +306,8 @@ export interface DataIssue {
   path: string;
   level: 'error' | 'warning';
   message: string;
+  /** The message as a translatable template. */
+  text?: Text;
 }
 
 const isEmptyValue = (fv: FieldValue | undefined) => !fv || (!String(fv.text ?? '').trim() && !fv.people?.length && !fv.files?.length && !fv.tags?.length && fv.number === undefined && fv.date === undefined);
@@ -320,12 +328,12 @@ function looksLikeEmail(v: string): boolean {
   return dot > 0 && dot < parts[1].length - 1;
 }
 
-function typeProblem(type: string, fv: FieldValue): string | null {
+function typeProblem(type: string, fv: FieldValue, path: string): Text | null {
   const t = String(fv.text ?? '').trim();
   if (!t) return null;
-  if (['number', 'rating', 'progress'].includes(type) && fv.number === undefined && !/^-?[\d.,\s]+%?$/.test(t)) return `should be a number, got "${t}"`;
-  if (type === 'date' && !fv.date && isNaN(Date.parse(t))) return `should be a date, got "${t}"`;
-  if (type === 'email' && !looksLikeEmail(fv.email ?? t)) return `should be an email address, got "${t}"`;
+  if (['number', 'rating', 'progress'].includes(type) && fv.number === undefined && !/^-?[\d.,\s]+%?$/.test(t)) return tx('{path} should be a number, got "{value}".', { path, value: t });
+  if (type === 'date' && !fv.date && isNaN(Date.parse(t))) return tx('{path} should be a date, got "{value}".', { path, value: t });
+  if (type === 'email' && !looksLikeEmail(fv.email ?? t)) return tx('{path} should be an email address, got "{value}".', { path, value: t });
   return null;
 }
 
@@ -341,16 +349,17 @@ export function validateData(design: EmailDesign, data: RenderData | PlainData, 
   const prefix = opts.tokenPrefix || 'item';
   const scope = rootScope({ ...rd, itemPrefixes: rd.itemPrefixes ?? [prefix] });
   const issues: DataIssue[] = [];
+  const push = (path: string, level: DataIssue['level'], t: Text) => issues.push({ path, level, message: english(t), text: t });
   const listFields = new Map<string, ContractField[]>();
   for (const f of contract.fields) if (f.list && !f.path.endsWith('[]')) listFields.set(f.list, [...(listFields.get(f.list) ?? []), f]);
 
   const check = (f: ContractField, fv: FieldValue | undefined, label: string) => {
     if (isEmptyValue(fv)) {
-      if (f.required) issues.push({ path: label, level: 'error', message: `${label} is missing or empty${f.usedIn[0] ? ` (used in ${f.usedIn[0].where})` : ''}.` });
+      if (f.required) push(label, 'error', f.usedIn[0] ? tx('{path} is missing or empty (used in {where}).', { path: label, where: f.usedIn[0].whereText ?? f.usedIn[0].where }) : tx('{path} is missing or empty.', { path: label }));
       return;
     }
-    const p = typeProblem(f.type, fv!);
-    if (p) issues.push({ path: label, level: 'warning', message: `${label} ${p}.` });
+    const p = typeProblem(f.type, fv!, label);
+    if (p) push(label, 'warning', p);
   };
 
   const walkList = (listPath: string, items: DataItem[], label: string) => {
@@ -380,7 +389,7 @@ export function validateData(design: EmailDesign, data: RenderData | PlainData, 
       const m = /^item\.([^.[\]]+)\[\]$/.exec(f.path);
       if (!m) continue;
       const items = listOf(rd.item, undefined, m[1]);
-      if (!items.length && f.required) issues.push({ path: f.path, level: 'error', message: `${f.path.slice(0, -2)} has no entries${f.usedIn[0] ? ` (used in ${f.usedIn[0].where})` : ''}.` });
+      if (!items.length && f.required) push(f.path, 'error', f.usedIn[0] ? tx('{list} has no entries (used in {where}).', { list: f.path.slice(0, -2), where: f.usedIn[0].whereText ?? f.usedIn[0].where }) : tx('{list} has no entries.', { list: f.path.slice(0, -2) }));
       walkList(f.path, items, f.path.slice(0, -2));
       continue;
     }

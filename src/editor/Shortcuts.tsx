@@ -9,6 +9,9 @@ export interface ShortcutGroup {
   items: { keys: string[][]; label: string }[];
 }
 
+/** Key names that some keyboards print differently (Strg, Umschalt, Entf…). */
+const KEY_LABELS: Record<string, string> = { Ctrl: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Esc: 'Esc', Tab: 'Tab', Enter: 'Enter', Delete: 'Delete' };
+
 /** The editor's shortcuts. Each entry lists alternatives; each alternative is the keys pressed together. */
 export function editorShortcuts(mac = isMac()): ShortcutGroup[] {
   const mod = mac ? '⌘' : 'Ctrl';
@@ -89,7 +92,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
                           {combo.map((k, j) => (
                             <React.Fragment key={j}>
                               {j > 0 && <span aria-hidden="true">+</span>}
-                              <kbd>{k}</kbd>
+                              <kbd>{KEY_LABELS[k] ? t(KEY_LABELS[k]) : k}</kbd>
                             </React.Fragment>
                           ))}
                         </React.Fragment>

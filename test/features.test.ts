@@ -102,7 +102,7 @@ describe('quality check', () => {
     const vague = createBlock('text', { html: '<p><a href="https://x.test">click here</a></p>' });
     const d = createDesign([createRow([1], [[img, deco, h1, h3, vague]]), createRow([1])]);
     const issues = checkDesign(d);
-    expect(issues.find((i) => i.code === 'image-alt' && i.nodeId === img.id)?.fix).toEqual({ label: 'Mark as decorative', patch: { decorative: true } });
+    expect(issues.find((i) => i.code === 'image-alt' && i.nodeId === img.id)?.fix).toMatchObject({ label: 'Mark as decorative', labelText: { key: 'Mark as decorative' }, patch: { decorative: true } });
     expect(issues.some((i) => i.code === 'image-alt' && i.nodeId === deco.id)).toBe(false);
     expect(issues.find((i) => i.code === 'heading-order')?.fix?.patch).toEqual({ level: 2 });
     expect(issues.find((i) => i.code === 'empty-row')?.fix?.remove).toBe(true);

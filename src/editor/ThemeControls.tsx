@@ -20,21 +20,21 @@ export function ThemeSection() {
   const [note, setNote] = React.useState('');
   if (!themes && !theme) return null;
   const versionOptions = [
-    { value: 'latest', label: `Latest${info ? ` (v${info.latestVersion})` : ''}` },
-    ...Object.entries(info?.tags ?? {}).map(([t, n]) => ({ value: t, label: `${t} (v${n})` })),
-    ...(versions.data ?? []).map((v) => ({ value: `v${v.version}`, label: `v${v.version}${v.note ? ` · ${v.note}` : ''}` })),
+    { value: 'latest', label: info ? t('Latest (v{v})', { v: info.latestVersion }) : t('Latest'), raw: true },
+    ...Object.entries(info?.tags ?? {}).map(([t, n]) => ({ value: t, label: `${t} (v${n})`, raw: true })),
+    ...(versions.data ?? []).map((v) => ({ value: `v${v.version}`, label: `v${v.version}${v.note ? ` · ${v.note}` : ''}`, raw: true })),
   ];
   const overrides = ref?.overrides?.color ?? {};
   const tokenColor = (name: string) => (theme ? String(theme.tokens.color[name] ?? '') : '');
   const setColor = (name: string, value: string) => update((d) => setThemeOverrides(d, { overrides: { color: { [name]: value || null } } }).design, `theme-${name}`);
   return (
-    <Section title={t('Theme')}>
+    <Section title="Theme">
       {themes && (
         <Field label="Theme" hint="Colours, fonts and spacing come from the theme unless a part sets its own.">
           <Select
             value={ref?.themeId ?? ''}
             onChange={(id) => update((d) => setTheme(d, id ? { themeId: id, version: 'latest' } : null).design)}
-            options={[{ value: '', label: 'No theme' }, ...(list.data ?? []).map((t) => ({ value: t.id, label: t.name }))]}
+            options={[{ value: '', label: 'No theme' }, ...(list.data ?? []).map((t) => ({ value: t.id, label: t.name, raw: true }))]}
           />
         </Field>
       )}
@@ -86,16 +86,16 @@ export function StyleSection({ target }: { target: Node }) {
   const id = target.node.id;
   const variant = target.node.variant ?? '';
   const surface = target.kind === 'block' ? null : ((target.node as Row).surface ?? '');
-  const implicit = target.kind === 'block' && target.node.type === 'heading' ? `h${target.node.props.level}` : 'theme default';
+  const implicit = target.kind === 'block' && target.node.type === 'heading' ? `h${target.node.props.level}` : t('theme default');
   if (!variants.length && target.kind === 'block' && target.node.type !== 'heading') {
     return (
-      <Section title={t('Theme style')}>
+      <Section title="Theme style">
         <ResetButton id={id} />
       </Section>
     );
   }
   return (
-    <Section title={t('Theme style')}>
+    <Section title="Theme style">
       {variants.length > 0 && (
         <Field label="Variant" hint="A style preset from the theme. Changing the theme restyles every part that uses it.">
           <Select
@@ -108,7 +108,7 @@ export function StyleSection({ target }: { target: Node }) {
                 return keys.length ? resetStyle(next, { id, keys }).design : next;
               })
             }
-            options={[{ value: '', label: `None (${implicit})` }, ...variants.map((v) => ({ value: v, label: label(v) }))]}
+            options={[{ value: '', label: t('None ({value})', { value: implicit }), raw: true }, ...variants.map((v) => ({ value: v, label: label(v), raw: true }))]}
           />
         </Field>
       )}

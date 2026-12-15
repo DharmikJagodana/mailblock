@@ -6,6 +6,7 @@
  */
 import { escapeHtml, formatValue } from '../data/format';
 import { listItems } from '../data/scope';
+import { mergeTagRe, parseFilters, type TagFilter } from '../data/filters';
 import type { DataItem, RenderData } from '../data/types';
 import type { Condition, ConditionRule, DataSource, RepeatSpec } from '../schema/types';
 
@@ -46,12 +47,83 @@ export function out(t: TemplateState, v: string, raw = false): string {
   return raw ? `{{{${v}}}}` : `{{${v}}}`;
 }
 
+const STRF: Record<string, string> = {
+  yyyy: '%Y', yy: '%y', MMMM: '%B', MMM: '%b', MM: '%m', M: '%-m', Do: '%-d', dd: '%d', d: '%-d', EEEE: '%A', EEE: '%a',
+  HH: '%H', H: '%-H', hh: '%I', h: '%-I', mm: '%M', ss: '%S', a: '%p', z: '%Z',
+};
+const STRF_STYLES: Record<string, string> = {
+  short: '%-m/%-d/%y', medium: '%b %-d, %Y', long: '%B %-d, %Y', full: '%A, %B %-d, %Y', iso: '%Y-%m-%d',
+  time: '%-I:%M %p', 'short-time': '%-m/%-d/%y, %-I:%M %p', 'medium-time': '%b %-d, %Y, %-I:%M %p',
+  'long-time': '%B %-d, %Y at %-I:%M %p', 'full-time': '%A, %B %-d, %Y at %-I:%M %p',
+  'month-year': '%B %Y', 'day-month': '%-d %B', weekday: '%A', year: '%Y',
+};
+
+/** Our date format ("long", "dd/MM/yyyy") as a strftime string for Liquid's date filter; null when it has none. */
+export function toStrftime(format: string): string | null {
+  const f = format.trim();
+  if (STRF_STYLES[f]) return STRF_STYLES[f];
+  if (f === 'relative') return null;
+  return f.replace(/'[^']*'|''|yyyy|yy|MMMM|MMM|MM|M|Do|dd|d|EEEE|EEE|HH|H|hh|h|mm|ss|a|Q|z/g, (tok) =>
+    tok === "''" ? "'" : tok.startsWith("'") ? tok.slice(1, -1).replace(/%/g, '%%') : STRF[tok] ?? tok
+  );
+}
+
+const lq = (v: string) => JSON.stringify(v);
+
+/** Filters on a tag as Liquid filters, with a warning for any Liquid lacks. */
+function liquidFilters(t: TemplateState, path: string, filters: TagFilter[]): { expr: string; raw: boolean } {
+  let out = '';
+  let raw = false;
+  for (const f of filters) {
+    const [a0, a1] = f.args;
+    switch (f.name) {
+      case 'date': {
+        const s = toStrftime(a0 || 'medium');
+        if (s) {
+          out += ` | date: ${lq(s)}`;
+          raw = true;
+        } else t.warnings.push(`Liquid output: the "relative" date format on {{${path}}} has no Liquid version, so the date shows as it is.`);
+        if (a1) t.warnings.push(`Liquid output: the time zone on {{${path}}} is left out; Liquid formats dates in the platform's time zone.`);
+        break;
+      }
+      case 'number':
+        out += ` | round: ${/^\d+$/.test(a0 ?? '') ? a0 : 0}`;
+        raw = true;
+        break;
+      case 'default':
+        out += ` | default: ${lq(a0 ?? '')}`;
+        break;
+      case 'upper':
+        out += ' | upcase';
+        break;
+      case 'lower':
+        out += ' | downcase';
+        break;
+      case 'capitalize':
+        out += ' | capitalize';
+        break;
+      default:
+        t.warnings.push(`Liquid output: the ${f.name} format on {{${path}}} has no standard Liquid filter, so the value shows as it is.`);
+    }
+  }
+  return { expr: out, raw };
+}
+
 /** Rewrite our merge tags in a string into template variables; other tags are left alone. */
 export function tplTokens(t: TemplateState, s: string): string {
-  return String(s ?? '').replace(/\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/g, (whole, path: string) => {
+  return String(s ?? '').replace(mergeTagRe(), (whole, path: string, filterPart: string) => {
     const ns = path.split('.')[0];
     const ours = path === 'index' || ns === 'parent' || t.prefixes.includes(ns) || t.globals.includes(ns);
-    return ours ? out(t, tplVar(t, path)) : whole;
+    if (!ours) return whole;
+    const filters = parseFilters(filterPart?.replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
+    if (!filters.length) return out(t, tplVar(t, path));
+    const v = tplVar(t, path);
+    if (t.lang === 'liquid') {
+      const f = liquidFilters(t, path, filters);
+      return `{{ ${f.raw ? `${v}_raw` : v}${f.expr} }}`;
+    }
+    t.warnings.push(`Handlebars output: formats on {{${path}}} (${filters.map((f) => f.name).join(', ')}) are left out; the value shows with its default format.`);
+    return out(t, v);
   });
 }
 

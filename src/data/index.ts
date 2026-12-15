@@ -4,3 +4,6 @@ export * from './scope';
 export * from './sample';
 export * from './plain';
 export * from './contract';
+export * from './dates';
+export * from './filters';
+export * from './locale';

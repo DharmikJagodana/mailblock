@@ -5,11 +5,12 @@
  */
 import React from 'react';
 import { useEditor } from './context';
-import { useIcon, useT } from './config';
-import { applyIssueFix, ISSUE_FIELDS } from './QualityPanel';
+import { useIcon, useT, useTx } from './config';
+import { applyIssueFix, ISSUE_FIELD_LABELS } from './QualityPanel';
 
 export function IssueMarker({ nodeId, kind }: { nodeId: string; kind: 'row' | 'block' }) {
   const t = useT();
+  const tx = useTx();
   const icon = useIcon();
   const { issues, openIssue, setOpenIssue, update, select, linked, readOnly } = useEditor();
   const list = issues?.get(nodeId);
@@ -37,15 +38,15 @@ export function IssueMarker({ nodeId, kind }: { nodeId: string; kind: 'row' | 'b
       {open && (
         <div className="mb-issue-pop" role="dialog" aria-label={t('Problems')} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setOpenIssue(null))}>
           {list.map((i, k) => {
-            const field = ISSUE_FIELDS[i.code];
+            const field = ISSUE_FIELD_LABELS[i.code];
             return (
               <div key={k} className={`mb-issue-pop-item is-${i.level}`}>
                 <span className={`mb-issue-icon is-${i.level}`}>{icon(i.level)}</span>
                 <div className="mb-issue-pop-body">
-                  <span>{i.message}</span>
+                  <span>{tx(i.text, i.message)}</span>
                   {!readOnly && (i.fix || field) && (
                     <div className="mb-issue-actions">
-                      {i.fix && <button type="button" className="mb-btn mb-btn-primary" onClick={() => { applyIssueFix(i, update, select); setOpenIssue(null); }}>{t(i.fix.label)}</button>}
+                      {i.fix && <button type="button" className="mb-btn mb-btn-primary" onClick={() => { applyIssueFix(i, update, select); setOpenIssue(null); }}>{tx(i.fix.labelText, i.fix.label)}</button>}
                       {field && <button type="button" className="mb-btn" onClick={() => focusField(field[0])}>{t(field[1])}</button>}
                     </div>
                   )}

@@ -66,6 +66,16 @@ export const BodyPropsSchema = z.strictObject({
   preheader: z.string().describe('Inbox preview text; merge tags allowed'),
   direction: z.enum(['ltr', 'rtl']),
   lang: z.string().max(35).optional(),
+  formats: z
+    .strictObject({
+      locale: z.string().max(60).optional().describe('BCP 47 locale for date and number formats, e.g. "en-GB", "ar-AE"'),
+      timezone: z.string().max(60).optional().describe('IANA time zone, e.g. "Asia/Dubai"'),
+      calendar: z.string().max(30).optional().describe('gregory, islamic-umalqura, persian, hebrew, buddhist, japanese...'),
+      numbering: z.string().max(20).optional().describe('Digits: latn, arab, arabext, deva, thai...'),
+      dateFormat: z.string().max(80).optional().describe('Default date style or pattern'),
+      currency: z.string().max(3).optional().describe('Default currency code, e.g. "USD"'),
+    })
+    .optional(),
   customCss: z.string(),
   webFonts: z.array(WebFontSchema).optional(),
   darkMode: DarkModeSchema.nullable().optional(),
@@ -96,7 +106,9 @@ const FieldFormatSchema = z.strictObject({
   decimals: z.number().int().nullable().optional(),
   thousands: z.boolean().optional(),
   currency: z.string().optional(),
-  dateFormat: z.string().optional().describe('Tokens yyyy MM dd HH mm MMM MMMM EEE, or "relative"'),
+  numberStyle: z.enum(['number', 'currency', 'percent', 'compact', 'unit', 'accounting']).optional(),
+  unit: z.string().optional().describe('For numberStyle "unit": kilometer, kilogram, hour, liter...'),
+  dateFormat: z.string().optional().describe('A style (short, medium, long, full, relative, time, long-time, month-year...) or a pattern of tokens yyyy MM dd HH mm MMM MMMM EEE'),
   timezone: z.string().optional(),
   pillColor: z.string().optional(),
   linkText: z.string().optional(),

@@ -5,7 +5,7 @@ import type { CustomBlockRenderer } from '../render/toMjml';
 import { findBlock, findRow, removeBlock, removeRow, updateBlockProps, updateBody } from '../schema/ops';
 import type { BodyProps, EmailDesign } from '../schema/types';
 import { useEditor } from './context';
-import { useIcon, useT } from './config';
+import { useIcon, useT, useTx } from './config';
 import { BLOCK_META } from './meta';
 import { checkClientSupport, CLIENTS } from '../compat';
 
@@ -39,10 +39,11 @@ export function applyIssueFix(i: Issue, update: (fn: (d: EmailDesign) => EmailDe
 }
 
 /** The field in Email or block settings that fixes an issue, and the button text. */
-export const ISSUE_FIELDS: Partial<Record<Issue['code'], [field: string, button: string]>> = { 'image-alt': ['Alt text', 'Add alt text'], preheader: ['Preheader', 'Add preheader'], lang: ['Language', 'Choose language'] };
+export const ISSUE_FIELD_LABELS: Partial<Record<Issue['code'], [field: string, button: string]>> = { 'image-alt': ['Alt text', 'Add alt text'], preheader: ['Preheader', 'Add preheader'], lang: ['Language', 'Choose language'] };
 
 export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { onClose: () => void; tokenPrefix: string; knownTags: string[]; renderers: Record<string, CustomBlockRenderer> }) {
   const t = useT();
+  const tx = useTx();
   const icon = useIcon();
   const { design, view, schema, data, select, update, components, theme } = useEditor();
   const [html, setHtml] = useState<string | undefined>();
@@ -76,9 +77,8 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
     show(i);
     setTimeout(() => document.querySelector<HTMLElement>(`.mb-inspector [data-mb-field="${label}"] input, .mb-inspector [data-mb-field="${label}"] textarea`)?.focus(), 120);
   };
-  const FIELDS = ISSUE_FIELDS;
+  const FIELDS = ISSUE_FIELD_LABELS;
   const field = (i: Issue) => FIELDS[i.code]?.[0] ?? null;
-  const plural = (n: number, one: string, many: string) => t(n === 1 ? one : many, { n });
 
   return (
     <aside className="mb-inspector mb-quality" aria-label={t('Check')}>
@@ -88,9 +88,9 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
       </div>
       <div className="mb-inspector-body">
         <div className="mb-quality-summary" role="status">
-          <span className="is-error">{icon('error')} {plural(counts.error, '1 error', '{n} errors')}</span>
-          <span className="is-warning">{icon('warning')} {plural(counts.warning, '1 warning', '{n} warnings')}</span>
-          <span className="is-info">{icon('info')} {plural(counts.info, '1 tip', '{n} tips')}</span>
+          <span className="is-error">{icon('error')} {t(counts.error === 1 ? '1 error' : '{n} errors', { n: counts.error })}</span>
+          <span className="is-warning">{icon('warning')} {t(counts.warning === 1 ? '1 warning' : '{n} warnings', { n: counts.warning })}</span>
+          <span className="is-info">{icon('info')} {t(counts.info === 1 ? '1 tip' : '{n} tips', { n: counts.info })}</span>
         </div>
         {!issues.length && <div className="mb-muted mb-center">{t('No problems found.')}</div>}
         <ul className="mb-issues">
@@ -102,13 +102,13 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
                   <span className={`mb-issue-icon is-${i.level}`} aria-label={t(i.level === 'error' ? 'Error' : i.level === 'warning' ? 'Warning' : 'Tip')}>{icon(i.level)}</span>
                   <span className="mb-issue-text">
                     <span className="mb-issue-where">{issueLocation(view, i, t)}</span>
-                    <span>{i.message}</span>
+                    <span>{tx(i.text, i.message)}</span>
                   </span>
                 </button>
                 {(i.fix || fieldName) && (
                   <div className="mb-issue-actions">
                     {fieldName && <button type="button" className="mb-btn" onClick={() => focusField(i, fieldName)}>{t(FIELDS[i.code]![1])}</button>}
-                    {i.fix && <button type="button" className="mb-btn" onClick={() => applyFix(i)}>{t(i.fix.label)}</button>}
+                    {i.fix && <button type="button" className="mb-btn" onClick={() => applyFix(i)}>{tx(i.fix.labelText, i.fix.label)}</button>}
                   </div>
                 )}
               </li>
@@ -127,9 +127,9 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
                 <div className="mb-compat">
                   <span className={`mb-issue-icon is-${i.level}`}>{icon(i.level)}</span>
                   <span>
-                    <strong>{i.feature}</strong>
-                    {i.count > 1 ? ` (${i.count})` : ''}: {i.message}
-                    <span className="mb-compat-clients">{i.clients.length === Object.keys(CLIENTS).length ? t('All clients') : i.clients.map((c) => CLIENTS[c].split(' (')[0]).join(' · ')}</span>
+                    <strong>{t(i.feature)}</strong>
+                    {i.count > 1 ? ` (${i.count})` : ''}: {t(i.message)}
+                    <span className="mb-compat-clients">{i.clients.length === Object.keys(CLIENTS).length ? t('All clients') : i.clients.map((c) => t(CLIENTS[c].split(' (')[0])).join(' · ')}</span>
                   </span>
                 </div>
               </li>

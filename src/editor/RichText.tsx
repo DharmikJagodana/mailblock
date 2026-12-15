@@ -103,7 +103,7 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
   const link = (e: React.MouseEvent) => {
     e.preventDefault();
     saveSelection();
-    const url = window.prompt('Link URL (https://…, mailto:…, or a merge tag)');
+    const url = window.prompt(t('Link URL (https://…, mailto:…, or a merge tag)'));
     restoreSelection();
     if (url) document.execCommand('createLink', false, url);
     onChange();
@@ -141,7 +141,7 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
               setTagsOpen(!tagsOpen);
             }}
           >
-            {'{{ }}'} Merge tags
+            {'{{ }}'} {t('Merge tags')}
           </button>
           {tagsOpen && (
             <MergeTagMenu

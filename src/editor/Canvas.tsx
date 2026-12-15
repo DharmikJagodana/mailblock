@@ -88,7 +88,7 @@ function GroupView({ run }: { run: RowRun }) {
   const group = design.groups![run.group!];
   const selected = selection.kind === 'group' && selection.id === group.id;
   const within = useWithin();
-  const label = group.repeat ? sourceOptions(schema).find((o) => o.value === sourceKey(group.repeat!.source))?.label ?? 'items' : null;
+  const label = group.repeat ? sourceOptions(schema, t).find((o) => o.value === sourceKey(group.repeat!.source))?.label ?? t('items') : null;
   const inner = (
     <div
       className={`mb-group${selected ? ' is-selected' : ''}`}
@@ -99,9 +99,9 @@ function GroupView({ run }: { run: RowRun }) {
     >
       <div className="mb-group-head">
         <span className="mb-group-label">
-          ⟳ {group.name || 'Repeating group'}
-          {label ? ` · repeats for each of ${label}` : ' · not repeating'}
-          {group.condition?.rules?.length ? ' · conditional' : ''}
+          ⟳ {group.name || t('Repeating group')}
+          {label ? ` · ${t('repeats for each of {label}', { label })}` : ` · ${t('not repeating')}`}
+          {group.condition?.rules?.length ? ` · ${t('conditional')}` : ''}
         </span>
         {!readOnly && selected && (
           <span className="mb-group-actions" onClick={stop}>
@@ -160,7 +160,8 @@ function LinkedRowView({ row, index }: { row: Row; index: number }) {
     [resolved.data, outer, row.id, select]
   );
   const used = resolved.data?.used[0];
-  const label = `${info.data?.name ?? ref.componentId} · ${used ? `v${used.version}` : String(ref.version)}${used && String(ref.version) !== String(used.version) ? ` (${ref.version})` : ''}`;
+  const refName = ref.version === 'latest' ? t('Latest') : String(ref.version);
+  const label = `${info.data?.name ?? ref.componentId} · ${used ? `v${used.version}` : refName}${used && String(ref.version) !== String(used.version) ? ` (${refName})` : ''}`;
   return (
     <div
       ref={setNodeRef}
@@ -189,11 +190,11 @@ function LinkedRowView({ row, index }: { row: Row; index: number }) {
         </div>
       )}
       {!components ? (
-        <div className="mb-placeholder">Linked component “{ref.componentId}”. Pass the components prop to show it.</div>
+        <div className="mb-placeholder">{t('Linked component “{id}”. Pass the components prop to show it.', { id: ref.componentId })}</div>
       ) : resolved.error ? (
         <div className="mb-placeholder mb-error">{resolved.error.message}</div>
       ) : !inner ? (
-        <div className="mb-placeholder">Loading {ref.componentId}…</div>
+        <div className="mb-placeholder">{t('Loading {name}…', { name: ref.componentId })}</div>
       ) : (
         <EditorContext.Provider value={inner}>
           <div className="mb-linked-body">
@@ -236,7 +237,7 @@ function PlainRowView({ row, index }: { row: Row; index: number }) {
       <div className="mb-row-badges">
         {row.repeat && <span className="mb-badge mb-badge-data">{t('Repeats per item')}</span>}
         {row.condition?.rules?.length ? <span className="mb-badge">{t('Conditional')}</span> : null}
-        {row.hideOn && <span className="mb-badge">Hidden on {row.hideOn}</span>}
+        {row.hideOn && <span className="mb-badge">{row.hideOn === 'mobile' ? t('Hidden on mobile') : t('Hidden on desktop')}</span>}
         {row.locked && <span className="mb-badge mb-badge-lock">{icon('lock')} {t('Locked')}</span>}
       </div>
       {!readOnly && (
@@ -423,7 +424,7 @@ function BlockWrapper({ block }: { block: Block }) {
       {(conditional || block.hideOn || block.locked) && (
         <div className="mb-block-badges">
           {conditional && <span className="mb-badge">{t('Conditional')}</span>}
-          {block.hideOn && <span className="mb-badge">Hidden on {block.hideOn}</span>}
+          {block.hideOn && <span className="mb-badge">{block.hideOn === 'mobile' ? t('Hidden on mobile') : t('Hidden on desktop')}</span>}
           {block.locked && <span className="mb-badge mb-badge-lock">🔒</span>}
         </div>
       )}

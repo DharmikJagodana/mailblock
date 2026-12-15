@@ -20,7 +20,7 @@ const r = await renderJson(
 // r.html, r.text, r.subject, r.preheader, r.sizeKb, r.versions, r.compatibility, r.warnings
 ```
 
-Add `language: 'de'` to render a language version, and `checkData: 'strict'` to fail when required data is missing (by default problems are listed in `dataIssues`). See [Languages and data contracts](./languages).
+Add `recipient: { locale: 'de-AT', timezone: 'Europe/Vienna' }` to render for one reader: the language version that fits their locale, and their date, number and currency formats (`r.language` and `r.locale` say what was used; see [Dates, numbers and locales](./formats)). Add `language: 'de'` to render a given language version, and `checkData: 'strict'` to fail when required data is missing (by default problems are listed in `dataIssues`). See [Languages and data contracts](./languages).
 
 Plain data types are read from a `dataSchema` when given, else guessed (numbers, dates, status `{ label, color }`, people, tags, files, links). `fromPlainData` does the same on its own.
 

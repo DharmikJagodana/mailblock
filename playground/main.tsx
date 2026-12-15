@@ -1,11 +1,27 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CustomBlockDef, EmailEditor, EmailEditorHandle, EmailPreview, FontOption, HistoryPanel, SavedRow, templateVersions, ToolbarMenu } from '../src/editor';
+import { CustomBlockDef, EditorConfig, EmailEditor, EmailEditorHandle, EmailPreview, FontOption, HistoryPanel, SavedRow, templateVersions, ToolbarMenu } from '../src/editor';
 import { renderEmailInBrowser } from '../src/render/browser';
 import { createDesign } from '../src/schema/defaults';
 import '../src/editor/styles.css';
 import type { EmailDesign } from '../src/schema/types';
 import { dealSchema, renderData } from '../test/fixtures/deal';
+
+// The canvas follows the email's own Formats settings; send a locale with the data to preview a reader's.
+/** Editor interface languages the playground offers. */
+const UI_LOCALES: [string, string][] = [['en', 'English'], ['ar', 'Arabic'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['pseudo', 'pseudo text (shows untranslated strings)']];
+
+/** ?config=demo: a host app that trims and relabels the editor. */
+const DEMO_CONFIG: EditorConfig = {
+                messages: { Undo: 'Rückgängig', Redo: 'Wiederholen', Preview: 'Vorschau', Check: 'Prüfen', Blocks: 'Blöcke', Layers: 'Ebenen', Content: 'Inhalt', Heading: 'Überschrift', Text: 'Text', Button: 'Schaltfläche', Image: 'Bild', 'Email settings': 'E-Mail-Einstellungen', 'Sample data': 'Beispieldaten' },
+                blocks: ['heading', 'text', 'button', 'image', 'custom:promo-code'],
+                sidebar: { tabs: ['blocks', 'layers'] },
+                inspector: { hiddenSections: ['Visibility'] },
+                icons: { undo: '⟲', redo: '⟳' },
+                slots: { inspectorTop: <div className="mb-hint" style={{ padding: 12 }} data-testid="slot">Your app's own panel content</div> },
+              };
+
+const { locale: _l, timezone: _z, ...editorSample } = renderData;
 import { demoDesign } from './demo';
 import { demoLibrary } from './library';
 import { addLanguage, setTranslation, textOnly, translatableFields } from '../src/api/translations';
@@ -92,6 +108,24 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
   const [subject, setSubject] = useState(() => localStorage.getItem('mb-subject') ?? 'Your quote for {{item.name}}');
   const [status, setStatus] = useState('All changes saved');
   const [panel, setPanel] = useState<'history' | 'preview' | null>(null);
+  const [uiLocale, setUiLocale] = useState(() => localStorage.getItem('mb-ui-locale') || 'en');
+  useEffect(() => localStorage.setItem('mb-ui-locale', uiLocale), [uiLocale]);
+  const editorConfig = useMemo<EditorConfig>(
+    () => ({
+      ...(demoConfig ? DEMO_CONFIG : {}),
+      locale: uiLocale === 'pseudo' ? 'en' : uiLocale,
+      // Pseudo: every translated string shows in [brackets], so untranslated text stands out.
+      ...(uiLocale === 'pseudo'
+        ? {
+            translate: (s: string) => {
+              ((window as unknown as { __mbKeys?: Set<string> }).__mbKeys ??= new Set()).add(s);
+              return `[${s}]`;
+            },
+          }
+        : {}),
+    }),
+    [demoConfig, uiLocale]
+  );
   const [current, setCurrent] = useState<EmailDesign>(initial);
   const hostTheme = look === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : look;
 
@@ -113,6 +147,8 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
           items={[
             { kind: 'check', label: 'Brand admin (can lock rows)', checked: admin, onChange: setAdmin },
             { kind: 'check', label: 'Custom editor colours', checked: brand, onChange: setBrand },
+            { kind: 'separator' },
+            ...UI_LOCALES.map(([code, name]) => ({ kind: 'check' as const, label: `Editor in ${name}`, checked: uiLocale === code, onChange: () => setUiLocale(code) })),
             { kind: 'separator' },
             { label: 'Design JSON', onSelect: () => setJson(ref.current?.exportJson() ?? '') },
             {
@@ -163,7 +199,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
         }}
         themes={store}
         dataSchema={dealSchema}
-        sampleData={renderData}
+        sampleData={editorSample}
         mergeTags={[{ value: 'unsubscribe_url', label: 'Unsubscribe link', group: 'Sending' }]}
         onUploadImage={(file) =>
           new Promise((resolve, reject) => {
@@ -178,18 +214,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
         customBlocks={CUSTOM_BLOCKS}
         fonts={FONTS}
         canLock={admin}
-        config={
-          demoConfig
-            ? {
-                messages: { Undo: 'Rückgängig', Redo: 'Wiederholen', Preview: 'Vorschau', Check: 'Prüfen', Blocks: 'Blöcke', Layers: 'Ebenen', Content: 'Inhalt', Heading: 'Überschrift', Text: 'Text', Button: 'Schaltfläche', Image: 'Bild', 'Email settings': 'E-Mail-Einstellungen', 'Sample data': 'Beispieldaten' },
-                blocks: ['heading', 'text', 'button', 'image', 'custom:promo-code'],
-                sidebar: { tabs: ['blocks', 'layers'] },
-                inspector: { hiddenSections: ['Visibility'] },
-                icons: { undo: '⟲', redo: '⟳' },
-                slots: { inspectorTop: <div className="mb-hint" style={{ padding: 12 }} data-testid="slot">Your app's own panel content</div> },
-              }
-            : undefined
-        }
+        config={editorConfig}
         appearance={brand ? { theme: look, density, tokens: { color: { accent: '#e11d48', accentHover: '#be123c', accentSoft: '#ffe4e6', accentText: '#be123c', focus: 'rgba(225, 29, 72, .25)', outlineHover: '#fda4af', outlineBody: '#fecdd3' }, radius: { sm: '2px', md: '2px', lg: '4px', xl: '6px' }, font: { family: 'Georgia, serif' } } } : { theme: look, density }}
         savedRows={saved}
         onSaveRow={(row) => setSaved((s) => [...s.filter((x) => x.id !== row.id), { ...row, id: `${row.id}-${Date.now()}` }])}

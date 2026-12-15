@@ -5,11 +5,18 @@
  */
 import type { FieldFormat, FieldRenderer } from '../schema/types';
 import type { FieldValue, FieldType, PersonRef } from './types';
+import { formatDateIn, formatNumberIn, formatRelative, localeTag } from './dates';
 
 export interface FormatContext {
+  /** BCP 47 locale ("en-GB", "ar-AE"); may carry -u-ca-/-u-nu- extensions. */
   locale?: string;
   timezone?: string;
+  /** Calendar and digits, added to the locale. */
+  calendar?: string;
+  numbering?: string;
   dateFormat?: string;
+  /** Currency used when a currency format names none. */
+  currency?: string;
   /** Reference "now" for relative dates (tests pass a fixed date). */
   now?: Date;
 }
@@ -151,111 +158,70 @@ function toNumber(cv: FieldValue): number | null {
   return isFinite(n) ? n : null;
 }
 
-export function formatNumber(n: number, format: FieldFormat = {}, locale = 'en-US', symbol = '', direction = 'left') {
-  const decimals = format.decimals ?? (Number.isInteger(n) ? 0 : 2);
-  const opts: Intl.NumberFormatOptions = {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-    useGrouping: format.thousands !== false,
-  };
-  let s: string;
-  if (format.currency) {
-    try {
-      s = new Intl.NumberFormat(locale, { ...opts, style: 'currency', currency: format.currency }).format(n);
-    } catch {
-      s = `${format.currency} ${new Intl.NumberFormat(locale, opts).format(n)}`;
-    }
-  } else {
-    s = new Intl.NumberFormat(locale, opts).format(n);
-    if (symbol) s = direction === 'right' ? `${s}${symbol}` : `${symbol}${s}`;
-  }
+/** The full locale tag for a context: locale plus calendar and digit extensions. */
+export function contextLocale(ctx: FormatContext = {}): string {
+  return localeTag(ctx.locale || 'en-US', { calendar: ctx.calendar, numbering: ctx.numbering });
+}
+
+export function formatNumber(n: number, format: FieldFormat = {}, locale = 'en-US', symbol = '', direction = 'left', defaultCurrency?: string) {
+  const style = format.numberStyle ?? (format.currency ? 'currency' : 'number');
+  const decimals =
+    format.decimals ?? (style === 'number' || style === 'unit' ? (Number.isInteger(n) ? 0 : 2) : undefined);
+  const s = formatNumberIn(
+    n,
+    { style, decimals, currency: format.currency || defaultCurrency, unit: format.unit, grouping: format.thousands !== false },
+    locale
+  );
+  if (style === 'number' && symbol) return direction === 'right' ? `${s}${symbol}` : `${symbol}${s}`;
   return s;
 }
 
 function fmtNumber(cv: FieldValue, format: FieldFormat, ctx: FormatContext): Formatted {
   const n = toNumber(cv);
   if (n === null) return fmtText(cv.text);
-  const s = formatNumber(n, format, ctx.locale, cv.symbol ?? '', cv.direction ?? 'left');
+  const s = formatNumber(n, format, contextLocale(ctx), cv.symbol ?? '', cv.direction ?? 'left', ctx.currency);
   return { html: escapeHtml(s), text: s, number: n, empty: false };
 }
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-
-/** Parts of a date in a given IANA time zone (falls back to UTC). */
-function partsIn(d: Date, timezone?: string) {
-  try {
-    const f = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone || 'UTC',
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-      weekday: 'short',
-      hourCycle: 'h23',
-    });
-    const p: Record<string, string> = {};
-    f.formatToParts(d).forEach((x) => (p[x.type] = x.value));
-    const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday);
-    return { y: +p.year, M: +p.month, d: +p.day, H: +p.hour % 24, m: +p.minute, wd };
-  } catch {
-    return { y: d.getUTCFullYear(), M: d.getUTCMonth() + 1, d: d.getUTCDate(), H: d.getUTCHours(), m: d.getUTCMinutes(), wd: d.getUTCDay() };
-  }
+/**
+ * Format a date with a style ("long", "relative"...) or a pattern
+ * ("dd MMM yyyy"). Month and day names follow the locale.
+ */
+export function formatDate(d: Date, pattern = 'dd MMM yyyy', timezone?: string, locale = 'en-US', now?: Date): string {
+  return formatDateIn(d, pattern, { timezone, locale, now });
 }
 
-/** Tokens: yyyy yy MMMM MMM MM M dd d EEEE EEE HH H mm a hh h */
-export function formatDate(d: Date, pattern = 'dd MMM yyyy', timezone?: string): string {
-  const p = partsIn(d, timezone);
-  const h12 = p.H % 12 || 12;
-  const map: Record<string, string> = {
-    yyyy: String(p.y),
-    yy: String(p.y).slice(-2),
-    MMMM: MONTHS[p.M - 1],
-    MMM: MONTHS[p.M - 1].slice(0, 3),
-    MM: String(p.M).padStart(2, '0'),
-    M: String(p.M),
-    dd: String(p.d).padStart(2, '0'),
-    d: String(p.d),
-    EEEE: DAYS[p.wd],
-    EEE: DAYS[p.wd]?.slice(0, 3),
-    HH: String(p.H).padStart(2, '0'),
-    H: String(p.H),
-    hh: String(h12).padStart(2, '0'),
-    h: String(h12),
-    mm: String(p.m).padStart(2, '0'),
-    a: p.H < 12 ? 'AM' : 'PM',
-  };
-  return pattern.replace(/yyyy|yy|MMMM|MMM|MM|M|dd|d|EEEE|EEE|HH|H|hh|h|mm|a|'[^']*'/g, (t) =>
-    t.startsWith("'") ? t.slice(1, -1) : map[t] ?? t
-  );
-}
-
-function parseDateParts(date?: string | null, time?: string | null): Date | null {
+export function parseDateParts(date?: string | null, time?: string | null): Date | null {
   if (!date) return null;
   const iso = time ? `${date}T${time.length === 5 ? `${time}:00` : time}Z` : `${date}T00:00:00Z`;
   const d = new Date(date.includes('T') ? date : iso);
   return isNaN(d.getTime()) ? null : d;
 }
 
-export function relativeDate(d: Date, now: Date = new Date()): string {
-  const days = Math.round((Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) -
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())) / 86400000);
-  if (days === 0) return 'today';
-  if (days === 1) return 'tomorrow';
-  if (days === -1) return 'yesterday';
-  return days > 0 ? `in ${days} days` : `${-days} days ago`;
+export function relativeDate(d: Date, now: Date = new Date(), locale = 'en-US'): string {
+  return formatRelative(d, now, locale);
+}
+
+/** A field value as a Date, and whether it carries a time (so time zones apply). */
+export function valueDate(cv: FieldValue): { date: Date; hasTime: boolean } | null {
+  if (cv.type === 'audit') {
+    const d = cv.at ? new Date(cv.at) : null;
+    return d && !isNaN(d.getTime()) ? { date: d, hasTime: true } : null;
+  }
+  const raw = cv.date ?? (cv.text ? cv.text.trim() : null);
+  if (!raw) return null;
+  const d = parseDateParts(raw.slice(0, 10), cv.time);
+  return d ? { date: d, hasTime: !!cv.time } : null;
 }
 
 function fmtDate(cv: FieldValue, format: FieldFormat, ctx: FormatContext): Formatted {
-  const d = cv.type === 'audit'
-    ? (cv.at ? new Date(cv.at) : null)
-    : parseDateParts(cv.date ?? (cv.text ? cv.text.slice(0, 10) : null), cv.time);
-  if (!d || isNaN(d.getTime())) return fmtText(cv.text);
-  const pattern = format.dateFormat || ctx.dateFormat || (cv.time ? 'dd MMM yyyy, HH:mm' : 'dd MMM yyyy');
+  const v = valueDate(cv);
+  if (!v) return fmtText(cv.text);
+  const { date: d, hasTime } = v;
+  const pattern = format.dateFormat || ctx.dateFormat || (hasTime && cv.type !== 'audit' ? 'dd MMM yyyy, HH:mm' : 'dd MMM yyyy');
   // Date-only values are calendar dates: never shift them by time zone.
-  const tz = cv.time || cv.at ? format.timezone || ctx.timezone : 'UTC';
-  const s = pattern === 'relative' ? relativeDate(d, ctx.now) : formatDate(d, pattern, tz);
+  const tz = hasTime ? format.timezone || ctx.timezone : 'UTC';
+  const s = formatDate(d, pattern, tz, contextLocale(ctx), ctx.now);
   return { html: escapeHtml(s), text: s, number: d.getTime(), empty: false };
 }
 
@@ -265,7 +231,8 @@ function fmtDateRange(cv: FieldValue, format: FieldFormat, ctx: FormatContext): 
   if (!from || !to) return fmtText(cv.text);
   const pattern = format.dateFormat || ctx.dateFormat || 'dd MMM yyyy';
   const sep = format.separator ?? ' – ';
-  const s = `${formatDate(from, pattern, 'UTC')}${sep}${formatDate(to, pattern, 'UTC')}`;
+  const loc = contextLocale(ctx);
+  const s = `${formatDate(from, pattern, 'UTC', loc, ctx.now)}${sep}${formatDate(to, pattern, 'UTC', loc, ctx.now)}`;
   return { html: escapeHtml(s), text: s, number: from.getTime(), empty: false };
 }
 

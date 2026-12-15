@@ -16,7 +16,7 @@ export function ComponentLibrary() {
   return (
     <>
       <div className="mb-palette-title">
-        Components <button type="button" className="mb-link-btn" onClick={list.reload}>{t('Refresh')}</button>
+        {t('Components')} <button type="button" className="mb-link-btn" onClick={list.reload}>{t('Refresh')}</button>
       </div>
       {list.loading && <p className="mb-hint">{t('Loading…')}</p>}
       {list.error && <p className="mb-error">{list.error.message}</p>}

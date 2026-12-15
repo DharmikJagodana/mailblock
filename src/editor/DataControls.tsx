@@ -4,6 +4,10 @@ import { defaultRepeaterColumn } from '../schema/defaults';
 import { useEditor } from './context';
 import { useIcon, useT } from './config';
 import { Field, NumberInput, Select, TextInput, Toggle } from './controls';
+import { CurrencyInput, TimeZoneInput } from './inputs';
+import { DateFormatInput } from './formats';
+import { autoRenderer } from '../data/format';
+import type { FieldType } from '../data/types';
 import { PathOption, sourceKey, sourceOptions, sourcePathOptions } from './dataOptions';
 
 export const RENDERERS: { value: FieldRenderer; label: string }[] = [
@@ -32,9 +36,9 @@ export function PathPicker({ value, onChange, options }: { value: string; onChan
       <Select
         value={known ? value : '__custom'}
         onChange={(v) => onChange(v === '__custom' ? value : v)}
-        options={[...options.map((o) => ({ value: o.value, label: o.label })), { value: '__custom', label: 'Custom path…' }]}
+        options={[...options.map((o) => ({ value: o.value, label: o.label, raw: true })), { value: '__custom', label: 'Custom path…' }]}
       />
-      {!known && <TextInput value={value} onChange={onChange} placeholder={t('field id or company.name')} />}
+      {!known && <TextInput value={value} onChange={onChange} placeholder="field id or company.name" />}
     </div>
   );
 }
@@ -60,7 +64,7 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
   const set = (c: Condition) => onChange(c.rules.length ? c : null);
   return (
     <div className="mb-condition">
-      {!cond.rules.length && <div className="mb-muted">{emptyLabel}</div>}
+      {!cond.rules.length && <div className="mb-muted">{t(emptyLabel)}</div>}
       {cond.rules.length > 1 && (
         <Select
           value={cond.match}
@@ -78,7 +82,7 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
           <div className="mb-rule" key={i}>
             <PathPicker value={r.path} onChange={(path) => patch({ path })} options={options} />
             <Select value={r.op} onChange={(o) => patch({ op: o })} options={OPS} />
-            {!op?.noValue && <TextInput value={String(r.value ?? '')} onChange={(v) => patch({ value: v })} placeholder={t('value')} />}
+            {!op?.noValue && <TextInput value={String(r.value ?? '')} onChange={(v) => patch({ value: v })} placeholder="value" />}
             <button type="button" className="mb-icon-btn" title={t('Remove rule')} onClick={() => set({ ...cond, rules: cond.rules.filter((_, j) => j !== i) })}>
               ×
             </button>
@@ -86,7 +90,7 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
         );
       })}
       <button type="button" className="mb-btn" onClick={() => set({ ...cond, rules: [...cond.rules, { path: options[0]?.value ?? 'name', op: 'notEmpty', value: '' }] })}>
-        + Add rule
+        + {t('Add rule')}
       </button>
     </div>
   );
@@ -95,7 +99,8 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
 /** Source, filter, sort and limit for a repeater or a repeated row. */
 export function RepeatEditor({ value, onChange }: { value: RepeatSpec; onChange: (patch: Partial<RepeatSpec>) => void }) {
   const { schema } = useEditor();
-  const sources = sourceOptions(schema);
+  const t = useT();
+  const sources = sourceOptions(schema, t);
   const current = sourceKey(value.source);
   const options = sourcePathOptions(schema, value.source);
   const sort: SortSpec = value.sort ?? { path: '', dir: 'asc' };
@@ -108,7 +113,7 @@ export function RepeatEditor({ value, onChange }: { value: RepeatSpec; onChange:
             const s = sources.find((x) => x.value === k);
             if (s) onChange({ source: s.source as DataSource });
           }}
-          options={sources.some((s) => s.value === current) ? sources : [{ value: current, label: current, source: value.source }, ...sources]}
+          options={sources.some((s) => s.value === current) ? sources : [{ value: current, label: current, source: value.source, raw: true as const }, ...sources]}
         />
       </Field>
       <Field label="Only include items where">
@@ -180,7 +185,7 @@ export function RepeaterColumnsEditor({ columns, onChange, options }: { columns:
           <Field label="Show as">
             <Select value={c.renderer} onChange={(renderer) => patch(i, { renderer })} options={RENDERERS} />
           </Field>
-          <FormatFields renderer={c.renderer} format={c.format} onChange={(format) => patch(i, { format })} />
+          <FormatFields renderer={c.renderer} type={options.find((o) => o.value === c.path)?.type} format={c.format} onChange={(format) => patch(i, { format })} />
           <div className="mb-inline">
             <Field label="Align">
               <Select value={c.align} onChange={(align) => patch(i, { align })} options={[{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }]} />
@@ -196,46 +201,77 @@ export function RepeaterColumnsEditor({ columns, onChange, options }: { columns:
         </details>
       ))}
       <button type="button" className="mb-btn" onClick={() => onChange([...columns, defaultRepeaterColumn(options[1]?.value ?? 'name', options[1]?.label ?? 'Column')])}>
-        + Add column
+        + {t('Add column')}
       </button>
     </div>
   );
 }
 
-export function FormatFields({ renderer, format, onChange }: { renderer: FieldRenderer; format: RepeaterColumn['format']; onChange: (f: RepeaterColumn['format']) => void }) {
+export function FormatFields({ renderer: given, type, format, onChange }: { renderer: FieldRenderer; type?: string; format: RepeaterColumn['format']; onChange: (f: RepeaterColumn['format']) => void }) {
   const t = useT();
   const set = (p: Partial<RepeaterColumn['format']>) => onChange({ ...format, ...p });
-  if (renderer === 'number' || renderer === 'auto')
+  const renderer = given === 'auto' && type ? autoRenderer(type as FieldType) : given;
+  if (renderer === 'number' || renderer === 'auto') {
+    const style = format.numberStyle ?? (format.currency ? 'currency' : 'number');
     return (
-      <div className="mb-inline">
-        <Field label="Decimals">
-          <NumberInput value={format.decimals ?? 0} min={0} max={6} onChange={(decimals) => set({ decimals })} />
+      <>
+        <Field label="Number format">
+          <Select
+            value={style}
+            onChange={(numberStyle) => set({ numberStyle: numberStyle === 'number' ? undefined : numberStyle, ...(numberStyle === 'currency' || numberStyle === 'accounting' ? {} : { currency: undefined }) })}
+            options={[
+              { value: 'number', label: 'Number' },
+              { value: 'currency', label: 'Currency' },
+              { value: 'percent', label: 'Percent (25 → 25%)' },
+              { value: 'compact', label: 'Compact (12K)' },
+              { value: 'accounting', label: 'Accounting ((50.00))' },
+            ]}
+          />
         </Field>
-        <Field label="Currency">
-          <TextInput value={format.currency ?? ''} onChange={(currency) => set({ currency })} placeholder={t('USD')} />
-        </Field>
-      </div>
+        <div className="mb-inline">
+          <Field label="Decimals">
+            <Select
+              value={format.decimals === undefined || format.decimals === null ? '' : String(format.decimals)}
+              onChange={(d) => set({ decimals: d === '' ? undefined : Number(d) })}
+              options={[{ value: '', label: 'Automatic' }, ...['0', '1', '2', '3', '4'].map((d) => ({ value: d, label: d }))]}
+            />
+          </Field>
+          {(style === 'currency' || style === 'accounting') && (
+            <Field label="Currency">
+              <CurrencyInput value={format.currency ?? ''} onChange={(currency) => set({ currency: currency || undefined })} placeholder={t('Email default')} />
+            </Field>
+          )}
+        </div>
+      </>
     );
+  }
   if (renderer === 'date' || renderer === 'dateRange')
     return (
-      <Field label="Date format" hint="dd MMM yyyy, MMMM d, EEE HH:mm, or relative">
-        <TextInput value={format.dateFormat ?? ''} onChange={(dateFormat) => set({ dateFormat })} placeholder={t('dd MMM yyyy')} />
-      </Field>
+      <>
+        <Field label="Date format">
+          <DateFormatInput value={format.dateFormat ?? ''} onChange={(dateFormat) => set({ dateFormat: dateFormat || undefined })} emptyLabel="Email default" />
+        </Field>
+        {renderer === 'date' && (
+          <Field label="Time zone" hint="For values with a time. Empty uses the reader's or the email's time zone.">
+            <TimeZoneInput value={format.timezone ?? ''} onChange={(timezone) => set({ timezone: timezone || undefined })} placeholder={t('Email default')} />
+          </Field>
+        )}
+      </>
     );
   if (renderer === 'link')
     return (
       <Field label="Link text">
-        <TextInput value={format.linkText ?? ''} onChange={(linkText) => set({ linkText })} placeholder={t('Use the value')} />
+        <TextInput value={format.linkText ?? ''} onChange={(linkText) => set({ linkText })} placeholder="Use the value" />
       </Field>
     );
   if (renderer === 'boolean')
     return (
       <div className="mb-inline">
         <Field label="Yes text">
-          <TextInput value={format.trueText ?? ''} onChange={(trueText) => set({ trueText })} placeholder={t('Yes')} />
+          <TextInput value={format.trueText ?? ''} onChange={(trueText) => set({ trueText })} placeholder="Yes" />
         </Field>
         <Field label="No text">
-          <TextInput value={format.falseText ?? ''} onChange={(falseText) => set({ falseText })} placeholder={t('No')} />
+          <TextInput value={format.falseText ?? ''} onChange={(falseText) => set({ falseText })} placeholder="No" />
         </Field>
       </div>
     );
