@@ -13,8 +13,12 @@
  *   {{item.name | upper}}  | lower  | capitalize
  */
 
-/** A merge tag with optional filters. Group 1 = path, group 2 = the filter part (starting with |). */
-export const MERGE_TAG = /\{\{\s*([\w.\-]+)\s*((?:\|\s*[a-zA-Z]+\s*(?::\s*(?:"[^"]*"|'[^']*'|[^|{}"']*)(?:\s*,\s*(?:"[^"]*"|'[^']*'|[^|{}"',]*))*)?\s*)*)\}\}/g;
+/**
+ * A merge tag with optional filters. Group 1 = path, group 2 = the filter
+ * part (starting with |). Each filter starts with a | and holds no braces or
+ * pipes, so matching stays linear on any input.
+ */
+export const MERGE_TAG = /\{\{\s*([\w.\-]+)\s*((?:\|[^{}|]*)*)\}\}/g;
 
 export const mergeTagRe = () => new RegExp(MERGE_TAG.source, 'g');
 
@@ -25,20 +29,51 @@ export interface TagFilter {
 
 export const FILTER_NAMES = ['date', 'number', 'currency', 'percent', 'compact', 'unit', 'accounting', 'default', 'upper', 'lower', 'capitalize'] as const;
 
+/** Split on a separator that isn't inside "double" or 'single' quotes. */
+function splitOutsideQuotes(s: string, sep: string): string[] {
+  const parts: string[] = [];
+  let cur = '';
+  let q = '';
+  for (const ch of s) {
+    if (q) {
+      if (ch === q) q = '';
+      cur += ch;
+    } else if (ch === '"' || ch === "'") {
+      q = ch;
+      cur += ch;
+    } else if (ch === sep) {
+      parts.push(cur);
+      cur = '';
+    } else cur += ch;
+  }
+  parts.push(cur);
+  return parts;
+}
+
+/** An argument without its quotes: '"long"' → 'long', ' 2 ' → '2'. */
+function unquote(a: string): string {
+  const t = a.trim();
+  if (t.length >= 2 && (t[0] === '"' || t[0] === "'") && t[t.length - 1] === t[0]) return t.slice(1, -1);
+  return t;
+}
+
 /** "| date: "long" | default: "soon"" → [{name:'date',args:['long']},{name:'default',args:['soon']}] */
 export function parseFilters(s: string | undefined): TagFilter[] {
   if (!s) return [];
   const out: TagFilter[] = [];
-  const re = /\|\s*([a-zA-Z]+)\s*(?::\s*((?:"[^"]*"|'[^']*'|[^|"']*)(?:\s*,\s*(?:"[^"]*"|'[^']*'|[^|"',]*))*))?/g;
-  for (const m of s.matchAll(re)) {
-    const args: string[] = [];
-    if (m[2] !== undefined) {
-      for (const a of m[2].matchAll(/\s*(?:"([^"]*)"|'([^']*)'|([^,]+))/g)) {
-        const v = (a[1] ?? a[2] ?? a[3] ?? '').trim();
-        if (a[1] !== undefined || a[2] !== undefined || v) args.push(a[1] ?? a[2] ?? v);
-      }
-    }
-    out.push({ name: m[1].toLowerCase(), args });
+  // The part before the first | is the path (or nothing).
+  for (const seg of splitOutsideQuotes(s, '|').slice(1)) {
+    const colon = seg.indexOf(':');
+    const name = (colon < 0 ? seg : seg.slice(0, colon)).trim();
+    if (!/^[a-zA-Z]+$/.test(name)) continue;
+    const args =
+      colon < 0
+        ? []
+        : splitOutsideQuotes(seg.slice(colon + 1), ',')
+            .map((a) => ({ raw: a.trim(), v: unquote(a) }))
+            .filter((a) => a.raw !== '')
+            .map((a) => a.v);
+    out.push({ name: name.toLowerCase(), args });
   }
   return out;
 }
