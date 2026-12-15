@@ -317,3 +317,6 @@ select.mb-input { appearance: auto; }
 .mb-quality-sub { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--mb-muted); }
 .mb-compat { display: flex; gap: 8px; padding: 8px; font-size: 12px; line-height: 1.45; }
 .mb-compat-clients { display: block; margin-top: 3px; color: var(--mb-muted); font-size: 11px; }
+
+.mb-viewport-width { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: 12px; color: var(--mb-muted, #6b7280); }
+.mb-viewport-width input { width: 70px; padding: 4px 6px; border: 1px solid var(--mb-border, #d1d5db); border-radius: 6px; font: inherit; color: var(--mb-text, #111827); }

@@ -1,21 +1,31 @@
 # The editor
 
+The editor is only an editor. It never saves, uploads or sends anything by itself. Your app gets the design through callbacks and the ref, then stores, renders or sends it however it likes.
+
 ```tsx
 import { useRef } from 'react';
 import { EmailEditor, type EmailEditorHandle } from '@mailblock/core/editor';
 import '@mailblock/core/editor/styles.css';
 
-export function TemplateEditor({ design, schema, onSave }) {
+export function TemplateEditor({ design, schema, theme }) {
   const ref = useRef<EmailEditorHandle>(null);
+
+  async function save() {
+    const json = ref.current!.exportJson();                  // store it in your database
+    const { html, text } = await ref.current!.exportHtml({ theme }); // or render it with a whole theme object
+    await myApi.saveTemplate({ json, html, text });
+    ref.current!.clearHistory();
+  }
+
   return (
     <div style={{ height: '100vh' }}>
+      <button onClick={save}>Save</button>  {/* your own UI, anywhere */}
       <EmailEditor
         ref={ref}
         value={design}
         dataSchema={schema}
-        onChange={(d) => console.log('changed', d)}
+        onChange={(d) => setDirty(true)}
         onUploadImage={async (file) => uploadAndReturnUrl(file)}
-        toolbarExtra={<button onClick={() => onSave(ref.current!.getDesign())}>Save</button>}
       />
     </div>
   );
@@ -25,23 +35,42 @@ export function TemplateEditor({ design, schema, onSave }) {
 | Prop | What it does |
 | --- | --- |
 | `value` | Initial design. Passing a different design later replaces it and clears undo history. |
-| `onChange(design)` | Called after every change. |
+| `onChange(design)` | Called after every change, including undo and redo. |
+| `onHistoryChange({ canUndo, canRedo })` | Called when undo or redo becomes available or unavailable, for your own buttons. |
+| `onSelectionChange(selection)` | Called when the user selects the body, a row, column, group or block. |
+| `viewport`, `defaultViewport`, `onViewportChange` | Canvas width: `'desktop'` (the email's width), `'mobile'` (375px) or `{ width: 820 }`. Below 480px the canvas shows the mobile layout (stacked columns, mobile-only blocks). `viewport` makes it controlled. |
+| `toolbar` | Which built-in top bar controls to show: `{ history, viewport, sampleData, check, preview }`, each `true` by default. `false` hides the bar, so your app can drive everything through the ref. |
+| `toolbarExtra` | Your own controls on the right of the top bar. |
 | `dataSchema` | Fields of the record the email is about. Fills the field, repeater, condition and merge tag pickers. |
 | `sampleData` | Data shown on the canvas and in preview. Defaults to generated sample values. |
 | `mergeTags` | Extra tags for the merge tag menu, e.g. `{ value: 'unsubscribe_url', label: 'Unsubscribe' }`. |
 | `tokenPrefix` | Prefix for item tags. Default `item`, so tags look like `{{item.status}}`. |
 | `onUploadImage(file)` | Upload an image and return its URL. Without it, users paste image URLs. |
-| `savedRows`, `onSaveRow` | Reusable rows (headers, footers). |
+| `savedRows`, `onSaveRow` | Reusable rows (headers, footers). Your app keeps the list. |
 | `readOnly` | View-only canvas. |
-| `toolbarExtra` | Your own buttons in the top bar. |
 | `customBlocks` | Your own block types (see below). |
 | `fonts` | Extra fonts for the font pickers: `{ label, value, url? }`. A `url` adds the web font to the email when chosen. |
 | `canLock` | Whether this user may lock and unlock rows and blocks (default `true`). When `false`, locked content can't be edited, moved, deleted or dropped into. |
 | `knownTags` | Merge tags your send pipeline fills, so the quality check doesn't flag them. |
+| `components`, `onEditComponent` | Your component store, for linked rows (see Central components). |
+| `themes`, `theme` | Your theme store, or one theme object to draw and export with (see Themes). |
 
-The ref has `getDesign()`, `setDesign(design)`, `exportHtml(options)`, `undo()` and `redo()`.
+**The ref (`EmailEditorHandle`):**
 
-**Editor features:** drag and drop from the palette and within the canvas, a Layers tree, copy, cut, paste and duplicate (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D), Alt+↑ / Alt+↓ to move, a Check panel that lists problems and jumps to them, image crop and resize before upload, 1 to 4 column layouts, inline rich text with a merge tag menu, a properties panel for every node, undo and redo (Ctrl+Z, Ctrl+Shift+Z), Delete to remove, desktop and mobile views, a preview that renders the real HTML with its size (Gmail clips at 102 KB), an HTML view to copy, a plain-text view, Liquid and Handlebars template views, and light, dark and inverted previews.
+| Method | What it does |
+| --- | --- |
+| `getDesign()`, `setDesign(design)` | Read or replace the design object. `setDesign` clears undo history. |
+| `exportJson({ pretty? })` | The design as a JSON string. |
+| `exportHtml(options)` | Render the current design: `{ html, text, mjml, warnings, errors, sizeKb }`. Options include `theme` (a whole theme object), `data`, `compact`, `templateLanguage`. |
+| `renderHtml(design, options)` | Render any design with the editor's custom blocks, components and themes. |
+| `undo()`, `redo()`, `canUndo()`, `canRedo()`, `clearHistory()` | History. |
+| `getViewport()`, `setViewport(viewport)` | Desktop, mobile or a custom width. |
+| `getSelection()`, `select(selection)` | Selection. |
+| `openPreview()`, `closePreview()`, `openCheck()`, `closeCheck()` | The preview (HTML, plain text, dark mode) and the check panel. |
+
+The same work is available without React: `exportJson`, `importJson` (from a string or an object, repairs old shapes and reports problems), `renderEmail` / `renderEmailInBrowser` with `{ theme }` and the functional API.
+
+**Editor features:** undo and redo, desktop, mobile and custom-width views, drag and drop from the palette and within the canvas, a Layers tree, copy, cut, paste and duplicate (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D), Alt+↑ / Alt+↓ to move, a Check panel that lists problems and jumps to them, image crop and resize before upload, 1 to 4 column layouts, inline rich text with a merge tag menu, a properties panel for every node, keyboard undo and redo (Ctrl+Z, Ctrl+Shift+Z), Delete to remove, a preview that renders the real HTML with its size (Gmail clips at 102 KB), an HTML view to copy, a plain-text view, Liquid and Handlebars template views, and light, dark and inverted previews.
 
 **Blocks:** heading, text, image, button, divider, spacer, social icons, menu, video (thumbnail that links out), static table, HTML, countdown timer, data field, and repeating table or list.
 

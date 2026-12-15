@@ -64,7 +64,10 @@ export interface EditorCtx {
   update: (fn: (d: EmailDesign) => EmailDesign, mergeKey?: string) => void;
   selection: Selection;
   select: (s: Selection) => void;
+  /** 'mobile' when the canvas is narrower than the email's mobile breakpoint (480px). */
   device: 'desktop' | 'mobile';
+  /** Canvas width in px for the current viewport. */
+  canvasWidth: number;
   schema: DataSchema | null;
   data: RenderData | null;
   mergeTags: MergeTag[];

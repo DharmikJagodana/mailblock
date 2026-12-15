@@ -93,7 +93,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
               <span className="mb-toggle-track" />
               <span>Brand admin</span>
             </label>
-            <button type="button" className="mb-btn" onClick={() => setJson(JSON.stringify(ref.current?.getDesign(), null, 2))}>
+            <button type="button" className="mb-btn" onClick={() => setJson(ref.current?.exportJson() ?? '')}>
               Design JSON
             </button>
             <button
