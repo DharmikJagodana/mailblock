@@ -45,9 +45,10 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   );
 }
 
-export function TextInput({ value, onChange, placeholder: rawPlaceholder, multiline, readOnly }: { value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean; readOnly?: boolean }) {
+/** A text field. Its placeholder is translated, unless `example` says it is a sample value (a date, a code, a URL). */
+export function TextInput({ value, onChange, placeholder: rawPlaceholder, example, multiline, readOnly }: { value: string; onChange: (v: string) => void; placeholder?: string; example?: boolean; multiline?: boolean; readOnly?: boolean }) {
   const t = useT();
-  const placeholder = rawPlaceholder ? t(rawPlaceholder) : rawPlaceholder;
+  const placeholder = rawPlaceholder && !example ? t(rawPlaceholder) : rawPlaceholder;
   return multiline ? (
     <textarea className="mb-input mb-textarea" value={value ?? ''} placeholder={placeholder} readOnly={readOnly} onChange={(e) => onChange(e.target.value)} />
   ) : (
@@ -63,7 +64,7 @@ export function NumberInput({ value, onChange, min, max, step = 1, unit }: { val
     const n = Number(theme?.tokens[tok[1]]?.[tok[2]]);
     return (
       <div className="mb-color">
-        <span className="mb-token-chip" title="Follows the theme">{tok[1]}.{tok[2]}{Number.isFinite(n) ? ` · ${n}${unit ?? ''}` : ''}</span>
+        <span className="mb-token-chip" title={t('Follows the theme')}>{tok[1]}.{tok[2]}{Number.isFinite(n) ? ` · ${n}${unit ?? ''}` : ''}</span>
         <button type="button" className="mb-icon-btn" title={t('Use a fixed value')} onClick={() => onChange(Number.isFinite(n) ? n : 0)}>×</button>
       </div>
     );
@@ -167,6 +168,7 @@ export function ColorInput({ value, onChange, allowEmpty = true, noTokens }: { v
               type="button"
               role="listitem"
               className={`mb-swatch${tok?.[2] === name ? ' is-active' : ''}`}
+              translate="no"
               style={{ background: colorOf(name) }}
               title={`${name} (${colorOf(name)})`}
               onClick={() => onChange(`{color.${name}}`)}
@@ -178,7 +180,10 @@ export function ColorInput({ value, onChange, allowEmpty = true, noTokens }: { v
   );
 }
 
-export function Select<T extends string | number>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+/** Option labels are translated unless the option is data (raw: names, fonts, versions) or has no words (400, H1, ⟸). */
+const optionText = (t: (s: string) => string, label: string, raw?: boolean) => (raw || !/\p{L}{2}/u.test(label) ? label : t(label));
+
+export function Select<T extends string | number>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; raw?: boolean }[] }) {
   const t = useT();
   return (
     <select
@@ -191,7 +196,7 @@ export function Select<T extends string | number>({ value, onChange, options }: 
     >
       {options.map((o) => (
         <option key={String(o.value)} value={String(o.value)}>
-          {t(o.label)}
+          {optionText(t, o.label, o.raw)}
         </option>
       ))}
     </select>
@@ -209,13 +214,13 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
   );
 }
 
-export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: React.ReactNode; title?: string }[] }) {
+export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: React.ReactNode; title?: string; raw?: boolean }[] }) {
   const t = useT();
   return (
     <div className="mb-segmented" role="radiogroup">
       {options.map((o) => (
         <button key={o.value} type="button" role="radio" aria-checked={value === o.value} title={o.title ? t(o.title) : undefined} className={value === o.value ? 'is-active' : ''} onClick={() => onChange(o.value)}>
-          {typeof o.label === 'string' ? t(o.label) : o.label}
+          {typeof o.label === 'string' ? optionText(t, o.label, o.raw) : o.label}
         </button>
       ))}
     </div>
@@ -284,8 +289,8 @@ export function BorderInput({ value, onChange }: { value: Border | null; onChang
 
 export function FontSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { fonts, update } = useEditor();
-  const options = [{ value: '', label: 'Email default' }, ...fonts.map((f) => ({ value: f.value, label: f.label })), ...FONT_STACKS.filter((s) => !fonts.some((f) => f.value === s.value))];
-  if (value && !options.some((o) => o.value === value)) options.push({ value, label: value.split(',')[0] });
+  const options: { value: string; label: string; raw?: boolean }[] = [{ value: '', label: 'Email default' }, ...fonts.map((f) => ({ value: f.value, label: f.label, raw: true })), ...FONT_STACKS.filter((s) => !fonts.some((f) => f.value === s.value)).map((s) => ({ ...s, raw: true }))];
+  if (value && !options.some((o) => o.value === value)) options.push({ value, label: value.split(',')[0], raw: true });
   return (
     <Select
       value={value || ''}
@@ -317,6 +322,7 @@ const ASPECTS: { value: string; label: string; ratio: number | null }[] = [
 
 /** Crop to an aspect ratio and scale down before upload, so emails don't carry 4000 px photos. */
 export function CropModal({ file, onDone, onCancel, maxWidth = 1200 }: { file: File; onDone: (f: File) => void; onCancel: () => void; maxWidth?: number }) {
+  const t = useT();
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [aspect, setAspect] = useState('free');
   const [zoom, setZoom] = useState(1);
@@ -383,10 +389,10 @@ export function CropModal({ file, onDone, onCancel, maxWidth = 1200 }: { file: F
   };
 
   return (
-    <div className="mb-modal" role="dialog" aria-modal="true" aria-label="Crop image" onClick={onCancel}>
+    <div className="mb-modal" role="dialog" aria-modal="true" aria-label={t('Crop image')} onClick={onCancel}>
       <div className="mb-modal-panel mb-crop" onClick={(e) => e.stopPropagation()}>
         <div className="mb-modal-head">
-          <strong>Crop and resize</strong>
+          <strong>{t('Crop and resize')}</strong>
           <span className="mb-spacer-flex" />
           {img && box && (
             <span className="mb-muted">
@@ -395,7 +401,7 @@ export function CropModal({ file, onDone, onCancel, maxWidth = 1200 }: { file: F
           )}
         </div>
         <div className="mb-crop-body">
-          <div className="mb-crop-stage">{img ? <canvas ref={canvasRef} /> : <div className="mb-muted">Loading…</div>}</div>
+          <div className="mb-crop-stage">{img ? <canvas ref={canvasRef} /> : <div className="mb-muted">{t('Loading…')}</div>}</div>
           <div className="mb-crop-controls">
             <Field label="Shape">
               <Select value={aspect} onChange={setAspect} options={ASPECTS.map((a) => ({ value: a.value, label: a.label }))} />
@@ -416,14 +422,14 @@ export function CropModal({ file, onDone, onCancel, maxWidth = 1200 }: { file: F
         </div>
         <div className="mb-modal-foot">
           <button type="button" className="mb-btn" onClick={() => onDone(file)}>
-            Use original
+            {t('Use original')}
           </button>
           <span className="mb-spacer-flex" />
           <button type="button" className="mb-btn" onClick={onCancel}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button type="button" className="mb-btn mb-btn-primary" onClick={save} disabled={!img}>
-            Crop and upload
+            {t('Crop and upload')}
           </button>
         </div>
       </div>

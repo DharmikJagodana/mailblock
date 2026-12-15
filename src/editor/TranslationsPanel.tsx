@@ -18,7 +18,7 @@ import {
   textOnly,
 } from '../api/translations';
 import type { EmailDesign } from '../schema/types';
-import { useIcon, useT } from './config';
+import { useIcon, useT, useTx, useUiLocale } from './config';
 import { useEditor } from './context';
 import { languageName } from './langCodes';
 import { LanguageInput, MergeTagInput } from './inputs';
@@ -50,6 +50,8 @@ export function TranslationsPanel({
   readOnly?: boolean;
 }) {
   const t = useT();
+  const tx = useTx();
+  const { locale: uiLocale } = useUiLocale();
   const icon = useIcon();
   const { select } = useEditor();
   const langs = useMemo(() => listLanguages(design), [design]);
@@ -68,11 +70,11 @@ export function TranslationsPanel({
     const c = code.trim();
     if (!c) return;
     try {
-      change((d) => addLanguage(d, { language: c, name: languageName(c) === c ? undefined : languageName(c) }).design);
+      change((d) => addLanguage(d, { language: c }).design);
       setCode('');
       setPicked(c);
       setFilter('todo');
-      setMessage({ text: t('{name} added. Translate below, or export a file for a translator.', { name: languageName(c) }) });
+      setMessage({ text: t('{name} added. Translate below, or export a file for a translator.', { name: languageName(c, undefined, uiLocale) }) });
     } catch (e) {
       setMessage({ text: (e as Error).message, error: true });
     }
@@ -83,7 +85,7 @@ export function TranslationsPanel({
     setRemoving(null);
     if (editing === c) onEdit(null);
     if (picked === c) setPicked(null);
-    setMessage({ text: t('{name} removed.', { name: languageName(c, design.translations?.[c]?.name) }) });
+    setMessage({ text: t('{name} removed.', { name: languageName(c, design.translations?.[c]?.name, uiLocale) }) });
   };
   const write = (f: TranslationField, value: unknown) => current && change((d) => setTranslation(d, { language: current, content: { [f.key]: value } }).design, `tr:${current}:${f.key}`);
   const keep = (f: TranslationField) => current && change((d) => confirmTranslations(d, { language: current, keys: [f.key] }).design);
@@ -133,7 +135,7 @@ export function TranslationsPanel({
         <ul className="mb-lang-list" aria-label={t('Languages')}>
           {langs.map((l) => {
             const pct = l.total ? Math.round((l.done / l.total) * 100) : 100;
-            const name = languageName(l.code, l.name);
+            const name = languageName(l.code, l.name, uiLocale);
             return (
               <li key={l.code} className={`mb-lang${current === l.code ? ' is-active' : ''}`}>
                 <button type="button" className="mb-lang-main" onClick={() => !l.isDefault && setPicked(l.code)} aria-pressed={current === l.code} disabled={l.isDefault}>
@@ -141,7 +143,7 @@ export function TranslationsPanel({
                     <strong>{name}</strong>
                     <span className="mb-lang-code">{l.code}</span>
                     {l.isDefault && <span className="mb-version-tag">{t('Main')}</span>}
-                    {l.direction === 'rtl' && <span className="mb-lang-code">RTL</span>}
+                    {l.direction === 'rtl' && <span className="mb-lang-code">{t('RTL')}</span>}
                   </span>
                   {!l.isDefault && (
                     <>
@@ -182,9 +184,9 @@ export function TranslationsPanel({
         {message && <p className={`mb-hint mb-lang-message${message.error ? ' is-error' : ''}`} role="status">{message.text}</p>}
 
         {current && status && (
-          <section className="mb-lang-fields" aria-label={t('{name} translations', { name: languageName(current, status.name) })}>
+          <section className="mb-lang-fields" aria-label={t('{name} translations', { name: languageName(current, status.name, uiLocale) })}>
             <div className="mb-lang-fields-head">
-              <h4 className="mb-quality-sub">{languageName(current, status.name)}</h4>
+              <h4 className="mb-quality-sub">{languageName(current, status.name, uiLocale)}</h4>
               <Segmented value={filter} onChange={setFilter} options={[{ value: 'todo', label: t('To do') }, { value: 'all', label: t('All') }]} />
             </div>
             {!fields.length && <div className="mb-muted">{filter === 'todo' ? t('Everything is translated and up to date.') : t('Nothing to translate yet.')}</div>}
@@ -192,7 +194,7 @@ export function TranslationsPanel({
               {fields.map((f) => (
                 <li key={f.key} className={`mb-tr is-${f.state}`}>
                   <div className="mb-tr-top">
-                    <button type="button" className="mb-link-btn mb-tr-where" onClick={() => show(f)} title={t('Show on canvas')}>{f.where}</button>
+                    <button type="button" className="mb-link-btn mb-tr-where" onClick={() => show(f)} title={t('Show on canvas')}>{tx(f.whereText, f.where)}</button>
                     <span className={`mb-tr-state is-${f.state}`}>{f.state === 'missing' ? t('To translate') : f.state === 'outdated' ? t('Out of date') : t('Done')}</span>
                   </div>
                   <div className="mb-tr-source" lang={main.code}>{plain(f.source) || '—'}</div>
@@ -220,8 +222,9 @@ export function TranslationsPanel({
 
 function TranslationInput({ field, language, readOnly, onChange }: { field: TranslationField; language: string; readOnly: boolean; onChange: (v: string) => void }) {
   const t = useT();
+  const tx = useTx();
   const value = typeof field.text === 'string' ? field.text : '';
-  const label = t('{where} in {language}', { where: field.where, language });
+  const label = t('{where} in {language}', { where: tx(field.whereText, field.where), language });
   if (field.kind === 'richText')
     return (
       <>

@@ -107,7 +107,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
           {src ? (
             <img src={src} alt={p.alt} style={{ maxWidth: '100%', width: p.width ? p.width : '100%', borderRadius: p.borderRadius, display: 'inline-block', verticalAlign: 'top' }} />
           ) : p.src ? (
-            <div className="mb-placeholder">Image from {p.src}</div>
+            <div className="mb-placeholder">{t('Image from {src}', { src: p.src })}</div>
           ) : (
             <div className="mb-placeholder mb-placeholder-image">
               <span>🖼</span>
@@ -207,14 +207,14 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
         const src = safeUrl(timerImageUrl(p, parseEnd(p.endAt, p.timezone)));
         return (
           <div style={{ ...wrap, textAlign: p.align as any }}>
-            {src ? <img src={src} alt="Countdown" style={{ maxWidth: '100%', width: p.width || undefined }} /> : <div className="mb-placeholder">{t('Countdown image')}</div>}
+            {src ? <img src={src} alt={t('Countdown')} style={{ maxWidth: '100%', width: p.width || undefined }} /> : <div className="mb-placeholder">{t('Countdown image')}</div>}
           </div>
         );
       }
       return <div className="mb-preview-html" style={{ fontFamily: body.fontFamily }} dangerouslySetInnerHTML={{ __html: html ?? '' }} />;
     }
     case 'custom': {
-      if (!customBlocks[block.props.kind]) return <div className="mb-placeholder">Unknown block “{block.props.kind}”. Register it with the customBlocks prop.</div>;
+      if (!customBlocks[block.props.kind]) return <div className="mb-placeholder">{t('Unknown block “{kind}”. Register it with the customBlocks prop.', { kind: block.props.kind })}</div>;
       return <div className="mb-preview-html" style={{ fontFamily: body.fontFamily, color: body.textColor, fontSize: body.fontSize, lineHeight: 1.5 }} dangerouslySetInnerHTML={{ __html: html ?? '' }} />;
     }
     case 'repeater':

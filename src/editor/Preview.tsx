@@ -133,7 +133,7 @@ export function Preview({
           <span className="mb-spacer-flex" />
           {result && (
             <span className={`mb-size${result.sizeKb > 92 ? ' is-warn' : ''}`} title={t('Gmail clips emails over 102 KB')}>
-              {result.sizeKb.toFixed(1)} KB
+              {t('{size} KB', { size: result.sizeKb.toFixed(1) })}
             </span>
           )}
           {copyText != null && (
@@ -170,7 +170,7 @@ export function Preview({
             (template ? (
               <textarea className="mb-code" readOnly value={template.html} />
             ) : (
-              <div className="mb-muted mb-center">Building {lang === 'liquid' ? 'Liquid' : 'Handlebars'} template…</div>
+              <div className="mb-muted mb-center">{t('Building {language} template…', { language: lang === 'liquid' ? 'Liquid' : 'Handlebars' })}</div>
             ))}
         </div>
       </div>

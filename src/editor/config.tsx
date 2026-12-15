@@ -12,6 +12,7 @@ import type { BlockType } from '../schema/types';
 import { SVG_ICONS } from './design/icons';
 import type { i18n as I18n } from 'i18next';
 import { createEditorI18n, localeDirection } from './i18n';
+import { fillTemplate, type Text } from '../text';
 import type { StarterTemplate } from './Starter';
 
 export type IconName =
@@ -87,8 +88,7 @@ export function createTranslator(config?: Pick<EditorConfig, 'messages' | 'trans
       messages?.[text] ??
       fn?.(text) ??
       (i18n ? (i18n.t(text, { defaultValue: text, skipInterpolation: true, ...(count !== undefined ? { count } : {}) }) as string) : text);
-    if (vars) for (const [k, v] of Object.entries(vars)) out = out.split(`{${k}}`).join(String(v));
-    return out;
+    return fillTemplate(out, vars);
   };
 }
 
@@ -126,6 +126,19 @@ export const useUiLocale = () => {
 
 /** The translator for the current editor (English outside an editor). */
 export const useT = (): Translate => useContext(ConfigContext).t;
+
+/** Translate a Text from the core (check results, data problems): its template, then each value that is a Text itself. */
+export function translateText(t: Translate, x: Text): string {
+  const vars: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(x.params ?? {})) vars[k] = typeof v === 'object' ? translateText(t, v) : v;
+  return t(x.key, vars);
+}
+
+/** tx(issue.text, issue.message): the translated Text, or the plain fallback when there is none. */
+export const useTx = () => {
+  const t = useT();
+  return (x: Text | undefined | null, fallback = ''): string => (x ? translateText(t, x) : fallback);
+};
 export const useIcon = () => useContext(ConfigContext).icon;
 export const useConfig = () => useContext(ConfigContext).config;
 

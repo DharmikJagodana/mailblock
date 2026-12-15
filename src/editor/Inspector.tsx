@@ -107,7 +107,7 @@ function LockSection({ kind, id }: { kind: 'row' | 'block'; id: string }) {
       <Toggle
         value={locked}
         onChange={(v) => update((d) => (kind === 'row' ? updateRow(d, id, { locked: v }) : updateBlock(d, id, { locked: v } as Partial<Block>)))}
-        label={kind === 'row' ? t('Lock this row') : t('Lock this block')}
+        label={kind === 'row' ? 'Lock this row' : 'Lock this block'}
       />
       <span className="mb-hint">{locked ? t('Users without lock rights cannot edit, move or delete it.') : t('Lock brand content such as headers and footers.')}</span>
     </div>
@@ -133,7 +133,7 @@ function WebFontsEditor() {
         <TextInput value={name} onChange={setName} />
       </Field>
       <Field label="Stylesheet URL" hint="A Google Fonts or self-hosted CSS link">
-        <TextInput value={url} onChange={setUrl} placeholder={t('https://fonts.googleapis.com/css2?family=Inter')} />
+        <TextInput value={url} onChange={setUrl} placeholder="https://fonts.googleapis.com/css2?family=Inter" />
       </Field>
       <button
         type="button"
@@ -191,8 +191,8 @@ function BodyPanel() {
   return (
     <>
       {subject && (
-        <Section title={t('Inbox')}>
-          <Field label="Subject" hint={subject.onChange ? 'Saved by your app. Type {{ or press { } to add a merge tag.' : 'Set by your app.'}>
+        <Section title="Inbox">
+          <Field label="Subject" hint={subject.onChange ? 'Saved by your app. Type {{ or use the merge tag button to add one.' : 'Set by your app.'}>
             <MergeTagInput value={subject.value} onChange={subject.onChange} placeholder="What the inbox shows first" />
           </Field>
           <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
@@ -201,7 +201,7 @@ function BodyPanel() {
         </Section>
       )}
       <ThemeSection />
-      <Section title={t('General')}>
+      <Section title="General">
         {!subject && (
           <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
             <MergeTagInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
@@ -217,10 +217,10 @@ function BodyPanel() {
           <Segmented value={b.direction} onChange={(direction) => set({ direction })} options={[{ value: 'ltr', label: 'Left to right' }, { value: 'rtl', label: 'Right to left' }]} />
         </Field>
       </Section>
-      <Section title={t('Dates and numbers')} defaultOpen={!!b.formats}>
+      <Section title="Dates and numbers" defaultOpen={!!b.formats}>
         <FormatsEditor value={b.formats ?? {}} lang={b.lang} onChange={(formats, key) => set({ formats: Object.keys(formats).length ? formats : undefined }, key)} />
       </Section>
-      <Section title={t('Colours')}>
+      <Section title="Colours">
         <Field label="Background">
           <ColorInput value={b.backgroundColor} onChange={(backgroundColor) => set({ backgroundColor }, 'body-bg')} />
         </Field>
@@ -235,7 +235,7 @@ function BodyPanel() {
         </Field>
         <Toggle value={b.linkUnderline} onChange={(linkUnderline) => set({ linkUnderline })} label="Underline links" />
       </Section>
-      <Section title={t('Typography')}>
+      <Section title="Typography">
         <Field label="Font">
           <FontSelect value={b.fontFamily} onChange={(fontFamily) => set({ fontFamily: fontFamily || defaultFont() })} />
         </Field>
@@ -243,13 +243,13 @@ function BodyPanel() {
           <NumberInput value={b.fontSize} min={10} max={24} unit="px" onChange={(fontSize) => set({ fontSize }, 'body-fs')} />
         </Field>
       </Section>
-      <Section title={t('Web fonts')} defaultOpen={false}>
+      <Section title="Web fonts" defaultOpen={false}>
         <WebFontsEditor />
       </Section>
-      <Section title={t('Dark mode')} defaultOpen={false}>
+      <Section title="Dark mode" defaultOpen={false}>
         <DarkModeEditor />
       </Section>
-      <Section title={t('Custom CSS')} defaultOpen={false}>
+      <Section title="Custom CSS" defaultOpen={false}>
         <Field label="CSS" hint="Added to the email head. Many clients ignore it, so keep key styles inline.">
           <TextInput multiline value={b.customCss} onChange={(customCss) => set({ customCss }, 'body-css')} />
         </Field>
@@ -276,13 +276,13 @@ function GroupPanel({ group }: { group: RowGroup }) {
   const count = design.rows.filter((r) => r.group === group.id).length;
   return (
     <>
-      <Section title={t('Group')}>
-        <p className="mb-hint">A container of {count} row{count === 1 ? '' : 's'}. With repeat on, all of them are drawn once per item, e.g. three rows per product. Drop rows between the group's rows to add them.</p>
+      <Section title="Group">
+        <p className="mb-hint">{t(count === 1 ? "A container of 1 row. With repeat on, it is drawn once per item. Drop rows between the group's rows to add them." : "A container of {n} rows. With repeat on, all of them are drawn once per item, e.g. three rows per product. Drop rows between the group's rows to add them.", { n: count })}</p>
         <Field label="Name">
           <TextInput value={group.name ?? ''} onChange={(name) => set({ name }, `g-name-${group.id}`)} />
         </Field>
       </Section>
-      <Section title={t('Repeat for each item')}>
+      <Section title="Repeat for each item">
         <Toggle value={!!group.repeat} onChange={(on) => set({ repeat: on ? repeat : null })} label="Repeat these rows" />
         {group.repeat && <RepeatEditor value={group.repeat} onChange={(patch) => set({ repeat: { ...repeat, ...patch } })} />}
         {group.repeat && (
@@ -290,11 +290,11 @@ function GroupPanel({ group }: { group: RowGroup }) {
             <NumberInput value={group.gap} min={0} max={80} step={4} unit="px" onChange={(gap) => set({ gap }, `g-gap-${group.id}`)} />
           </Field>
         )}
-        {group.repeat && <p className="mb-hint">Inside the group, {'{{item.x}}'} reads the current item and {'{{parent.x}}'} the email's own record.</p>}
+        {group.repeat && <p className="mb-hint">{t("Inside the group, {item} reads the current item and {parent} the email's own record.", { item: '{{item.x}}', parent: '{{parent.x}}' })}</p>}
       </Section>
       <VisibilitySection hideOn={group.hideOn} condition={group.condition} onChange={(p) => set(p as Partial<RowGroup>)} options={itemPathOptions(schema)} />
       <SaveAsComponent rowIds={design.rows.filter((r) => r.group === group.id).map((r) => r.id)} defaultName={group.name ?? 'Group'} />
-      <Section title={t('Remove')} defaultOpen={false}>
+      <Section title="Remove" defaultOpen={false}>
         <div className="mb-inline">
           <button type="button" className="mb-btn" onClick={() => (update((d) => ungroup(d, group.id)), select({ kind: 'body' }))}>{t('Ungroup (keep rows)')}</button>
           <button type="button" className="mb-btn" onClick={() => (update((d) => removeGroup(d, group.id)), select({ kind: 'body' }))}>{t('Delete group and rows')}</button>
@@ -313,10 +313,10 @@ function GroupActions({ row }: { row: Row }) {
   const members = row.group ? design.rows.filter((r) => r.group === row.group) : [];
   const isEdge = row.group && (prev?.group !== row.group || next?.group !== row.group);
   return (
-    <Section title={t('Repeating group')} defaultOpen={!!row.group}>
+    <Section title="Repeating group" defaultOpen={!!row.group}>
       {row.group ? (
         <>
-          <p className="mb-hint">This row is in “{design.groups?.[row.group]?.name || 'Repeating group'}”.</p>
+          <p className="mb-hint">{t('This row is in “{name}”.', { name: design.groups?.[row.group]?.name || t('Repeating group') })}</p>
           <div className="mb-inline">
             <button type="button" className="mb-btn" onClick={() => select({ kind: 'group', id: row.group! })}>{t('Group settings')}</button>
             {isEdge && members.length > 1 && (
@@ -355,7 +355,7 @@ function GroupActions({ row }: { row: Row }) {
 function VisibilitySection({ hideOn, condition, onChange, options }: { hideOn?: Device | null; condition?: Row['condition']; onChange: (p: { hideOn?: Device | null; condition?: Row['condition'] }) => void; options: PathOption[] }) {
   const t = useT();
   return (
-    <Section title={t('Visibility')} defaultOpen={!!(hideOn || condition?.rules?.length)}>
+    <Section title="Visibility" defaultOpen={!!(hideOn || condition?.rules?.length)}>
       <Field label="Show on">
         <Segmented
           value={(hideOn === 'mobile' ? 'desktop' : hideOn === 'desktop' ? 'mobile' : 'all') as 'all' | 'desktop' | 'mobile'}
@@ -383,7 +383,7 @@ function RowPanel({ row }: { row: Row }) {
   const repeat: RepeatSpec = row.repeat ?? { source: { kind: 'children' }, filter: null, sort: null, limit: 0, moreText: '' };
   return (
     <>
-      <Section title={t('Layout')}>
+      <Section title="Layout">
         <Field label="Columns" hint="Removing columns moves their blocks into the last column">
           <div className="mb-layout-pick">
             {ROW_LAYOUTS.map((cells) => (
@@ -408,7 +408,7 @@ function RowPanel({ row }: { row: Row }) {
           <TextInput value={row.name ?? ''} onChange={(name) => update((d) => updateRow(d, row.id, { name }), 'row-name')} />
         </Field>
       </Section>
-      <Section title={t('Style')}>
+      <Section title="Style">
         <Field label="Outer background">
           <ColorInput value={p.backgroundColor} onChange={(backgroundColor) => set({ backgroundColor }, 'row-bg')} />
         </Field>
@@ -425,7 +425,7 @@ function RowPanel({ row }: { row: Row }) {
           <NumberInput value={p.borderRadius} min={0} max={40} unit="px" onChange={(borderRadius) => set({ borderRadius }, 'row-r')} />
         </Field>
       </Section>
-      <Section title={t('Repeat row for each item')} defaultOpen={!!row.repeat}>
+      <Section title="Repeat row for each item" defaultOpen={!!row.repeat}>
         <Toggle value={!!row.repeat} onChange={(on) => patchRow({ repeat: on ? repeat : null })} label="Repeat this row (cards layout)" />
         {row.repeat && <RepeatEditor value={row.repeat} onChange={(patch) => patchRow({ repeat: { ...repeat, ...patch } })} />}
         {row.repeat && <p className="mb-hint">{t('Blocks inside this row read fields from each item. Use parent.<field> for the email\'s own item.')}</p>}
@@ -444,7 +444,7 @@ function ColumnPanel({ columnId }: { columnId: string }) {
   const p = c.props;
   const set = (patch: Partial<typeof p>, key?: string) => update((d) => updateColumn(d, columnId, patch), key);
   return (
-    <Section title={t('Column')}>
+    <Section title="Column">
       <Field label="Background">
         <ColorInput value={p.backgroundColor} onChange={(backgroundColor) => set({ backgroundColor }, 'col-bg')} />
       </Field>
@@ -473,7 +473,7 @@ function BlockPanel({ block, row }: { block: Block; row: Row }) {
   return (
     <>
       <BlockFields block={block} set={set} options={options} />
-      <Section title={t('Spacing')} defaultOpen={false}>
+      <Section title="Spacing" defaultOpen={false}>
         {block.type !== 'spacer' && (
           <Field label="Padding">
             <PaddingInput value={p.padding} onChange={(padding) => set({ padding }, 'pad')} />
@@ -484,7 +484,7 @@ function BlockPanel({ block, row }: { block: Block; row: Row }) {
         </Field>
       </Section>
       <VisibilitySection hideOn={block.hideOn} condition={block.condition} onChange={(patch) => update((d) => updateBlock(d, block.id, patch as Partial<Block>))} options={options} />
-      <Section title={t('Reset')} defaultOpen={false}>
+      <Section title="Reset" defaultOpen={false}>
         <button type="button" className="mb-btn" onClick={() => update((d) => updateBlockProps(d, block.id, defaultProps(block.type) as any))}>
           {t('Reset this block to defaults')}
         </button>
@@ -520,6 +520,8 @@ function TypographyFields({ p, set }: { p: any; set: (patch: Record<string, unkn
 }
 
 const NETWORKS: SocialNetwork[] = ['facebook', 'x', 'instagram', 'linkedin', 'youtube', 'tiktok', 'pinterest', 'github', 'whatsapp', 'web', 'email'];
+/** Network names: brands stay as they are; web and email are words. */
+const NETWORK_LABELS: Partial<Record<SocialNetwork, string>> = { facebook: 'Facebook', x: 'X', instagram: 'Instagram', linkedin: 'LinkedIn', youtube: 'YouTube', tiktok: 'TikTok', pinterest: 'Pinterest', github: 'GitHub', whatsapp: 'WhatsApp', web: 'Website', email: 'Email' };
 
 function BlockFields({ block, set, options }: { block: Block; set: (patch: Record<string, unknown>, key?: string) => void; options: PathOption[] }) {
   const t = useT();
@@ -527,7 +529,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
   switch (block.type) {
     case 'text':
       return (
-        <Section title={t('Text')}>
+        <Section title="Text">
           <p className="mb-hint">{t('Click the text on the canvas to edit it. Use the merge tag button to insert fields.')}</p>
           <TypographyFields p={block.props} set={set} />
           <Field label="Letter spacing">
@@ -537,7 +539,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       );
     case 'heading':
       return (
-        <Section title={t('Heading')}>
+        <Section title="Heading">
           <Field label="Level">
             <Segmented value={String(block.props.level) as any} onChange={(v) => set({ level: Number(v) })} options={[1, 2, 3, 4].map((n) => ({ value: String(n), label: `H${n}` }))} />
           </Field>
@@ -549,7 +551,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       );
     case 'image':
       return (
-        <Section title={t('Image')}>
+        <Section title="Image">
           <Field label="Image URL">
             <ImageInput value={block.props.src} onChange={(src) => set({ src }, 'src')} />
           </Field>
@@ -560,7 +562,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           )}
           <Toggle value={!!block.props.decorative} onChange={(decorative) => set({ decorative })} label="Decorative image (screen readers skip it)" />
           <Field label="Link">
-            <MergeTagInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder={t('https://')} />
+            <MergeTagInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder="https://" />
           </Field>
           <Field label="Width" hint="0 = full width">
             <NumberInput value={block.props.width} min={0} max={900} step={10} unit="px" onChange={(width) => set({ width }, 'w')} />
@@ -576,19 +578,19 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
     case 'button':
       return (
         <>
-          <Section title={t('Button')}>
+          <Section title="Button">
             <Field label="Label">
               <MergeTagInput value={block.props.text} onChange={(text) => set({ text }, 'text')} />
             </Field>
             <Field label="Link" hint="https://, mailto:, tel: or a merge tag">
-              <MergeTagInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder={t('https://')} />
+              <MergeTagInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder="https://" />
             </Field>
             <Field label="Align">
               <AlignInput value={block.props.align} onChange={(align) => set({ align })} />
             </Field>
             <Toggle value={block.props.fullWidth} onChange={(fullWidth) => set({ fullWidth })} label="Full width" />
           </Section>
-          <Section title={t('Button style')}>
+          <Section title="Button style">
             <Field label="Button colour">
               <ColorInput value={block.props.buttonColor} onChange={(buttonColor) => set({ buttonColor }, 'bc')} allowEmpty={false} />
             </Field>
@@ -614,7 +616,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       );
     case 'divider':
       return (
-        <Section title={t('Divider')}>
+        <Section title="Divider">
           <Field label="Colour">
             <ColorInput value={block.props.color} onChange={(color) => set({ color }, 'c')} allowEmpty={false} />
           </Field>
@@ -636,7 +638,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       );
     case 'spacer':
       return (
-        <Section title={t('Spacer')}>
+        <Section title="Spacer">
           <Field label="Height">
             <NumberInput value={block.props.height} min={1} max={300} step={4} unit="px" onChange={(height) => set({ height }, 'h')} />
           </Field>
@@ -644,7 +646,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       );
     case 'html':
       return (
-        <Section title={t('HTML')}>
+        <Section title="HTML">
           <Field label="Code" hint="Scripts, forms and event handlers are removed. Merge tags work here too.">
             <TextInput multiline value={block.props.html} onChange={(html) => set({ html }, 'html')} />
           </Field>
@@ -653,18 +655,18 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
     case 'social': {
       const icons = block.props.icons;
       return (
-        <Section title={t('Social links')}>
+        <Section title="Social links">
           {icons.map((ic, i) => (
             <div className="mb-rule" key={i}>
-              <Select value={ic.network} onChange={(network) => set({ icons: icons.map((x, j) => (j === i ? { ...x, network } : x)) })} options={NETWORKS.map((n) => ({ value: n, label: n }))} />
-              <MergeTagInput value={ic.href} onChange={(href) => set({ icons: icons.map((x, j) => (j === i ? { ...x, href } : x)) }, `icon-${i}`)} placeholder={t('https://')} />
+              <Select value={ic.network} onChange={(network) => set({ icons: icons.map((x, j) => (j === i ? { ...x, network } : x)) })} options={NETWORKS.map((n) => ({ value: n, label: NETWORK_LABELS[n] ?? n }))} />
+              <MergeTagInput value={ic.href} onChange={(href) => set({ icons: icons.map((x, j) => (j === i ? { ...x, href } : x)) }, `icon-${i}`)} placeholder="https://" />
               <button type="button" className="mb-icon-btn" title={t('Remove')} onClick={() => set({ icons: icons.filter((_, j) => j !== i) })}>
                 ×
               </button>
             </div>
           ))}
           <button type="button" className="mb-btn" onClick={() => set({ icons: [...icons, { network: 'web', href: 'https://' }] })}>
-            + Add link
+            + {t('Add link')}
           </button>
           <div className="mb-inline">
             <Field label="Icon size">
@@ -686,18 +688,18 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
     case 'menu': {
       const items = block.props.items;
       return (
-        <Section title={t('Menu')}>
+        <Section title="Menu">
           {items.map((it, i) => (
             <div className="mb-rule" key={i}>
-              <MergeTagInput value={it.text} onChange={(text) => set({ items: items.map((x, j) => (j === i ? { ...x, text } : x)) }, `mt-${i}`)} placeholder={t('Label')} />
-              <MergeTagInput value={it.href} onChange={(href) => set({ items: items.map((x, j) => (j === i ? { ...x, href } : x)) }, `mh-${i}`)} placeholder={t('https://')} />
+              <MergeTagInput value={it.text} onChange={(text) => set({ items: items.map((x, j) => (j === i ? { ...x, text } : x)) }, `mt-${i}`)} placeholder="Label" />
+              <MergeTagInput value={it.href} onChange={(href) => set({ items: items.map((x, j) => (j === i ? { ...x, href } : x)) }, `mh-${i}`)} placeholder="https://" />
               <button type="button" className="mb-icon-btn" title={t('Remove')} onClick={() => set({ items: items.filter((_, j) => j !== i) })}>
                 ×
               </button>
             </div>
           ))}
           <button type="button" className="mb-btn" onClick={() => set({ items: [...items, { text: 'Link', href: 'https://' }] })}>
-            + Add item
+            + {t('Add item')}
           </button>
           <Field label="Layout">
             <Segmented value={block.props.layout} onChange={(layout) => set({ layout })} options={[{ value: 'horizontal', label: 'Horizontal' }, { value: 'vertical', label: 'Vertical' }]} />
@@ -719,9 +721,9 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
     }
     case 'video':
       return (
-        <Section title={t('Video')}>
+        <Section title="Video">
           <Field label="Video URL" hint="YouTube links get a thumbnail automatically. Email clients can't play video, so it links out.">
-            <TextInput value={block.props.url} onChange={(url) => set({ url }, 'url')} placeholder={t('https://youtube.com/watch?v=…')} />
+            <TextInput value={block.props.url} onChange={(url) => set({ url }, 'url')} placeholder="https://youtube.com/watch?v=…" />
           </Field>
           <Field label="Custom thumbnail">
             <ImageInput value={block.props.thumbnail} onChange={(thumbnail) => set({ thumbnail }, 'th')} />
@@ -740,19 +742,19 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       const p = block.props;
       return (
         <>
-          <Section title={t('Countdown')}>
+          <Section title="Countdown">
             <Field label="Ends at" hint="Date and time, e.g. 2026-12-31T18:00, or a date field such as {{item.due_date}}">
-              <TextInput value={p.endAt} onChange={(endAt) => set({ endAt }, 'end')} placeholder={t('2026-12-31T18:00')} />
+              <TextInput value={p.endAt} onChange={(endAt) => set({ endAt }, 'end')} placeholder="2026-12-31T18:00" example />
             </Field>
             <Field label="Or use a date field">
               <Select
                 value={(/^\{\{\s*([^}]+?)\s*\}\}$/.exec(p.endAt)?.[1] ?? '').replace(/^item\./, '')}
                 onChange={(v) => v && set({ endAt: `{{${v.includes('.') ? v : `item.${v}`}}}` })}
-                options={[{ value: '', label: 'Choose a field…' }, ...options.filter((o) => !o.type || /date|time/.test(o.type)).map((o) => ({ value: o.value, label: o.label }))]}
+                options={[{ value: '', label: 'Choose a field…' }, ...options.filter((o) => !o.type || /date|time/.test(o.type)).map((o) => ({ value: o.value, label: o.label, raw: true }))]}
               />
             </Field>
             <Field label="Time zone" hint="IANA name such as Asia/Dubai. Empty means UTC.">
-              <TextInput value={p.timezone} onChange={(timezone) => set({ timezone }, 'tz')} placeholder={t('UTC')} />
+              <TextInput value={p.timezone} onChange={(timezone) => set({ timezone }, 'tz')} placeholder="UTC" example />
             </Field>
             <Toggle value={p.showDays} onChange={(showDays) => set({ showDays })} label="Show days" />
             <Toggle value={p.showSeconds} onChange={(showSeconds) => set({ showSeconds })} label="Show seconds" />
@@ -760,15 +762,15 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               <MergeTagInput value={p.expiredText} onChange={(expiredText) => set({ expiredText }, 'exp')} />
             </Field>
           </Section>
-          <Section title={t('Live timer image')} defaultOpen={!!p.imageUrl}>
+          <Section title="Live timer image" defaultOpen={!!p.imageUrl}>
             <Field label="Timer image URL" hint="Your endpoint returns an animated GIF. Placeholders: {end} {bg} {color} {labelColor} {fontSize} {labels}. Empty shows a static countdown worked out when the email is sent.">
-              <TextInput value={p.imageUrl} onChange={(imageUrl) => set({ imageUrl }, 'img')} placeholder="https://timer.example.com/t.gif?end={end}" />
+              <TextInput value={p.imageUrl} onChange={(imageUrl) => set({ imageUrl }, 'img')} placeholder="https://timer.example.com/t.gif?end={end}" example />
             </Field>
             <Field label="Width">
               <NumberInput value={p.width} min={0} max={800} unit="px" onChange={(width) => set({ width }, 'w')} />
             </Field>
           </Section>
-          <Section title={t('Style')}>
+          <Section title="Style">
             <Field label="Digit background">
               <ColorInput value={p.digitBackground} onChange={(digitBackground) => set({ digitBackground }, 'db')} />
             </Field>
@@ -785,7 +787,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               <AlignInput value={p.align} onChange={(align) => set({ align })} />
             </Field>
           </Section>
-          <Section title={t('Labels')} defaultOpen={false}>
+          <Section title="Labels" defaultOpen={false}>
             {(['days', 'hours', 'minutes', 'seconds'] as const).map((k) => (
               <Field key={k} label={k[0].toUpperCase() + k.slice(1)}>
                 <TextInput value={p.labels[k]} onChange={(v) => set({ labels: { ...p.labels, [k]: v } }, `lb-${k}`)} />
@@ -800,7 +802,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
     case 'field':
       return (
         <>
-          <Section title={t('Data field')}>
+          <Section title="Data field">
             <Field label="Field">
               <PathPicker value={block.props.path} onChange={(path) => set({ path })} options={options} />
             </Field>
@@ -809,7 +811,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
             </Field>
             <FormatFields renderer={block.props.renderer} type={options.find((o) => o.value === block.props.path)?.type} format={block.props.format} onChange={(format) => set({ format })} />
             <Field label="If empty, show">
-              <MergeTagInput value={block.props.fallback} onChange={(fallback) => set({ fallback }, 'fb')} placeholder={t('Nothing (hide)')} />
+              <MergeTagInput value={block.props.fallback} onChange={(fallback) => set({ fallback }, 'fb')} placeholder="Nothing (hide)" />
             </Field>
             <div className="mb-inline">
               <Field label="Before">
@@ -820,7 +822,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               </Field>
             </div>
           </Section>
-          <Section title={t('Label')}>
+          <Section title="Label">
             <Field label="Label text">
               <MergeTagInput value={block.props.label} onChange={(label) => set({ label, labelPosition: label && block.props.labelPosition === 'none' ? 'left' : block.props.labelPosition }, 'lbl')} />
             </Field>
@@ -831,7 +833,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               <ColorInput value={block.props.labelColor} onChange={(labelColor) => set({ labelColor }, 'lc')} />
             </Field>
           </Section>
-          <Section title={t('Text style')} defaultOpen={false}>
+          <Section title="Text style" defaultOpen={false}>
             <Field label="Weight">
               <Select value={block.props.fontWeight} onChange={(fontWeight) => set({ fontWeight })} options={[400, 500, 600, 700].map((n) => ({ value: n, label: String(n) }))} />
             </Field>
@@ -844,10 +846,10 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       const itemOptions = sourcePathOptions(schema, p.source);
       return (
         <>
-          <Section title={t('Data')}>
+          <Section title="Data">
             <RepeatEditor value={p} onChange={(patch) => set(patch as Record<string, unknown>)} />
           </Section>
-          <Section title={t('Layout')}>
+          <Section title="Layout">
             <Field label="Show as">
               <Segmented value={p.layout} onChange={(layout) => set({ layout })} options={[{ value: 'table', label: 'Table' }, { value: 'list', label: 'List' }]} />
             </Field>
@@ -873,7 +875,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               </>
             )}
             <Field label="When there are no items">
-              <MergeTagInput value={p.emptyText} onChange={(emptyText) => set({ emptyText }, 'et')} placeholder={t('Hide the block')} />
+              <MergeTagInput value={p.emptyText} onChange={(emptyText) => set({ emptyText }, 'et')} placeholder="Hide the block" />
             </Field>
           </Section>
           <TableStyleSection p={p} set={set} />
@@ -888,7 +890,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
 function TableStyleSection({ p, set }: { p: any; set: (patch: Record<string, unknown>, key?: string) => void }) {
   const t = useT();
   return (
-    <Section title={t('Table style')} defaultOpen={false}>
+    <Section title="Table style" defaultOpen={false}>
       <Field label="Header background">
         <ColorInput value={p.headerBackground} onChange={(headerBackground) => set({ headerBackground }, 'hb')} />
       </Field>
@@ -937,7 +939,7 @@ function TableFields({ block, set }: { block: Extract<Block, { type: 'table' }>;
   };
   return (
     <>
-      <Section title={t('Table')}>
+      <Section title="Table">
         <div className="mb-inline">
           <Field label="Columns">
             <NumberInput value={cols} min={1} max={8} onChange={setCols} />
@@ -972,8 +974,9 @@ function TableFields({ block, set }: { block: Extract<Block, { type: 'table' }>;
 
 function CustomFields({ block, set }: { block: Extract<Block, { type: 'custom' }>; set: (patch: Record<string, unknown>, key?: string) => void }) {
   const { customBlocks } = useEditor();
+  const t = useT();
   const def = customBlocks[block.props.kind];
-  if (!def) return <p className="mb-hint">No definition for “{block.props.kind}”. Pass it in the customBlocks prop.</p>;
+  if (!def) return <p className="mb-hint">{t('No definition for “{kind}”. Pass it in the customBlocks prop.', { kind: block.props.kind })}</p>;
   const v = block.props.values;
   const put = (key: string, value: unknown) => set({ values: { ...v, [key]: value } }, `cv-${key}`);
   return (
@@ -1024,12 +1027,12 @@ function LinkedRowPanel({ row }: { row: Row }) {
   if (!components) return <p className="mb-hint">{t('Pass the components prop to manage linked components.')}</p>;
   const c = info.data;
   const options = [
-    { value: 'latest', label: `${t('Latest')}${c ? ` (v${c.latestVersion})` : ''}` },
-    ...Object.entries(c?.tags ?? {}).map(([t, n]) => ({ value: t, label: `${t} (v${n})` })),
-    ...(versions.data ?? []).map((v) => ({ value: `v${v.version}`, label: `v${v.version}${v.note ? ` · ${v.note}` : ''}` })),
+    { value: 'latest', label: c ? t('Latest (v{v})', { v: c.latestVersion }) : t('Latest'), raw: true },
+    ...Object.entries(c?.tags ?? {}).map(([t, n]) => ({ value: t, label: `${t} (v${n})`, raw: true })),
+    ...(versions.data ?? []).map((v) => ({ value: `v${v.version}`, label: `v${v.version}${v.note ? ` · ${v.note}` : ''}`, raw: true })),
   ];
   const value = typeof ref.version === 'number' ? `v${ref.version}` : /^\d+$/.test(ref.version) ? `v${ref.version}` : ref.version;
-  if (!options.some((o) => o.value === value)) options.push({ value, label: `${value} (missing)` });
+  if (!options.some((o) => o.value === value)) options.push({ value, label: t('{value} (missing)', { value }), raw: true });
   const slots = current.data?.slots ?? [];
   const overrides = ref.overrides ?? {};
   const slotDefault = (blockId: string, prop: string) => {
@@ -1043,16 +1046,16 @@ function LinkedRowPanel({ row }: { row: Row }) {
         <Field label="Version" hint="Latest follows every new version. A tag or a fixed version stays put until you change it.">
           <Select value={value} onChange={(v) => update((d) => setComponentVersion(d, { rowId: row.id, version: v }).design)} options={options} />
         </Field>
-        {current.data && <p className="mb-hint">Showing v{current.data.version}{current.data.note ? `: ${current.data.note}` : ''}.</p>}
+        {current.data && <p className="mb-hint">{current.data.note ? t('Showing v{v}: {note}', { v: current.data.version, note: current.data.note }) : t('Showing v{v}', { v: current.data.version })}</p>}
         {uses > 1 && (
           <button type="button" className="mb-btn" onClick={() => update((d) => setComponentVersionEverywhere(d, { componentId: ref.componentId, version: ref.version }).design)}>
-            Use this version for all {uses} uses here
+            {t('Use this version for all {n} uses here', { n: uses })}
           </button>
         )}
         {current.error && <p className="mb-error">{current.error.message}</p>}
       </Section>
       {slots.length > 0 && (
-        <Section title={t('Content for this template')}>
+        <Section title="Content for this template">
           {slots.map((s) => (
             <Field key={s.id} label={s.label}>
               <div className="mb-slot">
@@ -1068,7 +1071,7 @@ function LinkedRowPanel({ row }: { row: Row }) {
           <p className="mb-hint">{t('Empty fields use the component\'s own content.')}</p>
         </Section>
       )}
-      <Section title={t('Actions')}>
+      <Section title="Actions">
         <div className="mb-actions">
           {onEditComponent && current.data && (
             <button type="button" className="mb-btn" onClick={() => onEditComponent(ref.componentId, current.data!.version)}>
@@ -1116,9 +1119,9 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
   if (!components) return null;
   const isNew = target === '__new';
   return (
-    <Section title={t('Save as central component')} defaultOpen={false}>
+    <Section title="Save as central component" defaultOpen={false}>
       <Field label="Save to">
-        <Select value={target} onChange={setTarget} options={[{ value: '__new', label: 'A new component' }, ...(list.data ?? []).map((c) => ({ value: c.id, label: `New version of ${c.name} (now v${c.latestVersion})` }))]} />
+        <Select value={target} onChange={setTarget} options={[{ value: '__new', label: 'A new component' }, ...(list.data ?? []).map((c) => ({ value: c.id, label: t('New version of {name} (now v{v})', { name: c.name, v: c.latestVersion }) }))]} />
       </Field>
       {isNew && (
         <Field label="Name">
@@ -1126,7 +1129,7 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
         </Field>
       )}
       <Field label="Version note">
-        <TextInput value={note} onChange={setNote} placeholder={t('What changed')} />
+        <TextInput value={note} onChange={setNote} placeholder="What changed" />
       </Field>
       <Toggle value={link} onChange={setLink} label="Replace these rows with a live link" />
       <button

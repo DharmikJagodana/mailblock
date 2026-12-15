@@ -26,6 +26,9 @@ const SAMPLE_DATE = () => {
   return d;
 };
 
+/** Units for the unit format, by their CLDR name. */
+const UNIT_LABELS: Record<string, string> = { kilometer: 'kilometres', mile: 'miles', meter: 'metres', kilogram: 'kilograms', pound: 'pounds', liter: 'litres', hour: 'hours', minute: 'minutes', day: 'days', gigabyte: 'gigabytes', celsius: 'degrees Celsius', fahrenheit: 'degrees Fahrenheit' };
+
 /** Date formats offered in pickers: [value, label]. */
 export const DATE_PRESETS: [string, string][] = [
   ['short', 'Short'],
@@ -255,7 +258,7 @@ export function TagFormatPanel({
               <Select
                 value={unit}
                 onChange={setUnit}
-                options={['', 'kilometer', 'mile', 'meter', 'kilogram', 'pound', 'liter', 'hour', 'minute', 'day', 'gigabyte', 'celsius', 'fahrenheit'].map((u) => ({ value: u, label: u || 'Choose a unit' }))}
+                options={['', 'kilometer', 'mile', 'meter', 'kilogram', 'pound', 'liter', 'hour', 'minute', 'day', 'gigabyte', 'celsius', 'fahrenheit'].map((u) => ({ value: u, label: u ? UNIT_LABELS[u] ?? u : 'Choose a unit' }))}
               />
             </Field>
           )}
@@ -323,7 +326,7 @@ export function FormatsEditor({ value, onChange, lang }: { value: EmailFormats; 
   return (
     <>
       <Field label="Locale" hint="Order, names and digits of dates and numbers, e.g. en-GB writes 15/12/2026">
-        <LocaleInput value={f.locale ?? ''} onChange={(l) => set({ locale: l || undefined }, 'fmt-locale')} placeholder={lang ? `${lang} (the content language)` : 'en-US'} />
+        <LocaleInput value={f.locale ?? ''} onChange={(l) => set({ locale: l || undefined }, 'fmt-locale')} placeholder={lang ? t('{lang} (the content language)', { lang }) : 'en-US'} />
       </Field>
       <Field label="Time zone" hint="For values with a time">
         <TimeZoneInput value={f.timezone ?? ''} onChange={(z) => set({ timezone: z || undefined }, 'fmt-tz')} placeholder="UTC" />

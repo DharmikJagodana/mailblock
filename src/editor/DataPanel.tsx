@@ -8,9 +8,40 @@ import React, { useMemo, useState } from 'react';
 import { contractJsonSchema, dataContract, setDataRequirements, validateData, type ContractField, type DataIssue } from '../data/contract';
 import type { DataSchema, RenderData } from '../data/types';
 import type { EmailDesign } from '../schema/types';
-import { useIcon, useT } from './config';
+import { useIcon, useT, useTx } from './config';
 import { Field, TextInput, Toggle } from './controls';
 import { useEditor } from './context';
+
+/** Readable names of data field types. */
+const FIELD_TYPE_LABELS: Record<string, string> = {
+  text: 'text',
+  long_text: 'long text',
+  rich_text: 'rich text',
+  number: 'number',
+  status: 'status',
+  date: 'date',
+  datetime: 'date and time',
+  date_range: 'date range',
+  time: 'time',
+  boolean: 'yes / no',
+  rating: 'rating',
+  progress: 'progress',
+  breakdown: 'breakdown',
+  email: 'email address',
+  phone: 'phone number',
+  link: 'link',
+  location: 'location',
+  country: 'country',
+  color: 'colour',
+  id: 'ID',
+  audit: 'date and person',
+  duration: 'duration',
+  people: 'people',
+  tags: 'tags',
+  files: 'files',
+  relation: 'linked items',
+  lookup: 'lookup',
+};
 
 export function DataPanel({
   design,
@@ -32,6 +63,7 @@ export function DataPanel({
   readOnly?: boolean;
 }) {
   const t = useT();
+  const tx = useTx();
   const icon = useIcon();
   const { select } = useEditor();
   const opts = useMemo(() => ({ schema, tokenPrefix, knownTags }), [schema, tokenPrefix, knownTags]);
@@ -128,14 +160,14 @@ export function DataPanel({
                         <div className="mb-contract-top">
                           <button type="button" className="mb-contract-name" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : f.path)}>
                             <code>{f.path}</code>
-                            <span className="mb-lang-code">{isList ? t('list') : f.type === 'unknown' ? t('any') : f.type}</span>
+                            <span className="mb-lang-code">{isList ? t('list') : f.type === 'unknown' ? t('any') : FIELD_TYPE_LABELS[f.type] ? t(FIELD_TYPE_LABELS[f.type]) : f.type}</span>
                           </button>
                           <span className="mb-contract-req" title={t('Required values must be present for the email to send')}>
                             <Toggle value={f.required} label="Required" onChange={(required) => !readOnly && note(f.path, { required })} />
                           </span>
                         </div>
                         <button type="button" className="mb-link-btn mb-contract-used" onClick={() => jump(f)}>
-                          {f.usedIn[0]?.where ?? t('Email settings')}
+                          {f.usedIn[0] ? tx(f.usedIn[0].whereText, f.usedIn[0].where) : t('Email settings')}
                           {extra > 0 ? ` ${t('and {n} more', { n: extra })}` : ''}
                         </button>
                         {f.description && !expanded && <div className="mb-hint">{f.description}</div>}
@@ -149,7 +181,7 @@ export function DataPanel({
                             </Field>
                             {f.usedIn.length > 1 && (
                               <ul className="mb-changes">
-                                {f.usedIn.map((u, i) => <li key={i}><span className="mb-change-kind">·</span>{u.where}</li>)}
+                                {f.usedIn.map((u, i) => <li key={i}><span className="mb-change-kind">·</span>{tx(u.whereText, u.where)}</li>)}
                               </ul>
                             )}
                           </div>
@@ -194,6 +226,7 @@ export function DataPanel({
 
 function IssueList({ issues }: { issues: DataIssue[] }) {
   const t = useT();
+  const tx = useTx();
   const icon = useIcon();
   const level = (l: DataIssue['level']) => (l === 'error' ? 'error' : 'warning');
   return (
@@ -202,7 +235,7 @@ function IssueList({ issues }: { issues: DataIssue[] }) {
         <li key={k} className={`is-${level(i.level)}`}>
           <div className="mb-compat">
             <span className={`mb-issue-icon is-${level(i.level)}`} aria-label={t(i.level === 'error' ? 'Error' : 'Warning')}>{icon(level(i.level))}</span>
-            <span>{i.message}</span>
+            <span>{tx(i.text, i.message)}</span>
           </div>
         </li>
       ))}

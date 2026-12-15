@@ -770,7 +770,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     { kind: 'heading', label: t('Show on canvas') },
     ...langSummaries.map((l): ToolbarMenuItem => ({
       kind: 'radio',
-      label: languageName(l.code, l.name),
+      label: languageName(l.code, l.name, uiLocale),
       hint: l.isDefault ? t('main') : `${l.total ? Math.round((l.done / l.total) * 100) : 100}%`,
       checked: (lang ?? mainLang) === l.code,
       onSelect: () => setEditLang(l.isDefault ? null : l.code),
@@ -872,15 +872,15 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
             {show('languages') && (
               <ToolbarMenu
                 className="mb-lang-menu"
-                icon={<>{icon('globe')}<span className="mb-lang-current">{lang ? languageName(lang, design.translations?.[lang]?.name) : languageName(mainLang)}</span><span className="mb-lang-code-short">{(lang ?? mainLang).toUpperCase()}</span>{icon('chevronDown')}</>}
-                label={`${(lang ?? mainLang).toUpperCase()} ${lang ? languageName(lang, design.translations?.[lang]?.name) : languageName(mainLang)}, ${t('language shown on the canvas')}`}
+                icon={<>{icon('globe')}<span className="mb-lang-current">{lang ? languageName(lang, design.translations?.[lang]?.name, uiLocale) : languageName(mainLang, undefined, uiLocale)}</span><span className="mb-lang-code-short">{(lang ?? mainLang).toUpperCase()}</span>{icon('chevronDown')}</>}
+                label={`${(lang ?? mainLang).toUpperCase()} ${lang ? languageName(lang, design.translations?.[lang]?.name, uiLocale) : languageName(mainLang, undefined, uiLocale)}, ${t('language shown on the canvas')}`}
                 active={panel === 'languages' || !!lang}
                 items={languageItems}
               />
             )}
             {lang && (
               <button type="button" className="mb-btn mb-btn-primary mb-lang-back" onClick={() => setEditLang(null)} title={t('Show the main language again')}>
-                {t('Back to {name}', { name: languageName(mainLang) })}
+                {t('Back to {name}', { name: languageName(mainLang, undefined, uiLocale) })}
               </button>
             )}
             <span className="mb-topbar-sep" aria-hidden="true" />

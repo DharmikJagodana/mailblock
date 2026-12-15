@@ -36,9 +36,9 @@ export function PathPicker({ value, onChange, options }: { value: string; onChan
       <Select
         value={known ? value : '__custom'}
         onChange={(v) => onChange(v === '__custom' ? value : v)}
-        options={[...options.map((o) => ({ value: o.value, label: o.label })), { value: '__custom', label: 'Custom path…' }]}
+        options={[...options.map((o) => ({ value: o.value, label: o.label, raw: true })), { value: '__custom', label: 'Custom path…' }]}
       />
-      {!known && <TextInput value={value} onChange={onChange} placeholder={t('field id or company.name')} />}
+      {!known && <TextInput value={value} onChange={onChange} placeholder="field id or company.name" />}
     </div>
   );
 }
@@ -82,7 +82,7 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
           <div className="mb-rule" key={i}>
             <PathPicker value={r.path} onChange={(path) => patch({ path })} options={options} />
             <Select value={r.op} onChange={(o) => patch({ op: o })} options={OPS} />
-            {!op?.noValue && <TextInput value={String(r.value ?? '')} onChange={(v) => patch({ value: v })} placeholder={t('value')} />}
+            {!op?.noValue && <TextInput value={String(r.value ?? '')} onChange={(v) => patch({ value: v })} placeholder="value" />}
             <button type="button" className="mb-icon-btn" title={t('Remove rule')} onClick={() => set({ ...cond, rules: cond.rules.filter((_, j) => j !== i) })}>
               ×
             </button>
@@ -99,7 +99,8 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
 /** Source, filter, sort and limit for a repeater or a repeated row. */
 export function RepeatEditor({ value, onChange }: { value: RepeatSpec; onChange: (patch: Partial<RepeatSpec>) => void }) {
   const { schema } = useEditor();
-  const sources = sourceOptions(schema);
+  const t = useT();
+  const sources = sourceOptions(schema, t);
   const current = sourceKey(value.source);
   const options = sourcePathOptions(schema, value.source);
   const sort: SortSpec = value.sort ?? { path: '', dir: 'asc' };
@@ -112,7 +113,7 @@ export function RepeatEditor({ value, onChange }: { value: RepeatSpec; onChange:
             const s = sources.find((x) => x.value === k);
             if (s) onChange({ source: s.source as DataSource });
           }}
-          options={sources.some((s) => s.value === current) ? sources : [{ value: current, label: current, source: value.source }, ...sources]}
+          options={sources.some((s) => s.value === current) ? sources : [{ value: current, label: current, source: value.source, raw: true as const }, ...sources]}
         />
       </Field>
       <Field label="Only include items where">
@@ -260,17 +261,17 @@ export function FormatFields({ renderer: given, type, format, onChange }: { rend
   if (renderer === 'link')
     return (
       <Field label="Link text">
-        <TextInput value={format.linkText ?? ''} onChange={(linkText) => set({ linkText })} placeholder={t('Use the value')} />
+        <TextInput value={format.linkText ?? ''} onChange={(linkText) => set({ linkText })} placeholder="Use the value" />
       </Field>
     );
   if (renderer === 'boolean')
     return (
       <div className="mb-inline">
         <Field label="Yes text">
-          <TextInput value={format.trueText ?? ''} onChange={(trueText) => set({ trueText })} placeholder={t('Yes')} />
+          <TextInput value={format.trueText ?? ''} onChange={(trueText) => set({ trueText })} placeholder="Yes" />
         </Field>
         <Field label="No text">
-          <TextInput value={format.falseText ?? ''} onChange={(falseText) => set({ falseText })} placeholder={t('No')} />
+          <TextInput value={format.falseText ?? ''} onChange={(falseText) => set({ falseText })} placeholder="No" />
         </Field>
       </div>
     );

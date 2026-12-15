@@ -50,16 +50,17 @@ export function sourcePathOptions(schema: DataSchema | null, source: DataSource)
 }
 
 /** Repeat sources offered by the schema. */
-export function sourceOptions(schema: DataSchema | null): { value: string; label: string; source: DataSource }[] {
-  const out: { value: string; label: string; source: DataSource }[] = [];
-  if (!schema || schema.childFields) out.push({ value: 'children', label: schema?.childLabel || 'Child items', source: { kind: 'children' } });
+export function sourceOptions(schema: DataSchema | null, t: (text: string, vars?: Record<string, string | number>) => string = (s) => s): { value: string; label: string; source: DataSource; raw: true }[] {
+  /** Labels are translated here (or are data), so Select shows them as they are. */
+  const out: { value: string; label: string; source: DataSource; raw: true }[] = [];
+  if (!schema || schema.childFields) out.push({ value: 'children', label: schema?.childLabel || t('Child items'), source: { kind: 'children' }, raw: true });
   Object.entries(schema?.relations ?? {}).forEach(([field, rel]) =>
-    out.push({ value: `related:${field}`, label: `${rel.name} (linked)`, source: { kind: 'related', field } })
+    out.push({ value: `related:${field}`, label: t('{name} (linked)', { name: rel.name }), source: { kind: 'related', field }, raw: true })
   );
   (schema?.fields ?? [])
     .filter((f) => ['people', 'files', 'tags', 'lookup'].includes(f.type))
-    .forEach((f) => out.push({ value: `list:${f.id}`, label: `${f.title} (each value)`, source: { kind: 'list', field: f.id } }));
-  out.push({ value: 'updates', label: 'Updates / comments', source: { kind: 'updates' } });
+    .forEach((f) => out.push({ value: `list:${f.id}`, label: t('{field} (each value)', { field: f.title }), source: { kind: 'list', field: f.id }, raw: true }));
+  out.push({ value: 'updates', label: t('Updates / comments'), source: { kind: 'updates' }, raw: true });
   return out;
 }
 

@@ -4,8 +4,8 @@
  */
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EditorContext, type MergeTag } from './context';
-import { useT } from './config';
-import { LANG_CODES, languageName, localeCodes, localeName } from './langCodes';
+import { useT, useUiLocale } from './config';
+import { displayNames, languageCodes, languageName, localeCodes, localeName } from './langCodes';
 import { timeZones, validLocale } from '../data/dates';
 import { mergeTagRe, parseFilters, stringifyFilters, type TagFilter } from '../data/filters';
 import { filtersLabel, kindOfType, TagFormatPanel } from './formats';
@@ -577,12 +577,15 @@ export function LanguageInput(props: {
   placeholder?: string;
   ariaLabel?: string;
 }) {
+  const t = useT();
+  const { locale } = useUiLocale();
+  const options = useMemo(() => languageCodes(locale), [locale]);
   return (
     <ComboInput
       {...props}
-      options={LANG_CODES}
-      listLabel="Languages"
-      display={(v) => `${languageName(v)}${languageName(v) !== v ? ` (${v})` : ''}`}
+      options={options}
+      listLabel={t('Languages')}
+      display={(v) => `${languageName(v, undefined, locale)}${languageName(v, undefined, locale) !== v ? ` (${v})` : ''}`}
       accept={(x) => (BCP47.test(x) ? x : null)}
     />
   );
@@ -590,13 +593,15 @@ export function LanguageInput(props: {
 
 /** A searchable locale field (language plus region) for date and number formats. */
 export function LocaleInput(props: { value: string; onChange: (code: string) => void; placeholder?: string; ariaLabel?: string }) {
-  const options = useMemo(() => localeCodes(), []);
+  const t = useT();
+  const { locale } = useUiLocale();
+  const options = useMemo(() => localeCodes(locale), [locale]);
   return (
     <ComboInput
       {...props}
       options={options}
-      listLabel="Locales"
-      display={(v) => `${localeName(v)} (${v})`}
+      listLabel={t('Locales')}
+      display={(v) => `${localeName(v, locale)} (${v})`}
       accept={(x) => (BCP47.test(x) && validLocale(x) ? x : null)}
     />
   );
@@ -604,14 +609,17 @@ export function LocaleInput(props: { value: string; onChange: (code: string) => 
 
 /** A searchable IANA time zone field. */
 export function TimeZoneInput(props: { value: string; onChange: (tz: string) => void; placeholder?: string; ariaLabel?: string }) {
+  const t = useT();
   const options = useMemo(() => timeZones().map((z) => [z, zoneLabel(z)] as [string, string]), []);
-  return <ComboInput {...props} options={options} listLabel="Time zones" display={(v) => v.replace(/_/g, ' ')} matchAnywhere max={600} accept={(x) => (validZone(x) ? x : null)} />;
+  return <ComboInput {...props} options={options} listLabel={t('Time zones')} display={(v) => v.replace(/_/g, ' ')} matchAnywhere max={600} accept={(x) => (validZone(x) ? x : null)} />;
 }
 
 /** A searchable currency field (ISO 4217 codes). */
 export function CurrencyInput(props: { value: string; onChange: (code: string) => void; placeholder?: string; ariaLabel?: string }) {
-  const options = useMemo(() => currencyCodes(), []);
-  return <ComboInput {...props} options={options} listLabel="Currencies" accept={(x) => (/^[a-z]{3}$/i.test(x) ? x.toUpperCase() : null)} />;
+  const t = useT();
+  const { locale } = useUiLocale();
+  const options = useMemo(() => currencyCodes(locale), [locale]);
+  return <ComboInput {...props} options={options} listLabel={t('Currencies')} accept={(x) => (/^[a-z]{3}$/i.test(x) ? x.toUpperCase() : null)} />;
 }
 
 function zoneLabel(z: string): string {
@@ -633,9 +641,9 @@ function validZone(z: string): boolean {
 }
 
 const COMMON_CURRENCIES = ['USD', 'EUR', 'GBP', 'AED', 'SAR', 'INR', 'JPY', 'CNY', 'CAD', 'AUD', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'BRL', 'MXN', 'ZAR', 'SGD', 'HKD', 'KRW', 'TRY', 'EGP', 'QAR', 'KWD'];
-let currencyList: [string, string][] | null = null;
-function currencyCodes(): [string, string][] {
-  if (currencyList) return currencyList;
+const currencyLists = new Map<string, [string, string][]>();
+function currencyCodes(uiLocale: string): [string, string][] {
+  if (currencyLists.has(uiLocale)) return currencyLists.get(uiLocale)!;
   const sv = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf;
   let codes = COMMON_CURRENCIES;
   try {
@@ -643,12 +651,8 @@ function currencyCodes(): [string, string][] {
   } catch {
     /* older runtimes */
   }
-  let names: Intl.DisplayNames | null = null;
-  try {
-    names = new Intl.DisplayNames(['en'], { type: 'currency' });
-  } catch {
-    /* old browser */
-  }
-  currencyList = codes.map((c) => [c, names?.of(c) ?? c]);
-  return currencyList;
+  const names = displayNames(uiLocale, 'currency');
+  const list = codes.map((c) => [c, names?.of(c) ?? c] as [string, string]);
+  currencyLists.set(uiLocale, list);
+  return list;
 }

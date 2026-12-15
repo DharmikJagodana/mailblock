@@ -45,7 +45,7 @@ export function Layers() {
             {row.columns.length > 1 && (
               <div className={`mb-layer${sel('column', c.id) ? ' is-active' : ''}`}>
                 <button type="button" className="mb-layer-name mb-muted" onClick={() => select({ kind: 'column', id: c.id })}>
-                  Column {ci + 1}
+                  {t('Column {n}', { n: ci + 1 })}
                 </button>
               </div>
             )}

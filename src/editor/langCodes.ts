@@ -28,37 +28,55 @@ export const LOCALE_TAGS: string[] = [
   'ca-ES', 'eu-ES', 'gl-ES', 'ga-IE',
 ];
 
-let localeList: [string, string][] | null = null;
-/** LOCALE_TAGS with readable names ("German (Switzerland)"), language names from the browser. */
-export function localeCodes(): [string, string][] {
-  if (localeList) return localeList;
-  let names: Intl.DisplayNames | null = null;
-  try {
-    names = new Intl.DisplayNames(['en'], { type: 'language' });
-  } catch {
-    /* old browser */
+const namers = new Map<string, Intl.DisplayNames | null>();
+/** Names of languages or currencies in the editor's own language, falling back to English. */
+export function displayNames(uiLocale: string, type: 'language' | 'currency'): Intl.DisplayNames | null {
+  const key = `${uiLocale}|${type}`;
+  if (!namers.has(key)) {
+    let n: Intl.DisplayNames | null = null;
+    try {
+      n = new Intl.DisplayNames([uiLocale, 'en'], { type, fallback: 'code' });
+    } catch {
+      /* old browser or unknown locale */
+    }
+    namers.set(key, n);
   }
-  localeList = LOCALE_TAGS.map((c) => [c, names?.of(c) ?? c] as [string, string]);
-  return localeList;
+  return namers.get(key)!;
 }
 
-/** A readable name for a locale tag: "German (Switzerland)". */
-export function localeName(code: string): string {
+const nameOf = (uiLocale: string, code: string): string | undefined => {
   try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code.split(/-u-/i)[0]) ?? code;
+    return displayNames(uiLocale, 'language')?.of(code.split(/-u-/i)[0]);
   } catch {
-    return code;
+    return undefined;
   }
+};
+
+const localeLists = new Map<string, [string, string][]>();
+/** LOCALE_TAGS with readable names ("German (Switzerland)") in the editor's language. */
+export function localeCodes(uiLocale = 'en'): [string, string][] {
+  if (!localeLists.has(uiLocale)) localeLists.set(uiLocale, LOCALE_TAGS.map((c) => [c, nameOf(uiLocale, c) ?? c] as [string, string]));
+  return localeLists.get(uiLocale)!;
 }
 
-/** A readable name for a language code: the given name, the browser's name for it, or the code. */
-export function languageName(code: string, given?: string): string {
-  if (given) return given;
-  const known = LANG_CODES.find(([c]) => c.toLowerCase() === code.toLowerCase());
-  if (known) return known[1];
-  try {
-    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
-  } catch {
-    return code;
-  }
+/** A readable name for a locale tag in the editor's language: "German (Switzerland)", "الألمانية (سويسرا)". */
+export function localeName(code: string, uiLocale = 'en'): string {
+  return nameOf(uiLocale, code) ?? code;
+}
+
+const languageLists = new Map<string, [string, string][]>();
+/** LANG_CODES with names in the editor's language. */
+export function languageCodes(uiLocale = 'en'): [string, string][] {
+  if (!languageLists.has(uiLocale)) languageLists.set(uiLocale, LANG_CODES.map(([c, en]) => [c, nameOf(uiLocale, c) ?? en] as [string, string]));
+  return languageLists.get(uiLocale)!;
+}
+
+/**
+ * A readable name for a language code in the editor's language. A name the
+ * email gives wins, unless it is just the English name the editor once filled in.
+ */
+export function languageName(code: string, given?: string, uiLocale = 'en'): string {
+  const english = LANG_CODES.find(([c]) => c.toLowerCase() === code.toLowerCase())?.[1] ?? nameOf('en', code);
+  if (given && given !== english) return given;
+  return nameOf(uiLocale, code) ?? english ?? code;
 }
