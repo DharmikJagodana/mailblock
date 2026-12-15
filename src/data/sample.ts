@@ -92,5 +92,5 @@ export function sampleData(schema: DataSchema): RenderData {
   (schema.globals ?? []).forEach((g) => {
     globals[g.namespace] = Object.fromEntries(g.keys.map((k) => [k.key, `${k.label}`]));
   });
-  return { item, globals, locale: 'en-US', timezone: 'UTC' };
+  return { item, globals };
 }

@@ -4,6 +4,10 @@ import { defaultRepeaterColumn } from '../schema/defaults';
 import { useEditor } from './context';
 import { useIcon, useT } from './config';
 import { Field, NumberInput, Select, TextInput, Toggle } from './controls';
+import { CurrencyInput, TimeZoneInput } from './inputs';
+import { DateFormatInput } from './formats';
+import { autoRenderer } from '../data/format';
+import type { FieldType } from '../data/types';
 import { PathOption, sourceKey, sourceOptions, sourcePathOptions } from './dataOptions';
 
 export const RENDERERS: { value: FieldRenderer; label: string }[] = [
@@ -180,7 +184,7 @@ export function RepeaterColumnsEditor({ columns, onChange, options }: { columns:
           <Field label="Show as">
             <Select value={c.renderer} onChange={(renderer) => patch(i, { renderer })} options={RENDERERS} />
           </Field>
-          <FormatFields renderer={c.renderer} format={c.format} onChange={(format) => patch(i, { format })} />
+          <FormatFields renderer={c.renderer} type={options.find((o) => o.value === c.path)?.type} format={c.format} onChange={(format) => patch(i, { format })} />
           <div className="mb-inline">
             <Field label="Align">
               <Select value={c.align} onChange={(align) => patch(i, { align })} options={[{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }]} />
@@ -202,25 +206,56 @@ export function RepeaterColumnsEditor({ columns, onChange, options }: { columns:
   );
 }
 
-export function FormatFields({ renderer, format, onChange }: { renderer: FieldRenderer; format: RepeaterColumn['format']; onChange: (f: RepeaterColumn['format']) => void }) {
+export function FormatFields({ renderer: given, type, format, onChange }: { renderer: FieldRenderer; type?: string; format: RepeaterColumn['format']; onChange: (f: RepeaterColumn['format']) => void }) {
   const t = useT();
   const set = (p: Partial<RepeaterColumn['format']>) => onChange({ ...format, ...p });
-  if (renderer === 'number' || renderer === 'auto')
+  const renderer = given === 'auto' && type ? autoRenderer(type as FieldType) : given;
+  if (renderer === 'number' || renderer === 'auto') {
+    const style = format.numberStyle ?? (format.currency ? 'currency' : 'number');
     return (
-      <div className="mb-inline">
-        <Field label="Decimals">
-          <NumberInput value={format.decimals ?? 0} min={0} max={6} onChange={(decimals) => set({ decimals })} />
+      <>
+        <Field label="Number format">
+          <Select
+            value={style}
+            onChange={(numberStyle) => set({ numberStyle: numberStyle === 'number' ? undefined : numberStyle, ...(numberStyle === 'currency' || numberStyle === 'accounting' ? {} : { currency: undefined }) })}
+            options={[
+              { value: 'number', label: 'Number' },
+              { value: 'currency', label: 'Currency' },
+              { value: 'percent', label: 'Percent (25 → 25%)' },
+              { value: 'compact', label: 'Compact (12K)' },
+              { value: 'accounting', label: 'Accounting ((50.00))' },
+            ]}
+          />
         </Field>
-        <Field label="Currency">
-          <TextInput value={format.currency ?? ''} onChange={(currency) => set({ currency })} placeholder={t('USD')} />
-        </Field>
-      </div>
+        <div className="mb-inline">
+          <Field label="Decimals">
+            <Select
+              value={format.decimals === undefined || format.decimals === null ? '' : String(format.decimals)}
+              onChange={(d) => set({ decimals: d === '' ? undefined : Number(d) })}
+              options={[{ value: '', label: 'Automatic' }, ...['0', '1', '2', '3', '4'].map((d) => ({ value: d, label: d }))]}
+            />
+          </Field>
+          {(style === 'currency' || style === 'accounting') && (
+            <Field label="Currency">
+              <CurrencyInput value={format.currency ?? ''} onChange={(currency) => set({ currency: currency || undefined })} placeholder={t('Email default')} />
+            </Field>
+          )}
+        </div>
+      </>
     );
+  }
   if (renderer === 'date' || renderer === 'dateRange')
     return (
-      <Field label="Date format" hint="dd MMM yyyy, MMMM d, EEE HH:mm, or relative">
-        <TextInput value={format.dateFormat ?? ''} onChange={(dateFormat) => set({ dateFormat })} placeholder={t('dd MMM yyyy')} />
-      </Field>
+      <>
+        <Field label="Date format">
+          <DateFormatInput value={format.dateFormat ?? ''} onChange={(dateFormat) => set({ dateFormat: dateFormat || undefined })} emptyLabel="Email default" />
+        </Field>
+        {renderer === 'date' && (
+          <Field label="Time zone" hint="For values with a time. Empty uses the reader's or the email's time zone.">
+            <TimeZoneInput value={format.timezone ?? ''} onChange={(timezone) => set({ timezone: timezone || undefined })} placeholder={t('Email default')} />
+          </Field>
+        )}
+      </>
     );
   if (renderer === 'link')
     return (

@@ -17,6 +17,8 @@ export const GUIDE = `mailblocks builds HTML emails from a JSON design. Work on 
 ## Content
 - get_content_fields lists every writable text, link and image with a hint and a length limit; set_content writes them. Layout and style stay as they are.
 - Merge tags are written {{item.name}}, {{item.<fieldId>}}, {{company.name}}. Data comes as plain JSON when rendering.
+- Tags take formats: {{item.due | date: "long"}}, {{item.due | date: "dd/MM/yyyy"}}, {{item.amount | currency: "EUR"}}, {{item.amount | number: 2}}, {{item.rate | percent}}, {{item.views | compact}}, {{item.first_name | default: "there"}}, {{item.name | upper}}. Dates and numbers follow the reader's locale.
+- Email-wide defaults go in body.formats (locale, timezone, calendar, numbering, dateFormat, currency). For one reader, pass recipient { locale, timezone } to render_email: it picks their language version and formats.
 
 ## Good email practice
 - One clear goal and one main button. Subject under 60 characters; preheader adds to it.

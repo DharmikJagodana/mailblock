@@ -171,7 +171,11 @@ export function localizeDesign(design: EmailDesign, language?: string | null): E
     }
   }
   const direction = v.direction ?? (isRtlLanguage(language) ? 'rtl' : design.body.direction);
-  return { ...out, body: { ...out.body, lang: language, direction } };
+  // The email's format locale is for its main language; another language version uses its own (de-CH stays for de, en-GB doesn't carry to de).
+  const langOf = (x: string) => x.split(/[-_]/)[0].toLowerCase();
+  const f = out.body.formats;
+  const formats = f?.locale && langOf(f.locale) !== langOf(language) ? { ...f, locale: undefined } : f;
+  return { ...out, body: { ...out.body, lang: language, direction, ...(formats ? { formats } : {}) } };
 }
 
 /** A file for a translator or translation service: each field's source and the current translation. */

@@ -11,6 +11,7 @@ import type { Block, Condition, DataSource, EmailDesign, Row } from '../schema/t
 import type { DataItem, DataSchema, FieldDef, FieldValue, RenderData } from './types';
 import { fromPlainData, isRenderData, type PlainData } from './plain';
 import { listItems, resolvePath, rootScope } from './scope';
+import { MERGE_TAG } from './filters';
 
 export type ContractUse = 'text' | 'link' | 'image' | 'field' | 'list' | 'condition' | 'date';
 
@@ -41,7 +42,7 @@ export interface ContractOptions {
   knownTags?: string[];
 }
 
-const TAG = /\{\{\s*([a-zA-Z_][\w.\-]*)\s*\}\}/g;
+const TAG = MERGE_TAG;
 const LOOP_VARS = new Set(['index', 'count', 'total']);
 
 /** The list path for a repeat source, relative to the scope it sits in. */
@@ -109,7 +110,8 @@ export function dataContract(design: EmailDesign, opts: ContractOptions = {}): D
     if (typeof text !== 'string') return;
     for (const m of text.matchAll(TAG)) {
       const p = toPath(m[1], scopes);
-      if (p) add(p, as, where, nodeId, true, scopes.length > 1 && p.startsWith(scopes[scopes.length - 1] + '.') ? scopes[scopes.length - 1] : undefined);
+      // A tag with a default ({{item.first_name | default: "there"}}) can be missing.
+      if (p) add(p, as, where, nodeId, !/\|\s*default\b/.test(m[2] ?? ''), scopes.length > 1 && p.startsWith(scopes[scopes.length - 1] + '.') ? scopes[scopes.length - 1] : undefined);
     }
   };
   const scanCondition = (c: Condition | null | undefined, where: string, nodeId: string | undefined, scopes: string[]) => {

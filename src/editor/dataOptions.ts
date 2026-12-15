@@ -69,7 +69,7 @@ export function sourceKey(s: DataSource): string {
 
 /** Merge tags for the menu: item fields, globals, plus custom tags from the host app. */
 export function buildMergeTags(schema: DataSchema | null, extra: MergeTag[] = [], prefix = 'item'): MergeTag[] {
-  const tags: MergeTag[] = itemPathOptions(schema).map((o) => ({ value: `${prefix}.${o.value}`, label: o.label, group: schema?.name || 'Item' }));
+  const tags: MergeTag[] = itemPathOptions(schema).map((o) => ({ value: `${prefix}.${o.value}`, label: o.label, group: schema?.name || 'Item', ...(o.type ? { type: o.type } : {}) }));
   (schema?.globals ?? []).forEach((g) => g.keys.forEach((k) => tags.push({ value: `${g.namespace}.${k.key}`, label: k.label, group: g.label })));
   return [...tags, ...extra];
 }

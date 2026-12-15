@@ -6,6 +6,9 @@ import { createDesign } from '../src/schema/defaults';
 import '../src/editor/styles.css';
 import type { EmailDesign } from '../src/schema/types';
 import { dealSchema, renderData } from '../test/fixtures/deal';
+
+// The canvas follows the email's own Formats settings; send a locale with the data to preview a reader's.
+const { locale: _l, timezone: _z, ...editorSample } = renderData;
 import { demoDesign } from './demo';
 import { demoLibrary } from './library';
 import { addLanguage, setTranslation, textOnly, translatableFields } from '../src/api/translations';
@@ -163,7 +166,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
         }}
         themes={store}
         dataSchema={dealSchema}
-        sampleData={renderData}
+        sampleData={editorSample}
         mergeTags={[{ value: 'unsubscribe_url', label: 'Unsubscribe link', group: 'Sending' }]}
         onUploadImage={(file) =>
           new Promise((resolve, reject) => {

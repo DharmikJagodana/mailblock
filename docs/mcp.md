@@ -105,7 +105,7 @@ How it works:
 **Drafts.** `list_drafts`, `get_design`, `import_design`, and `apply_operations`, which runs many steps at once, all or nothing. In a step, `"$1"` stands for the id made by step 1.
 
 **Render and check.**
-- `render_email` renders a draft or a stored template with plain JSON data. It returns the subject, preheader, HTML, plain text, size, the versions used and an email client report.
+- `render_email` renders a draft or a stored template with plain JSON data. Pass `recipient: { locale, timezone }` to render for one reader (their language version and formats). It returns the subject, preheader, HTML, plain text, size, the versions used and an email client report.
 - `check_email` checks accessibility and quality (alt text, contrast, links, heading order, merge tags, size). It also reports what Outlook, Gmail, Apple Mail, Yahoo and Samsung Email would drop or change.
 
 **Versions and tags.**

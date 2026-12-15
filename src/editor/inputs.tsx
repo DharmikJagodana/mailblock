@@ -5,10 +5,12 @@
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EditorContext, type MergeTag } from './context';
 import { useT } from './config';
-import { LANG_CODES, languageName } from './langCodes';
+import { LANG_CODES, languageName, localeCodes, localeName } from './langCodes';
+import { timeZones, validLocale } from '../data/dates';
+import { mergeTagRe, parseFilters, stringifyFilters, type TagFilter } from '../data/filters';
+import { filtersLabel, kindOfType, TagFormatPanel } from './formats';
 import { FieldLabelContext } from './controls';
 
-const TAG = /\{\{\s*([a-zA-Z_][\w.\-]*)\s*\}\}/g;
 
 /* ------------------------------------------------------------------ */
 /* Merge tag picker                                                    */
@@ -117,22 +119,35 @@ export function MergeTagMenu({
 /* Merge tag text field                                                */
 /* ------------------------------------------------------------------ */
 
-function chip(doc: Document, tag: string, label: string | undefined) {
+/** "item.due | date: \"long\"" → { path: "item.due", filters: [...] } */
+function splitTag(inner: string): { path: string; filters: TagFilter[] } {
+  const bar = inner.indexOf('|');
+  return bar < 0 ? { path: inner.trim(), filters: [] } : { path: inner.slice(0, bar).trim(), filters: parseFilters(inner.slice(bar)) };
+}
+
+function chip(doc: Document, inner: string, labels: Map<string, string>, editable = false) {
+  const { path, filters } = splitTag(inner);
+  const label = labels.get(path);
   const s = doc.createElement('span');
-  s.className = `mb-tagchip${label ? '' : ' is-unknown'}`;
+  s.className = `mb-tagchip${label ? '' : ' is-unknown'}${filters.length ? ' has-format' : ''}`;
   s.contentEditable = 'false';
-  s.dataset.tag = tag;
-  s.textContent = label ?? tag;
-  s.title = `{{${tag}}}`;
+  s.dataset.tag = `${path}${stringifyFilters(filters)}`;
+  const fmt = filtersLabel(filters);
+  s.textContent = (label ?? path) + (fmt ? ` · ${fmt}` : '');
+  s.title = `{{${s.dataset.tag}}}${editable ? ' (click to change its format)' : ''}`;
+  if (editable) {
+    s.setAttribute('role', 'button');
+    s.tabIndex = -1;
+  }
   return s;
 }
 
-function paint(el: HTMLElement, value: string, labels: Map<string, string>) {
+function paint(el: HTMLElement, value: string, labels: Map<string, string>, editable = false) {
   el.textContent = '';
   let last = 0;
-  for (const m of value.matchAll(TAG)) {
+  for (const m of value.matchAll(mergeTagRe())) {
     if (m.index! > last) el.append(value.slice(last, m.index));
-    el.append(chip(el.ownerDocument, m[1], labels.get(m[1])));
+    el.append(chip(el.ownerDocument, `${m[1]}${m[2] ?? ''}`, labels, editable));
     last = m.index! + m[0].length;
   }
   if (last < value.length) el.append(value.slice(last));
@@ -209,13 +224,13 @@ export function MergeTagInput({
   // Repaint only when the value changed from outside, so the caret stays put while typing.
   useLayoutEffect(() => {
     if (ref.current && str !== last.current) {
-      paint(ref.current, str, labels);
+      paint(ref.current, str, labels, editable);
       last.current = str;
     }
   }, [str, labels]);
   // Labels changed (tags loaded later): repaint chips.
   useLayoutEffect(() => {
-    if (ref.current && document.activeElement !== ref.current) paint(ref.current, last.current ?? str, labels);
+    if (ref.current && document.activeElement !== ref.current) paint(ref.current, last.current ?? str, labels, editable);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [labels]);
 
@@ -249,7 +264,7 @@ export function MergeTagInput({
       r.setStart(r.startContainer, start);
     }
     r.deleteContents();
-    const c = chip(document, tag, labels.get(tag));
+    const c = chip(document, tag, labels, true);
     r.insertNode(c);
     // Put the caret after the chip, with a text node so typing continues normally.
     const after = document.createTextNode(c.nextSibling ? '' : '\u200b');
@@ -264,6 +279,28 @@ export function MergeTagInput({
     last.current = v;
     onChange?.(v);
     setMenu(null);
+    // Dates and numbers: offer their formats right away.
+    const k = kindOfType(tags.find((m) => m.value === splitTag(tag).path)?.type);
+    if (k === 'date' || k === 'number') setFormatting(c);
+  };
+
+  // The chip whose format is being changed, by position: the field repaints its chips on blur.
+  const [formatAt, setFormatAt] = useState<null | { index: number; tag: string }>(null);
+  const setFormatting = (c: HTMLElement | null) => {
+    if (!c || !ref.current) return setFormatAt(null);
+    const index = Array.from(ref.current.querySelectorAll('.mb-tagchip')).indexOf(c);
+    setFormatAt(index < 0 ? null : { index, tag: c.dataset.tag ?? '' });
+  };
+  const applyFormat = (filters: TagFilter[]) => {
+    const at = formatAt;
+    setFormatAt(null);
+    const c = at && ref.current ? ref.current.querySelectorAll<HTMLElement>('.mb-tagchip')[at.index] : null;
+    if (!c || !ref.current) return;
+    const { path } = splitTag(c.dataset.tag ?? '');
+    c.replaceWith(chip(document, `${path}${stringifyFilters(filters)}`, labels, true));
+    const v = read(ref.current, multiline).replace(/\u200b/g, '');
+    last.current = v;
+    onChange?.(v);
   };
 
   const onInput = () => {
@@ -299,11 +336,20 @@ export function MergeTagInput({
         onBlur={() => {
           emit();
           // Turn hand-typed {{tags}} into chips once the field is left.
-          if (ref.current) paint(ref.current, last.current ?? str, labels);
+          if (ref.current) paint(ref.current, last.current ?? str, labels, editable);
           setTimeout(() => setMenu((m) => (m?.mode === 'typed' ? null : m)), 0);
         }}
         onKeyUp={saveRange}
         onMouseUp={saveRange}
+        onMouseDown={(e) => {
+          // A chip opens its format panel (on mouse down: the field may repaint its chips once it takes focus).
+          const c = (e.target as HTMLElement).closest<HTMLElement>('.mb-tagchip');
+          if (c && editable && e.button === 0 && ref.current?.contains(c)) {
+            e.preventDefault();
+            setMenu(null);
+            setFormatting(c);
+          }
+        }}
         onKeyDown={(e) => {
           e.stopPropagation();
           if (menu?.mode === 'typed' && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) return;
@@ -333,6 +379,19 @@ export function MergeTagInput({
           {'{ }'}
         </button>
       )}
+      {formatAt && (
+        <>
+          <div className="mb-tagpick-backdrop" onMouseDown={() => setFormatAt(null)} />
+          <TagFormatPanel
+            key={`${formatAt.index}:${formatAt.tag}`}
+            label={labels.get(splitTag(formatAt.tag).path) ?? splitTag(formatAt.tag).path}
+            type={tags.find((m) => m.value === splitTag(formatAt.tag).path)?.type}
+            filters={splitTag(formatAt.tag).filters}
+            onApply={applyFormat}
+            onClose={() => setFormatAt(null)}
+          />
+        </>
+      )}
       {menu && (
         <>
           {menu.mode === 'button' && <div className="mb-tagpick-backdrop" onMouseDown={() => setMenu(null)} />}
@@ -352,28 +411,44 @@ export function MergeTagInput({
 }
 
 /* ------------------------------------------------------------------ */
-/* Language picker                                                     */
+/* Searchable pickers: language, locale, time zone, currency           */
 /* ------------------------------------------------------------------ */
 
 /**
- * A searchable language field: type a name or a code, pick from the list, or
- * keep any valid code that is not listed.
+ * A searchable field over a list of codes: type a name or a code, pick from
+ * the list, or keep a typed value that `accept` allows.
  */
-export function LanguageInput({
+export function ComboInput({
   value,
   onChange,
+  options,
+  display,
+  accept,
   onEnter,
   exclude = [],
   placeholder,
   ariaLabel,
+  listLabel,
+  matchAnywhere = false,
+  max = 150,
 }: {
   value: string;
   onChange: (code: string) => void;
+  /** [code, name] pairs. */
+  options: [string, string][];
+  /** Text shown for the current value when the field isn't being edited. */
+  display?: (code: string) => string;
+  /** A typed value that isn't listed: return the code to keep, or null. */
+  accept?: (typed: string) => string | null;
   /** Enter pressed with the list closed (e.g. to add the language). */
   onEnter?: () => void;
   exclude?: string[];
   placeholder?: string;
   ariaLabel?: string;
+  listLabel: string;
+  /** Match the search anywhere in the code ("dubai" finds Asia/Dubai), not only at its start. */
+  matchAnywhere?: boolean;
+  max?: number;
 }) {
   const t = useT();
   const fieldLabel = React.useContext(FieldLabelContext);
@@ -381,10 +456,30 @@ export function LanguageInput({
   const [text, setText] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const listId = useId();
+  const listRef = useRef<HTMLDivElement>(null);
   const ex = new Set(exclude.map((c) => c.toLowerCase()));
   const q = (text ?? '').trim().toLowerCase();
-  const shown = LANG_CODES.filter(([c, n]) => !ex.has(c.toLowerCase()) && (!q || c.toLowerCase().startsWith(q) || n.toLowerCase().includes(q)));
-  const shownValue = text ?? (value ? `${languageName(value)}${languageName(value) !== value ? ` (${value})` : ''}` : '');
+  const shown = useMemo(
+    () =>
+      options
+        .filter(([c, n]) => {
+          if (ex.has(c.toLowerCase())) return false;
+          if (!q) return true;
+          const lc = c.toLowerCase();
+          return (matchAnywhere ? lc.replace(/_/g, ' ').includes(q) : lc.startsWith(q)) || n.toLowerCase().includes(q);
+        })
+        .slice(0, max),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [options, q, exclude.join(','), matchAnywhere, max]
+  );
+  const show = display ?? ((c: string) => {
+    const n = options.find(([x]) => x === c)?.[1];
+    return n && n !== c ? `${n} (${c})` : c;
+  });
+  const shownValue = text ?? (value ? show(value) : '');
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [active]);
 
   const pick = (code: string) => {
     onChange(code);
@@ -393,10 +488,14 @@ export function LanguageInput({
   };
   const commitTyped = () => {
     if (text === null) return;
-    const exact = LANG_CODES.find(([c, n]) => c.toLowerCase() === q || n.toLowerCase() === q);
+    const exact = options.find(([c, n]) => c.toLowerCase() === q || n.toLowerCase() === q);
+    const typed = text.trim();
     if (exact) onChange(exact[0]);
-    else if (/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(text.trim())) onChange(text.trim());
-    else if (!text.trim()) onChange('');
+    else if (!typed) onChange('');
+    else {
+      const ok = accept?.(typed);
+      if (ok) onChange(ok);
+    }
     setText(null);
   };
 
@@ -445,11 +544,12 @@ export function LanguageInput({
         }}
       />
       {open && shown.length > 0 && (
-        <div className="mb-combo-list" role="listbox" id={listId} aria-label={t('Languages')} onMouseDown={(e) => e.preventDefault()}>
+        <div className="mb-combo-list" role="listbox" id={listId} ref={listRef} aria-label={t(listLabel)} onMouseDown={(e) => e.preventDefault()}>
           {shown.map(([c, n], i) => (
             <div
               key={c}
               id={`${listId}-${i}`}
+              data-i={i}
               role="option"
               aria-selected={i === active}
               className={`mb-combo-item${i === active ? ' is-active' : ''}${c === value ? ' is-current' : ''}`}
@@ -464,4 +564,91 @@ export function LanguageInput({
       )}
     </div>
   );
+}
+
+const BCP47 = /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i;
+
+/** A searchable language field (content language, language versions). */
+export function LanguageInput(props: {
+  value: string;
+  onChange: (code: string) => void;
+  onEnter?: () => void;
+  exclude?: string[];
+  placeholder?: string;
+  ariaLabel?: string;
+}) {
+  return (
+    <ComboInput
+      {...props}
+      options={LANG_CODES}
+      listLabel="Languages"
+      display={(v) => `${languageName(v)}${languageName(v) !== v ? ` (${v})` : ''}`}
+      accept={(x) => (BCP47.test(x) ? x : null)}
+    />
+  );
+}
+
+/** A searchable locale field (language plus region) for date and number formats. */
+export function LocaleInput(props: { value: string; onChange: (code: string) => void; placeholder?: string; ariaLabel?: string }) {
+  const options = useMemo(() => localeCodes(), []);
+  return (
+    <ComboInput
+      {...props}
+      options={options}
+      listLabel="Locales"
+      display={(v) => `${localeName(v)} (${v})`}
+      accept={(x) => (BCP47.test(x) && validLocale(x) ? x : null)}
+    />
+  );
+}
+
+/** A searchable IANA time zone field. */
+export function TimeZoneInput(props: { value: string; onChange: (tz: string) => void; placeholder?: string; ariaLabel?: string }) {
+  const options = useMemo(() => timeZones().map((z) => [z, zoneLabel(z)] as [string, string]), []);
+  return <ComboInput {...props} options={options} listLabel="Time zones" display={(v) => v.replace(/_/g, ' ')} matchAnywhere max={600} accept={(x) => (validZone(x) ? x : null)} />;
+}
+
+/** A searchable currency field (ISO 4217 codes). */
+export function CurrencyInput(props: { value: string; onChange: (code: string) => void; placeholder?: string; ariaLabel?: string }) {
+  const options = useMemo(() => currencyCodes(), []);
+  return <ComboInput {...props} options={options} listLabel="Currencies" accept={(x) => (/^[a-z]{3}$/i.test(x) ? x.toUpperCase() : null)} />;
+}
+
+function zoneLabel(z: string): string {
+  try {
+    const off = new Intl.DateTimeFormat('en-US', { timeZone: z, timeZoneName: 'shortOffset' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')?.value;
+    return `${z.split('/').pop()!.replace(/_/g, ' ')}${off ? ` · ${off}` : ''}`;
+  } catch {
+    return z;
+  }
+}
+
+function validZone(z: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: z });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const COMMON_CURRENCIES = ['USD', 'EUR', 'GBP', 'AED', 'SAR', 'INR', 'JPY', 'CNY', 'CAD', 'AUD', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'BRL', 'MXN', 'ZAR', 'SGD', 'HKD', 'KRW', 'TRY', 'EGP', 'QAR', 'KWD'];
+let currencyList: [string, string][] | null = null;
+function currencyCodes(): [string, string][] {
+  if (currencyList) return currencyList;
+  const sv = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf;
+  let codes = COMMON_CURRENCIES;
+  try {
+    if (sv) codes = [...COMMON_CURRENCIES, ...sv('currency').filter((c) => !COMMON_CURRENCIES.includes(c))];
+  } catch {
+    /* older runtimes */
+  }
+  let names: Intl.DisplayNames | null = null;
+  try {
+    names = new Intl.DisplayNames(['en'], { type: 'currency' });
+  } catch {
+    /* old browser */
+  }
+  currencyList = codes.map((c) => [c, names?.of(c) ?? c]);
+  return currencyList;
 }

@@ -176,7 +176,7 @@ export function createMailblocksServer(store: FileLibrary, options: MailblocksSe
     {
       name: 'render_email',
       description:
-        'Render a draft or a stored template to email HTML with plain JSON data. Returns subject, preheader, size, versions used, client support summary, warnings and (unless includeHtml is false) the HTML and plain text.',
+        'Render a draft or a stored template to email HTML with plain JSON data. Pass recipient { locale, timezone, currency } to render for one person: their language version and their date, number and currency formats. Returns language and locale used, subject, preheader, size, versions used, client support summary, warnings and (unless includeHtml is false) the HTML and plain text.',
       inputSchema: json(
         RenderRequestSchema.omit({ design: true }).extend({
           draftId: z.string().optional().describe('Render this draft; or give template'),

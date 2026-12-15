@@ -23,7 +23,18 @@ import type { ThemeContent } from '../theme/types';
 import type { MjmlCompiler, RenderResult } from './render';
 import { renderWith } from './render';
 import { replaceTokensText, rootScope } from '../data/scope';
+import { pickLanguage, withEmailFormats, withRecipient } from '../data/locale';
 import type { CustomBlockRenderer } from './toMjml';
+
+export const RecipientSchema = z.strictObject({
+  locale: z.string().max(60).optional().describe('BCP 47 locale, e.g. "de-DE", "ar-AE", "en-IN", "ja-JP"'),
+  timezone: z.string().max(60).optional().describe('IANA time zone, e.g. "Europe/Berlin", "Asia/Dubai"'),
+  calendar: z.string().max(30).optional().describe('gregory, islamic-umalqura, persian, hebrew, buddhist, japanese...'),
+  numbering: z.string().max(20).optional().describe('Digits: latn, arab, arabext, deva, thai...'),
+  currency: z.string().max(3).optional().describe('Currency for currency formats that name none, e.g. "EUR"'),
+  dateFormat: z.string().max(80).optional().describe('Date style (short, medium, long, full, relative...) or pattern ("dd/MM/yyyy")'),
+  language: z.string().max(35).optional().describe('Language version to send, e.g. "de". Default: picked from locale'),
+});
 
 export const RenderRequestSchema = z
   .strictObject({
@@ -32,14 +43,17 @@ export const RenderRequestSchema = z
     data: z
       .record(z.string(), z.unknown())
       .optional()
-      .describe('Plain JSON: { item: { name, ...fields, children: [...] }, globals: { company: {...} }, locale, timezone }. Typed RenderData also works.'),
+      .describe('Plain JSON: { item: { name, ...fields, children: [...] }, globals: { company: {...} }, recipient: { locale, timezone } }. Typed RenderData also works.'),
     dataSchema: z.unknown().optional().describe('Field types for plain data; without it types are guessed'),
     childrenKey: z.string().optional().describe('Field of item that holds child items, e.g. "lines"'),
     content: z.record(z.string(), z.unknown()).optional().describe('Content changes by key (see get_content_fields), applied before rendering'),
     theme: z.union([ThemeRefSchema, ThemeContentSchema]).optional().describe('Use this theme: a stored one ({ themeId, version }) or theme JSON'),
     subject: z.string().optional().describe('Subject line; merge tags allowed. Default: the design\'s subject'),
     lang: z.string().optional().describe('html lang attribute, e.g. "en", "de". Default: the language rendered, then data locale, else "en"'),
-    language: z.string().optional().describe('Render this language version of the email (see list_languages), e.g. "de". Default: the main language'),
+    language: z.string().optional().describe('Render this language version of the email (see list_languages), e.g. "de". Default: the version that fits the recipient\'s locale, else the main language'),
+    recipient: RecipientSchema.optional().describe(
+      'The person the email goes to. Their locale picks the language version that fits (exact, then same language, else the main one) and formats dates and numbers; their time zone shifts times. Wins over the data\'s and the email\'s own settings.'
+    ),
     checkData: z.enum(['off', 'warn', 'strict']).optional().describe('Check data against what the template needs: "warn" (default when data is given) lists problems in dataIssues; "strict" also fails the render on missing required values'),
     output: z
       .strictObject({
@@ -66,6 +80,9 @@ export interface RenderEnv {
 
 export interface RenderResponse {
   ok: boolean;
+  /** The language version rendered ("de"), and the locale dates and numbers used ("de-AT"). */
+  language: string;
+  locale?: string;
   subject: string;
   preheader: string;
   html: string;
@@ -100,10 +117,12 @@ export async function renderRequestWith(compile: MjmlCompiler, input: unknown, e
     template = { id: tv.templateId, version: tv.version };
   } else throw new Error('Give a design or a template.');
 
-  if (req.language) {
-    if (!design.translations?.[req.language] && req.language !== (design.body.lang || 'en')) throw new MailblocksError('not_found', `This email has no "${req.language}" version.`);
-    design = localizeDesign(design, req.language);
-  }
+  let data: RenderData | null = null;
+  if (req.data) data = isRenderData(req.data) ? (req.data as unknown as RenderData) : fromPlainData(req.data as unknown as PlainData, { schema: (req.dataSchema as DataSchema) ?? null, childrenKey: req.childrenKey });
+  if (req.language && !design.translations?.[req.language] && req.language !== (design.body.lang || 'en')) throw new MailblocksError('not_found', `This email has no "${req.language}" version.`);
+  const language = pickLanguage(design, req.language, data, req.recipient);
+  design = localizeDesign(design, language);
+  if (data) data = withEmailFormats(withRecipient(data, req.recipient), design.body);
   let contentWarnings: RenderResponse['contentWarnings'] = [];
   if (req.content) {
     const r = setContent(design, { content: req.content });
@@ -115,8 +134,6 @@ export async function renderRequestWith(compile: MjmlCompiler, input: unknown, e
   if (req.theme && 'themeId' in req.theme) design = { ...design, theme: { ...req.theme, version: req.theme.version ?? 'latest' } };
   else if (req.theme) theme = req.theme as ThemeContent;
 
-  let data: RenderData | null = null;
-  if (req.data) data = isRenderData(req.data) ? (req.data as unknown as RenderData) : fromPlainData(req.data as unknown as PlainData, { schema: (req.dataSchema as DataSchema) ?? null, childrenKey: req.childrenKey });
 
   const checkMode = req.checkData ?? (data ? 'warn' : 'off');
   const dataIssues = checkMode !== 'off' && data ? validateData(design, data, { schema: (req.dataSchema as DataSchema) ?? null, tokenPrefix: env.tokenPrefix }).issues : undefined;
@@ -143,6 +160,8 @@ export async function renderRequestWith(compile: MjmlCompiler, input: unknown, e
     ...(out.text === false ? {} : { text: result.text }),
     ...(out.mjml ? { mjml: result.mjml } : {}),
     sizeKb: result.sizeKb,
+    language: result.language,
+    ...(result.locale ? { locale: result.locale } : {}),
     versions: { ...(template ? { template } : {}), components: result.components, theme: result.theme },
     ...(out.compatibility === false ? {} : { compatibility: checkClientSupport(result.html, design) }),
     contentWarnings,

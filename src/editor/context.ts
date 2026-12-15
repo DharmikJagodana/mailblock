@@ -18,6 +18,8 @@ export interface MergeTag {
   value: string;
   label: string;
   group?: string;
+  /** Field type ("date", "number"...), so the tag can offer matching formats. */
+  type?: string;
 }
 
 export interface SavedRow {

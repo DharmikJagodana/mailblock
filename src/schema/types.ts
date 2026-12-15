@@ -56,12 +56,30 @@ export interface BodyProps {
   direction: 'ltr' | 'rtl';
   /** Language of the content as a BCP 47 tag ("en", "de-CH"); the html lang attribute. Screen readers use it. */
   lang?: string;
+  /** Formats for dates and numbers. Each recipient's own locale and time zone, when the data or the render call gives one, wins. */
+  formats?: EmailFormats;
   /** Free CSS appended to the <head> (power users). */
   customCss: string;
   /** Web fonts loaded in the head (clients that support them; others use the fallback stack). */
   webFonts?: WebFont[];
   /** Colours used when the reader's mail app is in dark mode (Apple Mail, Outlook apps, some others). */
   darkMode?: DarkModeColors | null;
+}
+
+/** Default formats for the email's dates and numbers. */
+export interface EmailFormats {
+  /** BCP 47 locale for names, order and digits ("en-GB", "de-CH", "ar-AE"). Defaults to the content language. */
+  locale?: string;
+  /** IANA time zone for values with a time ("Asia/Dubai"). Default UTC. */
+  timezone?: string;
+  /** Calendar ("gregory", "islamic-umalqura", "persian", "hebrew", "buddhist"...). Default: usual for the locale. */
+  calendar?: string;
+  /** Digits ("latn", "arab", "deva"...). Default: usual for the locale. */
+  numbering?: string;
+  /** Default date format: a style (short, medium, long, full, relative, long-time...) or a pattern ("dd/MM/yyyy"). */
+  dateFormat?: string;
+  /** Default currency code for currency formats ("USD", "EUR", "AED"). */
+  currency?: string;
 }
 
 /** Where a repeater or a repeated row takes its array from. */
@@ -395,7 +413,11 @@ export interface FieldFormat {
   decimals?: number | null;
   thousands?: boolean;
   currency?: string;
-  /** For dates: tokens yyyy MM dd HH mm, MMM, MMMM, EEE; 'relative' for "in 3 days". */
+  /** How a number shows: plain, currency, percent (25 → 25%), compact (1.2K), unit, or accounting (negatives in brackets). */
+  numberStyle?: 'number' | 'currency' | 'percent' | 'compact' | 'unit' | 'accounting';
+  /** Unit for numberStyle "unit": kilometer, kilogram, hour, liter... */
+  unit?: string;
+  /** For dates: a style (short, medium, long, full, relative, long-time...) or a pattern of tokens yyyy MM dd HH mm MMM MMMM EEE. */
   dateFormat?: string;
   timezone?: string;
   /** For pills: use the value's own colour ('auto') or a fixed one. */

@@ -8,6 +8,7 @@ import type { EmailDesign } from '../schema/types';
 import { toMjml, ToMjmlOptions } from './toMjml';
 import { htmlToText } from './text';
 import { localizeDesign } from '../api/translations';
+import { pickLanguage, withEmailFormats, withRecipient, type RecipientLocale } from '../data/locale';
 
 /** An MJML compiler: `mjml` on the server, `mjml-browser` in the editor. */
 export type MjmlCompiler = (
@@ -22,6 +23,13 @@ export interface RenderOptions extends ToMjmlOptions {
    * translations keep the default text. Default: the design's own language.
    */
   language?: string | null;
+  /**
+   * The person the email goes to: locale, time zone, calendar, digits,
+   * currency, date format and language. Picks the language version that fits
+   * their locale (unless language is given) and formats dates and numbers
+   * for them. Wins over the data's and the email's own settings.
+   */
+  recipient?: RecipientLocale | null;
   /**
    * Strip indentation and line breaks between tags (default true). Cuts the
    * HTML by about a quarter without changing how it looks.
@@ -52,6 +60,9 @@ export interface RenderResult {
   errors: string[];
   /** Size of the HTML in KB. Gmail clips messages over ~102 KB. */
   sizeKb: number;
+  /** The language version rendered ("de"), and the locale dates and numbers used ("de-AT"). */
+  language: string;
+  locale?: string;
 }
 
 export const GMAIL_CLIP_KB = 102;
@@ -59,7 +70,9 @@ export const GMAIL_CLIP_KB = 102;
 export async function renderWith(compile: MjmlCompiler, design: EmailDesign, opts: RenderOptions = {}): Promise<RenderResult> {
   let resolveWarnings: string[] = [];
   if (opts.language && !design.translations?.[opts.language] && opts.language !== (design.body.lang || 'en')) resolveWarnings.push(`No "${opts.language}" version of this email; rendered the default language.`);
-  design = localizeDesign(design, opts.language);
+  const language = pickLanguage(design, opts.language, opts.data, opts.recipient);
+  design = localizeDesign(design, language);
+  if (opts.data) opts = { ...opts, data: withEmailFormats(withRecipient(opts.data, opts.recipient), design.body) };
   let components: ResolvedUse[] = [];
   if (opts.components && design.rows.some((r) => r.component)) {
     const r = await resolveDesign(design, opts.components, { onMissing: opts.onMissingComponent });
@@ -91,7 +104,18 @@ export async function renderWith(compile: MjmlCompiler, design: EmailDesign, opt
   if (sizeKb > GMAIL_CLIP_KB * 0.9) {
     warnings.push(`Email is ${sizeKb} KB; Gmail clips messages over ${GMAIL_CLIP_KB} KB. Lower repeater limits or remove content.`);
   }
-  return { html: out.html, text: htmlToText(out.html), mjml, warnings, errors, sizeKb, components, theme: themeUsed };
+  return {
+    html: out.html,
+    text: htmlToText(out.html),
+    mjml,
+    warnings,
+    errors,
+    sizeKb,
+    components,
+    theme: themeUsed,
+    language: design.body.lang || 'en',
+    ...(opts.data?.locale ? { locale: opts.data.locale } : {}),
+  };
 }
 
 function byteLength(s: string): number {

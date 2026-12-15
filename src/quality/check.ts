@@ -7,6 +7,33 @@ import type { DataSchema } from '../data/types';
 import { GMAIL_CLIP_KB } from '../render/render';
 import type { Block, EmailDesign, Row } from '../schema/types';
 import { translationStatus } from '../api/translations';
+import { FILTER_NAMES, isFormatFilter, mergeTagRe, parseFilters } from '../data/filters';
+
+const validTimeZone = (tz: string) => {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+};
+const validCurrency = (c: string) => {
+  if (!/^[a-z]{3}$/i.test(c)) return false;
+  try {
+    new Intl.NumberFormat('en', { style: 'currency', currency: c });
+    return true;
+  } catch {
+    return false;
+  }
+};
+const validUnit = (u: string) => {
+  try {
+    new Intl.NumberFormat('en', { style: 'unit', unit: u });
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export type IssueLevel = 'error' | 'warning' | 'info';
 
@@ -238,6 +265,32 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
     // Short names need a closer match to count as a typo.
     return best && (bestD === 0 || bestD <= Math.min(2, Math.floor(path.length / 4))) ? best : null;
   };
+  /** Formats on a merge tag: known filter names, a real time zone and currency code. */
+  const checkFilters = (path: string, part: string, nodeId: string, kind: 'row' | 'block') => {
+    for (const f of parseFilters(part)) {
+      if (!(FILTER_NAMES as readonly string[]).includes(f.name)) {
+        push({ level: 'warning', code: 'merge-tag', message: `{{${path}}} uses an unknown format "${f.name}", so it is ignored. Formats: ${FILTER_NAMES.join(', ')}.`, nodeId, nodeKind: kind });
+        continue;
+      }
+      if (f.name === 'date' && f.args[1] && !validTimeZone(f.args[1]))
+        push({ level: 'warning', code: 'merge-tag', message: `{{${path}}} names the time zone "${f.args[1]}", which doesn't exist. Use an IANA name such as "Europe/London".`, nodeId, nodeKind: kind });
+      if ((f.name === 'currency' || f.name === 'accounting') && f.args[0] && !/^\d+$/.test(f.args[0]) && !validCurrency(f.args[0]))
+        push({ level: 'warning', code: 'merge-tag', message: `{{${path}}} names the currency "${f.args[0]}", which isn't a currency code. Use a code such as "USD" or "EUR".`, nodeId, nodeKind: kind });
+      if (f.name === 'unit' && (!f.args[0] || !validUnit(f.args[0])))
+        push({ level: 'warning', code: 'merge-tag', message: `{{${path}}} needs a unit such as "kilometer", "kilogram" or "hour".`, nodeId, nodeKind: kind });
+      if (opts.schema && isFormatFilter(f)) {
+        const key = path.split('.').slice(1).join('.');
+        const type = opts.schema.fields.find((x) => x.id === key)?.type ?? opts.schema.childFields?.find((x) => x.id === key)?.type;
+        const dateish = type === 'date' || type === 'datetime' || type === 'date_range' || type === 'audit';
+        const numberish = type === 'number' || type === 'rating' || type === 'progress' || type === 'formula';
+        if (type && f.name === 'date' && !dateish && type !== 'text' && type !== 'formula')
+          push({ level: 'warning', code: 'merge-tag', message: `{{${path}}} has a date format, but the field isn't a date, so it shows as it is.`, nodeId, nodeKind: kind });
+        if (type && f.name !== 'date' && !numberish && type !== 'text')
+          push({ level: 'warning', code: 'merge-tag', message: `{{${path}}} has a number format, but the field isn't a number, so it shows as it is.`, nodeId, nodeKind: kind });
+      }
+    }
+  };
+
   /** Merge tag checks on some props of a node; fixes rewrite the prop they were found in. */
   const checkTags = (props: Record<string, string | undefined>, nested: boolean, nodeId: string, kind: 'row' | 'block') => {
     for (const [prop, raw] of Object.entries(props)) {
@@ -250,21 +303,27 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
       for (const m of plain.matchAll(/(?<!\{)\{(?!\{)\s*([a-zA-Z_][\w.\-]*)\s*\}\}/g)) push({ level: 'warning', code: 'merge-tag', message: `"${m[0]}" is missing a { at the start, so it will show as written.`, nodeId, nodeKind: kind, fix: fixWith(m[0], `{{${m[1]}}}`) });
       for (const m of plain.matchAll(/\{\{\s*([a-zA-Z_][\w.\-]*)\s*\}(?!\})/g)) push({ level: 'warning', code: 'merge-tag', message: `"${m[0]}" is missing a } at the end, so it will show as written.`, nodeId, nodeKind: kind, fix: fixWith(m[0], `{{${m[1]}}}`) });
       for (const m of plain.matchAll(/\{\{([^{}]*)\}\}/g)) {
-        const inner = m[1].trim();
-        if (!inner) push({ level: 'warning', code: 'merge-tag', message: 'An empty merge tag {{ }} will show as written.', nodeId, nodeKind: kind });
+        const whole = m[1].trim();
+        const bar = whole.indexOf('|');
+        const inner = (bar >= 0 ? whole.slice(0, bar) : whole).trim();
+        if (bar >= 0 && /^[a-zA-Z_][\w.\-]*$/.test(inner)) checkFilters(inner, whole.slice(bar).replace(/&quot;/g, '"').replace(/&#39;/g, "'"), nodeId, kind);
+        if (!whole) push({ level: 'warning', code: 'merge-tag', message: 'An empty merge tag {{ }} will show as written.', nodeId, nodeKind: kind });
         else if (!/^[a-zA-Z_][\w.\-]*$/.test(inner) && !/^[#/^>!]/.test(inner) && !/^(else|this)\b/.test(inner))
           push({ level: 'warning', code: 'merge-tag', message: `Merge tag {{${inner}}} has characters a tag can't hold${/\s/.test(inner) ? ' (a space)' : ''}, so it won't be filled.`, nodeId, nodeKind: kind });
         else if (/\.\.|\.$/.test(inner)) push({ level: 'warning', code: 'merge-tag', message: `Merge tag {{${inner}}} has an empty part, so it won't be filled.`, nodeId, nodeKind: kind });
       }
-      for (const m of text.matchAll(/\{\{\s*([a-zA-Z_][a-zA-Z0-9_.\-]*)\s*\}\}/g)) {
+      for (const m of text.matchAll(mergeTagRe())) {
         const path = m[1];
+        // Fixes keep the tag's formats: {{Item.due | date: "long"}} → {{item.due | date: "long"}}.
+        const tagOf = (p: string) => `{{${p}${m[2]?.trim() ? ` ${m[2].trim()}` : ''}}}`;
+        if (!/^[a-zA-Z_]/.test(path)) continue;
         if (known.has(path) || ['index', 'count', 'total'].includes(path)) continue;
         const parts = path.split('.');
         const [ns, key] = [parts[0], parts.slice(1).join('.')];
         // Tags are case-sensitive: {{Item.Name}} is not {{item.name}}.
         if (ns !== prefix && ns.toLowerCase() === prefix.toLowerCase()) {
           const to = `${prefix}.${key}`;
-          push({ level: 'warning', code: 'merge-tag', message: `Merge tags are case-sensitive: {{${path}}} won't be filled. Did you mean {{${to}}}?`, nodeId, nodeKind: kind, fix: fixWith(m[0], `{{${to}}}`) });
+          push({ level: 'warning', code: 'merge-tag', message: `Merge tags are case-sensitive: {{${path}}} won't be filled. Did you mean {{${to}}}?`, nodeId, nodeKind: kind, fix: fixWith(m[0], tagOf(to)) });
           continue;
         }
         if (!opts.schema) {
@@ -278,7 +337,7 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
         else if (globals.has(ns)) ok = !globalKeys.length || globalKeys.includes(path) || !(opts.schema?.globals ?? []).find((g) => g.namespace === ns)?.keys.length;
         else {
           const s = suggest(path, nested);
-          push({ level: s ? 'warning' : 'info', code: 'merge-tag', message: s ? `Merge tag {{${path}}} isn't one of the data's tags. Did you mean {{${s}}}?` : `Merge tag {{${path}}} isn't one of the editor's tags; make sure your send pipeline fills it.`, nodeId, nodeKind: kind, ...(s ? { fix: fixWith(m[0], `{{${s}}}`) } : {}) });
+          push({ level: s ? 'warning' : 'info', code: 'merge-tag', message: s ? `Merge tag {{${path}}} isn't one of the data's tags. Did you mean {{${s}}}?` : `Merge tag {{${path}}} isn't one of the editor's tags; make sure your send pipeline fills it.`, nodeId, nodeKind: kind, ...(s ? { fix: fixWith(m[0], tagOf(s)) } : {}) });
           continue;
         }
         if (ok) continue;
@@ -289,7 +348,7 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
           message: `Merge tag {{${path}}} doesn't match ${!path.includes('.') ? 'a tag' : 'a field'}, so it will be empty.${s ? ` Did you mean {{${s}}}?` : ''}`,
           nodeId,
           nodeKind: kind,
-          ...(s ? { fix: fixWith(m[0], `{{${s}}}`) } : {}),
+          ...(s ? { fix: fixWith(m[0], tagOf(s)) } : {}),
         });
       }
     }
@@ -439,7 +498,7 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
     const st = translationStatus(design, code);
     if (st.missing) push({ level: 'warning', code: 'translation', message: `${name}: ${st.missing} of ${st.total} field${st.total > 1 ? 's' : ''} not translated yet. Readers see the main language there.`, nodeKind: 'body' });
     if (st.outdated) push({ level: 'warning', code: 'translation', message: `${name}: ${st.outdated} translation${st.outdated > 1 ? 's' : ''} out of date. The main text changed since.`, nodeKind: 'body' });
-    const tagsOf = (x: unknown) => new Set([...JSON.stringify(x ?? '').matchAll(/\{\{\s*([^}\s]+)\s*\}\}/g)].map((m) => m[1]));
+    const tagsOf = (x: unknown) => new Set([...JSON.stringify(x ?? '').matchAll(/\{\{\s*([\w.\-]+)\s*(?:\|[^{}]*)?\}\}/g)].map((m) => m[1]));
     for (const f of st.fields) {
       if (f.text === undefined) continue;
       const have = tagsOf(f.text);

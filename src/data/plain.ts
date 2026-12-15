@@ -24,7 +24,12 @@ export interface PlainData {
   vars?: Record<string, string>;
   locale?: string;
   timezone?: string;
+  calendar?: string;
+  numbering?: string;
+  currency?: string;
   dateFormat?: string;
+  /** The person the email goes to: { locale, timezone, calendar, numbering, currency, dateFormat, language }. */
+  recipient?: import('./locale').RecipientLocale;
 }
 
 export interface FromPlainOptions {
@@ -163,6 +168,10 @@ export function fromPlainData(input: PlainData, opts: FromPlainOptions = {}): Re
     ...(input.locale ? { locale: input.locale } : {}),
     ...(input.timezone ? { timezone: input.timezone } : {}),
     ...(input.dateFormat ? { dateFormat: input.dateFormat } : {}),
+    ...(input.calendar ? { calendar: input.calendar } : {}),
+    ...(input.numbering ? { numbering: input.numbering } : {}),
+    ...(input.currency ? { currency: input.currency } : {}),
+    ...(input.recipient && typeof input.recipient === 'object' ? { recipient: input.recipient } : {}),
   };
 }
 

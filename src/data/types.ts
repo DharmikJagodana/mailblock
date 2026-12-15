@@ -150,11 +150,25 @@ export interface RenderData {
   itemPrefixes?: string[];
   /** Flat fallback map ({"item.status": "Done"}) for tokens not found on the item. */
   vars?: Record<string, string>;
-  /** Locale + timezone for date and number formatting. */
+  /**
+   * The recipient's locale and time zone for date and number formatting
+   * ("de-DE", "Europe/Berlin"). Wins over the email's own format settings.
+   */
   locale?: string;
   timezone?: string;
-  /** Default date format (template setting), e.g. "dd MMM yyyy". */
+  /** Calendar ("islamic-umalqura", "persian"...) and digits ("arab", "deva"...). */
+  calendar?: string;
+  numbering?: string;
+  /** Default date format: a style ("long", "relative") or a pattern ("dd MMM yyyy"). */
   dateFormat?: string;
+  /** Currency used by currency formats that name none ("EUR"). */
+  currency?: string;
+  /**
+   * The person the email goes to: their locale, time zone, calendar, digits,
+   * currency, date format and language. Wins over the settings above and the
+   * email's own Formats settings.
+   */
+  recipient?: import('./locale').RecipientLocale;
 }
 
 export interface FieldDef {

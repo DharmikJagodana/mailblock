@@ -5,6 +5,7 @@ import type { Block, BodyProps, Device, EmailDesign, RepeatSpec, Row, RowGroup, 
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
 import { LanguageInput, MergeTagInput } from './inputs';
+import { FormatsEditor } from './formats';
 import { AlignInput, BorderInput, ColorInput, Field, FontSelect, ImageInput, NumberInput, PaddingInput, Section, Segmented, Select, TextInput, Toggle } from './controls';
 import { ConditionEditor, FormatFields, PathPicker, RENDERERS, RepeatEditor, RepeaterColumnsEditor } from './DataControls';
 import { itemPathOptions, PathOption, sourcePathOptions } from './dataOptions';
@@ -214,6 +215,9 @@ function BodyPanel() {
         <Field label="Text direction">
           <Segmented value={b.direction} onChange={(direction) => set({ direction })} options={[{ value: 'ltr', label: 'Left to right' }, { value: 'rtl', label: 'Right to left' }]} />
         </Field>
+      </Section>
+      <Section title={t('Dates and numbers')} defaultOpen={!!b.formats}>
+        <FormatsEditor value={b.formats ?? {}} lang={b.lang} onChange={(formats, key) => set({ formats: Object.keys(formats).length ? formats : undefined }, key)} />
       </Section>
       <Section title={t('Colours')}>
         <Field label="Background">
@@ -802,7 +806,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
             <Field label="Show as">
               <Select value={block.props.renderer} onChange={(renderer) => set({ renderer })} options={RENDERERS} />
             </Field>
-            <FormatFields renderer={block.props.renderer} format={block.props.format} onChange={(format) => set({ format })} />
+            <FormatFields renderer={block.props.renderer} type={options.find((o) => o.value === block.props.path)?.type} format={block.props.format} onChange={(format) => set({ format })} />
             <Field label="If empty, show">
               <MergeTagInput value={block.props.fallback} onChange={(fallback) => set({ fallback }, 'fb')} placeholder={t('Nothing (hide)')} />
             </Field>

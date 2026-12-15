@@ -19,6 +19,7 @@ import {
   Scope,
 } from '../data/scope';
 import type { RenderData } from '../data/types';
+import { withEmailFormats, withRecipient } from '../data/locale';
 import type {
   Block,
   BodyProps,
@@ -112,8 +113,12 @@ interface Ctx {
   warnings: string[];
 }
 
+const localData = (data: RenderData, body: EmailDesign['body']) => withEmailFormats(withRecipient(data, null), body);
+
 export function toMjml(design: EmailDesign, opts: ToMjmlOptions = {}): ToMjmlResult {
   const body = design.body;
+  // Recipient and email format settings fill the data's locale, time zone and formats.
+  if (opts.data) opts = { ...opts, data: localData(opts.data, body) };
   const ctx: Ctx = {
     design,
     body,
@@ -451,7 +456,7 @@ function renderBlock(b: Block, ctx: Ctx, scope: Scope | null): string {
       return renderRepeater(b.props, c, scope, ctx);
     case 'timer': {
       const p = b.props;
-      const single = /^\s*\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}\s*$/.exec(p.endAt);
+      const single = /^\s*\{\{\s*([a-zA-Z0-9_.\-]+)\s*(?:\|[^{}]*)?\}\}\s*$/.exec(p.endAt);
       const fv = scope && single ? resolvePath(scope, single[1]) : undefined;
       const endText = fv ? (fv.date ? (fv.time ? `${fv.date}T${fv.time}` : fv.date) : fv.to ?? fv.at ?? fv.text) : rText(p.endAt, scope);
       const hasToken = /\{\{/.test(endText);
@@ -670,6 +675,7 @@ function tableHtml(
  */
 export function blockPreviewHtml(block: Block, design: EmailDesign, data?: RenderData | null, within: RepeatSpec[] = [], extra: Pick<ToMjmlOptions, 'customBlocks' | 'now'> = {}): string | null {
   if (!['text', 'heading', 'html', 'menu', 'table', 'field', 'repeater', 'timer', 'custom'].includes(block.type)) return null;
+  if (data) data = localData(data, design.body);
   const ctx: Ctx = { design, body: design.body, scope: data ? rootScope(data) : null, opts: { data, ...extra }, warnings: [] };
   // Inside repeated groups/rows, preview with the first item of each level.
   for (const spec of within) {
