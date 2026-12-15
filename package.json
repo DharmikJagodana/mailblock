@@ -1,5 +1,5 @@
 {
-  "name": "mailblocks",
+  "name": "@mailblock/core",
   "version": "0.1.0",
   "description": "Open-source drag-and-drop email builder: JSON design schema, data-bound blocks (fields, repeating tables and lists), MJML renderer for Node and the browser, React editor, Unlayer importer.",
   "license": "MIT",
@@ -177,7 +177,10 @@
     "build:playground": "vite build --config playground/vite.config.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
+    "typecheck:mcp": "tsc -p mcp",
+    "test:mcp": "cd mcp && vitest run",
+    "build:mcp": "cd mcp && tsup"
   },
   "peerDependencies": {
     "react": "^18 || ^19",
@@ -210,6 +213,10 @@
     "vitest": "^3.2.4",
     "tsup": "^8.5.0",
     "liquidjs": "^10.0.0",
-    "handlebars": "^4.7.8"
+    "handlebars": "^4.7.8",
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

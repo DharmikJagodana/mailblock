@@ -1,0 +1,64 @@
+# Rendering
+
+## JSON in, HTML out
+
+One request shape for every caller (REST, queue worker, MCP, CLI): a design or stored template, plain JSON data, optional content changes and theme.
+
+```ts
+import { renderJson } from '@mailblock/core/render/node';
+
+const r = await renderJson(
+  {
+    template: { id: 'quote', version: 'stable' },
+    data: { item: { name: 'Acme renewal', amount: 12500, close_date: '2026-12-31', lines: [{ name: 'Licence', qty: 10 }] }, globals: { company: { name: 'Acme' } }, locale: 'de-DE' },
+    childrenKey: 'lines',
+    subject: 'Your quote for {{item.name}}',
+    content: { 'b_hero.html': 'Thanks for your order' },
+  },
+  { templates: store, components: store, themes: store }
+);
+// r.html, r.text, r.subject, r.preheader, r.sizeKb, r.versions, r.compatibility, r.warnings
+```
+
+Plain data types are read from a `dataSchema` when given, else guessed (numbers, dates, status `{ label, color }`, people, tags, files, links). `fromPlainData` does the same on its own.
+
+## Client-ready HTML
+
+ The output is table-based (MJML) with `lang`/`dir`, `role="presentation"` tables, `role="article"` wrapper, a title, alt on every image, Outlook (MSO) fixes (DPI, exact line heights, web-font fallback so Outlook never shows Times New Roman, VML row backgrounds), Apple Mail fixes (no auto-reformatting, no auto-linked dates and phone numbers), a preheader with filler so the body doesn't leak into the inbox preview, mobile stacking, and dark-mode CSS for clients that support it.
+
+## Email client support
+
+ `checkClientSupport(html)` from `@mailblock/core/compat` reports what Outlook (Windows, new, Mac, mobile), Gmail (web, apps), Apple Mail and iOS, Yahoo/AOL, Samsung Email and Thunderbird would drop or change: SVG/WebP/data: images, rgba colours, rounded corners, web fonts, dark mode, flex/grid/position, video, forms, scripts, Gmail's 16 KB style and 102 KB clipping limits, missing alt and lang. The editor's Check panel shows it too.
+
+## Content for AI
+
+ `contentFields(design)` lists every writable piece of content (subject, preheader, headings, text, button labels and links, image URLs and alt, table cells, menu and social links...) with where it sits, a writing hint and a length limit; `contentSchema` / `contentJsonSchema` give a schema for structured output; `setContent` writes it back (rich text sanitised, links checked) and leaves layout and style alone. Registry operations: `get_content_fields`, `get_content_schema`, `set_content`.
+
+## Render a design directly
+
+```ts
+import { renderEmail } from '@mailblock/core/render/node';        // Node, uses mjml
+// import { renderEmailInBrowser } from '@mailblock/core/render/browser'; // browser, loads mjml-browser on demand
+
+const { html, warnings, errors, sizeKb } = await renderEmail(design, { data });
+```
+
+`text` holds a plain-text version for the text/plain part. HTML is compacted by default (`compact: false` turns it off).
+
+```ts
+// Liquid or Handlebars instead of filled HTML
+const { html: template } = await renderEmail(design, { templateLanguage: 'liquid' });
+// Shape your data for that template
+import { toTemplateData } from '@mailblock/core/render';
+const vars = toTemplateData(data); // fields as <id> (text), <id>_html, <id>_raw, <id>_number
+```
+
+Handlebars output uses the helpers `eq`, `ne`, `contains`, `gt`, `gte`, `lt`, `lte`, `and`, `or` and `not`; register them in your engine.
+
+```ts
+// Quality check
+import { checkDesign } from '@mailblock/core/quality';
+const issues = checkDesign(design, { html, schema }); // [{ level, code, message, nodeId }]
+```
+
+Without `data`, merge tags stay in the HTML as `{{tokens}}` and data fields become `{{item.<field>}}`, so you can fill them with your own merge step. With `data`, everything is resolved, including repeaters and conditions. Tags outside the known namespaces (for example `{{unsubscribe_url}}`) are always left in place.
