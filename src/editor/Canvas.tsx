@@ -11,9 +11,9 @@ import { sourceOptions, sourceKey } from './dataOptions';
 import { BLOCK_META } from './meta';
 
 export function Canvas() {
-  const { design, select, device, selection } = useEditor();
+  const { design, select, device, selection, canvasWidth } = useEditor();
   const b = design.body;
-  const width = device === 'mobile' ? 375 : b.width;
+  const width = canvasWidth;
   const [dragKind, setDragKind] = React.useState<'block' | 'row' | null>(null);
   useDndMonitor({
     onDragStart: (e) => setDragKind(/row|group/.test(String(e.active.id)) ? 'row' : 'block'),

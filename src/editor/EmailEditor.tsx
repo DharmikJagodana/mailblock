@@ -1,4 +1,4 @@
-import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, PointerSensor, pointerWithin, rectIntersection, useSensor, useSensors, KeyboardSensor, CollisionDetection } from '@dnd-kit/core';
 import { sampleData as makeSampleData } from '../data/sample';
 import type { DataSchema, RenderData } from '../data/types';
@@ -6,6 +6,7 @@ import { renderEmailInBrowser } from '../render/browser';
 import type { RenderOptions, RenderResult } from '../render/render';
 import { cloneWithNewIds, createBlock, createDesign, createRow } from '../schema/defaults';
 import { normalizeDesign } from '../schema/normalize';
+import { exportJson, type ExportJsonOptions } from '../schema/json';
 import { findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
 import type { BlockType, EmailDesign } from '../schema/types';
 import { Canvas } from './Canvas';
@@ -65,19 +66,79 @@ export interface EmailEditorProps {
   themes?: ThemeStore | null;
   /** Draw and export with this theme instead of loading design.theme (e.g. while editing a theme). */
   theme?: ThemeContent | ResolvedTheme | null;
-  /** Extra buttons on the right of the top bar. */
+  /**
+   * Which built-in top bar controls to show. false hides the whole bar, so your
+   * app can drive undo, redo, viewport, check and preview through the ref.
+   * Default: all shown.
+   */
+  toolbar?: false | ToolbarOptions;
+  /** Your own controls on the right of the top bar (e.g. your app's save button). */
   toolbarExtra?: React.ReactNode;
+  /** Canvas viewport, controlled. Use with onViewportChange. */
+  viewport?: EditorViewport;
+  /** Starting viewport when uncontrolled. Default 'desktop'. */
+  defaultViewport?: EditorViewport;
+  onViewportChange?: (viewport: EditorViewport) => void;
+  /** Called when undo or redo becomes available or unavailable. */
+  onHistoryChange?: (state: { canUndo: boolean; canRedo: boolean }) => void;
+  /** Called when the user selects the body, a row, a column, a group or a block. */
+  onSelectionChange?: (selection: Selection) => void;
   className?: string;
   style?: React.CSSProperties;
 }
 
+/** 'desktop' is the email's own width, 'mobile' is 375px, or give any width in px. */
+export type EditorViewport = 'desktop' | 'mobile' | { width: number };
+
+export interface ToolbarOptions {
+  history?: boolean;
+  viewport?: boolean;
+  sampleData?: boolean;
+  check?: boolean;
+  preview?: boolean;
+}
+
+/** Width below which emails switch to their mobile layout (stacked columns, mobile-only blocks). */
+export const MOBILE_BREAKPOINT = 480;
+export const MOBILE_WIDTH = 375;
+
+export function viewportWidth(viewport: EditorViewport, emailWidth: number): number {
+  if (viewport === 'mobile') return MOBILE_WIDTH;
+  if (viewport === 'desktop') return emailWidth;
+  return Math.max(200, Math.min(2000, Math.round(viewport.width)));
+}
+
 export interface EmailEditorHandle {
+  /** The current design object. */
   getDesign: () => EmailDesign;
+  /** Replace the design (clears undo history). */
   setDesign: (design: EmailDesign) => void;
-  /** Render the current design to HTML in the browser. */
+  /** The current design as a JSON string, ready for your app to store. */
+  exportJson: (opts?: ExportJsonOptions) => string;
+  /**
+   * Render the current design to HTML in the browser, with the editor's settings
+   * (custom blocks, components, themes). Pass `theme` with a whole theme object to
+   * render in that theme, and `data` to fill merge tags.
+   */
   exportHtml: (opts?: RenderOptions) => Promise<RenderResult>;
+  /** Render any design (not only the one being edited) with the editor's settings. */
+  renderHtml: (design: EmailDesign, opts?: RenderOptions) => Promise<RenderResult>;
   undo: () => void;
   redo: () => void;
+  canUndo: () => boolean;
+  canRedo: () => boolean;
+  /** Forget undo and redo steps, e.g. after your app saved. */
+  clearHistory: () => void;
+  getViewport: () => EditorViewport;
+  setViewport: (viewport: EditorViewport) => void;
+  getSelection: () => Selection;
+  select: (selection: Selection) => void;
+  /** Open or close the preview (rendered HTML, plain text, dark mode). */
+  openPreview: () => void;
+  closePreview: () => void;
+  /** Open or close the accessibility and email client check panel. */
+  openCheck: () => void;
+  closeCheck: () => void;
 }
 
 const collision: CollisionDetection = (args) => {
@@ -86,14 +147,28 @@ const collision: CollisionDetection = (args) => {
 };
 
 export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
-  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbarExtra, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, themes = null, theme: themeProp = null } = props;
+  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, toolbarExtra, viewport: viewportProp, defaultViewport = 'desktop', onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, themes = null, theme: themeProp = null } = props;
   const customBlocks = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, d])), [customList]);
   const renderers = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, { toHtml: d.toHtml, toMjml: d.toMjml }])), [customList]);
   const [checkOpen, setCheckOpen] = useState(false);
   const history = useHistory<EmailDesign>(normalizeDesign(value ?? createDesign()).design, onChange);
   const design = history.value;
-  const [selection, setSelection] = useState<Selection>({ kind: 'body' });
-  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [selection, setSelectionState] = useState<Selection>({ kind: 'body' });
+  const selectionCb = useRef(onSelectionChange);
+  selectionCb.current = onSelectionChange;
+  const setSelection = useCallback((s: Selection) => {
+    setSelectionState(s);
+    selectionCb.current?.(s);
+  }, []);
+  const [ownViewport, setOwnViewport] = useState<EditorViewport>(defaultViewport);
+  const viewport = viewportProp ?? ownViewport;
+  const setViewport = useCallback((v: EditorViewport) => {
+    if (viewportProp === undefined) setOwnViewport(v);
+    onViewportChange?.(v);
+  }, [viewportProp, onViewportChange]);
+  const canvasWidth = viewportWidth(viewport, history.value.body.width);
+  const device: 'desktop' | 'mobile' = canvasWidth < MOBILE_BREAKPOINT ? 'mobile' : 'desktop';
+  const show = (k: keyof ToolbarOptions) => toolbar !== false && toolbar[k] !== false;
   const [showData, setShowData] = useState(true);
   const [preview, setPreview] = useState(false);
   const [dragLabel, setDragLabel] = useState<string | null>(null);
@@ -119,13 +194,38 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     if (!readOnly) history.set(fn, mergeKey);
   }, [history, readOnly]);
 
+  const renderWith = useCallback(
+    (d: EmailDesign, opts?: RenderOptions) =>
+      renderEmailInBrowser(d, { tokenPrefix, customBlocks: renderers, ...(components ? { components } : {}), ...(themes ? { themes } : {}), ...(themeProp ? { theme: themeProp } : {}), ...opts }),
+    [tokenPrefix, renderers, components, themes, themeProp]
+  );
+
+  const historyCb = useRef(onHistoryChange);
+  historyCb.current = onHistoryChange;
+  useEffect(() => {
+    historyCb.current?.({ canUndo: history.canUndo, canRedo: history.canRedo });
+  }, [history.canUndo, history.canRedo]);
+
   useImperativeHandle(ref, () => ({
     getDesign: () => design,
     setDesign: (d) => history.reset(normalizeDesign(d).design),
-    exportHtml: (opts) => renderEmailInBrowser(design, { tokenPrefix, customBlocks: renderers, ...(components ? { components } : {}), ...(themes ? { themes } : {}), ...(themeProp ? { theme: themeProp } : {}), ...opts }),
+    exportJson: (opts) => exportJson(design, opts),
+    exportHtml: (opts) => renderWith(design, opts),
+    renderHtml: (d, opts) => renderWith(normalizeDesign(d).design, opts),
     undo: history.undo,
     redo: history.redo,
-  }), [design, history, tokenPrefix, renderers, components, themes, themeProp]);
+    canUndo: () => history.canUndo,
+    canRedo: () => history.canRedo,
+    clearHistory: () => history.reset(design),
+    getViewport: () => viewport,
+    setViewport,
+    getSelection: () => selection,
+    select: setSelection,
+    openPreview: () => setPreview(true),
+    closePreview: () => setPreview(false),
+    openCheck: () => setCheckOpen(true),
+    closeCheck: () => setCheckOpen(false),
+  }), [design, history, renderWith, viewport, setViewport, selection, setSelection]);
 
   const isLocked = useCallback(
     (id: string) => {
@@ -346,6 +446,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     selection,
     select: setSelection,
     device,
+    canvasWidth,
     schema: dataSchema,
     data,
     mergeTags,
@@ -367,28 +468,45 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   return (
     <EditorContext.Provider value={ctx}>
       <div className={`mb-editor${className ? ` ${className}` : ''}`} style={style}>
+        {toolbar !== false && (
         <div className="mb-topbar">
           <div className="mb-topbar-group">
-            <button type="button" className="mb-btn" onClick={history.undo} disabled={!history.canUndo} title="Undo (Ctrl+Z)">↶ Undo</button>
-            <button type="button" className="mb-btn" onClick={history.redo} disabled={!history.canRedo} title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+            {show('history') && (
+              <>
+                <button type="button" className="mb-btn" onClick={history.undo} disabled={!history.canUndo} title="Undo (Ctrl+Z)">↶ Undo</button>
+                <button type="button" className="mb-btn" onClick={history.redo} disabled={!history.canRedo} title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+              </>
+            )}
           </div>
-          <div className="mb-segmented">
-            <button type="button" className={device === 'desktop' ? 'is-active' : ''} onClick={() => setDevice('desktop')}>🖥 Desktop</button>
-            <button type="button" className={device === 'mobile' ? 'is-active' : ''} onClick={() => setDevice('mobile')}>📱 Mobile</button>
-          </div>
+          {show('viewport') && (
+            <div className="mb-topbar-group">
+              <div className="mb-segmented" role="group" aria-label="Viewport">
+                <button type="button" className={viewport === 'desktop' ? 'is-active' : ''} onClick={() => setViewport('desktop')}>🖥 Desktop</button>
+                <button type="button" className={viewport === 'mobile' ? 'is-active' : ''} onClick={() => setViewport('mobile')}>📱 Mobile</button>
+                <button type="button" className={typeof viewport === 'object' ? 'is-active' : ''} onClick={() => setViewport({ width: typeof viewport === 'object' ? viewport.width : canvasWidth })}>↔ Custom</button>
+              </div>
+              {typeof viewport === 'object' && (
+                <label className="mb-viewport-width" title="Canvas width in pixels">
+                  <input type="number" min={200} max={2000} step={10} value={viewport.width} onChange={(e) => { const w = Number(e.target.value); if (w > 0) setViewport({ width: w }); }} aria-label="Canvas width" />
+                  <span>px</span>
+                </label>
+              )}
+            </div>
+          )}
           <div className="mb-topbar-group">
-            {sample && (
+            {show('sampleData') && sample && (
               <label className="mb-toggle" title="Show sample values on the canvas instead of merge tags">
                 <input type="checkbox" checked={showData} onChange={(e) => setShowData(e.target.checked)} />
                 <span className="mb-toggle-track" />
                 <span>Sample data</span>
               </label>
             )}
-            <button type="button" className="mb-btn" onClick={() => setCheckOpen(!checkOpen)} title="Accessibility and quality check">✓ Check</button>
-            <button type="button" className="mb-btn mb-btn-primary" onClick={() => setPreview(true)}>Preview</button>
+            {show('check') && <button type="button" className="mb-btn" onClick={() => setCheckOpen(!checkOpen)} title="Accessibility and quality check">✓ Check</button>}
+            {show('preview') && <button type="button" className="mb-btn mb-btn-primary" onClick={() => setPreview(true)}>Preview</button>}
             {toolbarExtra}
           </div>
         </div>
+        )}
         <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragLabel(null)}>
           <div className="mb-main">
             {!readOnly && <Sidebar onAddBlock={(t) => addBlock(t)} onAddRow={(c) => addRow(c)} onAddSaved={(id) => addSaved(id)} onAddGroup={() => addGroup()} />}
