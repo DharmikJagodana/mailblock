@@ -6,6 +6,7 @@ import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } f
 import { EditorContext, type MergeTag } from './context';
 import { useT } from './config';
 import { LANG_CODES, languageName } from './langCodes';
+import { FieldLabelContext } from './controls';
 
 const TAG = /\{\{\s*([a-zA-Z_][\w.\-]*)\s*\}\}/g;
 
@@ -195,6 +196,7 @@ export function MergeTagInput({
 }) {
   const t = useT();
   const ctx = React.useContext(EditorContext);
+  const fieldLabel = React.useContext(FieldLabelContext);
   const tags = given ?? ctx?.mergeTags ?? [];
   const labels = useMemo(() => new Map(tags.map((m) => [m.value, m.label])), [tags]);
   const ref = useRef<HTMLDivElement>(null);
@@ -287,6 +289,7 @@ export function MergeTagInput({
         role="textbox"
         aria-multiline={multiline}
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabel ? undefined : fieldLabel}
         aria-readonly={!editable}
         data-placeholder={placeholder ? t(placeholder) : undefined}
         lang={lang}
@@ -373,6 +376,7 @@ export function LanguageInput({
   ariaLabel?: string;
 }) {
   const t = useT();
+  const fieldLabel = React.useContext(FieldLabelContext);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<string | null>(null);
   const [active, setActive] = useState(0);
@@ -406,6 +410,7 @@ export function LanguageInput({
         aria-autocomplete="list"
         aria-activedescendant={open && shown[active] ? `${listId}-${active}` : undefined}
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabel ? undefined : fieldLabel}
         placeholder={placeholder}
         value={shownValue}
         onFocus={(e) => {
