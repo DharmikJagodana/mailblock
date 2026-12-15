@@ -2,6 +2,7 @@ import React from 'react';
 import type { AggregateFn, Condition, ConditionOp, DataSource, FieldRenderer, RepeatSpec, RepeaterColumn, SortSpec } from '../schema/types';
 import { defaultRepeaterColumn } from '../schema/defaults';
 import { useEditor } from './context';
+import { useIcon, useT } from './config';
 import { Field, NumberInput, Select, TextInput, Toggle } from './controls';
 import { PathOption, sourceKey, sourceOptions, sourcePathOptions } from './dataOptions';
 
@@ -24,6 +25,7 @@ export const RENDERERS: { value: FieldRenderer; label: string }[] = [
 ];
 
 export function PathPicker({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: PathOption[] }) {
+  const t = useT();
   const known = options.some((o) => o.value === value);
   return (
     <div className="mb-path">
@@ -32,7 +34,7 @@ export function PathPicker({ value, onChange, options }: { value: string; onChan
         onChange={(v) => onChange(v === '__custom' ? value : v)}
         options={[...options.map((o) => ({ value: o.value, label: o.label })), { value: '__custom', label: 'Custom path…' }]}
       />
-      {!known && <TextInput value={value} onChange={onChange} placeholder="field id or company.name" />}
+      {!known && <TextInput value={value} onChange={onChange} placeholder={t('field id or company.name')} />}
     </div>
   );
 }
@@ -53,6 +55,7 @@ const OPS: { value: ConditionOp; label: string; noValue?: boolean }[] = [
 ];
 
 export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always show' }: { value: Condition | null | undefined; onChange: (c: Condition | null) => void; options: PathOption[]; emptyLabel?: string }) {
+  const t = useT();
   const cond = value ?? { match: 'all' as const, rules: [] };
   const set = (c: Condition) => onChange(c.rules.length ? c : null);
   return (
@@ -75,8 +78,8 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
           <div className="mb-rule" key={i}>
             <PathPicker value={r.path} onChange={(path) => patch({ path })} options={options} />
             <Select value={r.op} onChange={(o) => patch({ op: o })} options={OPS} />
-            {!op?.noValue && <TextInput value={String(r.value ?? '')} onChange={(v) => patch({ value: v })} placeholder="value" />}
-            <button type="button" className="mb-icon-btn" title="Remove rule" onClick={() => set({ ...cond, rules: cond.rules.filter((_, j) => j !== i) })}>
+            {!op?.noValue && <TextInput value={String(r.value ?? '')} onChange={(v) => patch({ value: v })} placeholder={t('value')} />}
+            <button type="button" className="mb-icon-btn" title={t('Remove rule')} onClick={() => set({ ...cond, rules: cond.rules.filter((_, j) => j !== i) })}>
               ×
             </button>
           </div>
@@ -139,6 +142,8 @@ const AGGS: { value: AggregateFn | ''; label: string }[] = [
 ];
 
 export function RepeaterColumnsEditor({ columns, onChange, options }: { columns: RepeaterColumn[]; onChange: (c: RepeaterColumn[]) => void; options: PathOption[] }) {
+  const t = useT();
+  const icon = useIcon();
   const patch = (i: number, p: Partial<RepeaterColumn>) => onChange(columns.map((c, j) => (j === i ? { ...c, ...p } : c)));
   const move = (i: number, d: number) => {
     const j = i + d;
@@ -154,9 +159,9 @@ export function RepeaterColumnsEditor({ columns, onChange, options }: { columns:
           <summary>
             <span>{c.header || c.path}</span>
             <span className="mb-col-actions">
-              <button type="button" className="mb-icon-btn" title="Move up" onClick={(e) => (e.preventDefault(), move(i, -1))}>↑</button>
-              <button type="button" className="mb-icon-btn" title="Move down" onClick={(e) => (e.preventDefault(), move(i, 1))}>↓</button>
-              <button type="button" className="mb-icon-btn" title="Remove column" onClick={(e) => (e.preventDefault(), onChange(columns.filter((_, j) => j !== i)))}>×</button>
+              <button type="button" className="mb-icon-btn" title={t('Move up')} onClick={(e) => (e.preventDefault(), move(i, -1))}>{icon('moveUp')}</button>
+              <button type="button" className="mb-icon-btn" title={t('Move down')} onClick={(e) => (e.preventDefault(), move(i, 1))}>{icon('moveDown')}</button>
+              <button type="button" className="mb-icon-btn" title={t('Remove column')} onClick={(e) => (e.preventDefault(), onChange(columns.filter((_, j) => j !== i)))}>×</button>
             </span>
           </summary>
           <Field label="Header">
@@ -198,6 +203,7 @@ export function RepeaterColumnsEditor({ columns, onChange, options }: { columns:
 }
 
 export function FormatFields({ renderer, format, onChange }: { renderer: FieldRenderer; format: RepeaterColumn['format']; onChange: (f: RepeaterColumn['format']) => void }) {
+  const t = useT();
   const set = (p: Partial<RepeaterColumn['format']>) => onChange({ ...format, ...p });
   if (renderer === 'number' || renderer === 'auto')
     return (
@@ -206,30 +212,30 @@ export function FormatFields({ renderer, format, onChange }: { renderer: FieldRe
           <NumberInput value={format.decimals ?? 0} min={0} max={6} onChange={(decimals) => set({ decimals })} />
         </Field>
         <Field label="Currency">
-          <TextInput value={format.currency ?? ''} onChange={(currency) => set({ currency })} placeholder="USD" />
+          <TextInput value={format.currency ?? ''} onChange={(currency) => set({ currency })} placeholder={t('USD')} />
         </Field>
       </div>
     );
   if (renderer === 'date' || renderer === 'dateRange')
     return (
       <Field label="Date format" hint="dd MMM yyyy, MMMM d, EEE HH:mm, or relative">
-        <TextInput value={format.dateFormat ?? ''} onChange={(dateFormat) => set({ dateFormat })} placeholder="dd MMM yyyy" />
+        <TextInput value={format.dateFormat ?? ''} onChange={(dateFormat) => set({ dateFormat })} placeholder={t('dd MMM yyyy')} />
       </Field>
     );
   if (renderer === 'link')
     return (
       <Field label="Link text">
-        <TextInput value={format.linkText ?? ''} onChange={(linkText) => set({ linkText })} placeholder="Use the value" />
+        <TextInput value={format.linkText ?? ''} onChange={(linkText) => set({ linkText })} placeholder={t('Use the value')} />
       </Field>
     );
   if (renderer === 'boolean')
     return (
       <div className="mb-inline">
         <Field label="Yes text">
-          <TextInput value={format.trueText ?? ''} onChange={(trueText) => set({ trueText })} placeholder="Yes" />
+          <TextInput value={format.trueText ?? ''} onChange={(trueText) => set({ trueText })} placeholder={t('Yes')} />
         </Field>
         <Field label="No text">
-          <TextInput value={format.falseText ?? ''} onChange={(falseText) => set({ falseText })} placeholder="No" />
+          <TextInput value={format.falseText ?? ''} onChange={(falseText) => set({ falseText })} placeholder={t('No')} />
         </Field>
       </div>
     );

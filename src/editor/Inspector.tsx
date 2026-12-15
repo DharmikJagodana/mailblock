@@ -3,6 +3,7 @@ import { findBlock, findColumn, findRow, groupRows, removeGroup, setRowCells, se
 import { defaultProps, ROW_LAYOUTS } from '../schema/defaults';
 import type { Block, BodyProps, Device, EmailDesign, RepeatSpec, Row, RowGroup, SocialNetwork } from '../schema/types';
 import { useEditor } from './context';
+import { useConfig, useIcon, useT } from './config';
 import { AlignInput, BorderInput, ColorInput, Field, FontSelect, ImageInput, NumberInput, PaddingInput, Section, Segmented, Select, TextInput, Toggle } from './controls';
 import { ConditionEditor, FormatFields, PathPicker, RENDERERS, RepeatEditor, RepeaterColumnsEditor } from './DataControls';
 import { itemPathOptions, PathOption, sourcePathOptions } from './dataOptions';
@@ -14,6 +15,8 @@ import { useComponents } from './hooks';
 import { StyleSection, ThemeSection } from './ThemeControls';
 
 export function Inspector() {
+  const t = useT();
+  const icon = useIcon();
   const { selection, design, select, isLocked, customBlocks } = useEditor();
   let content: React.ReactNode = <BodyPanel />;
   let title = 'Email settings';
@@ -57,8 +60,8 @@ export function Inspector() {
   if (nodeId && (selection.kind === 'row' || selection.kind === 'block' || selection.kind === 'column') && isLocked(nodeId)) {
     content = (
       <div className="mb-locked-note">
-        <span className="mb-lock-icon" aria-hidden>🔒</span>
-        <p>This part of the email is locked, so it can't be changed here.</p>
+        <span className="mb-lock-icon" aria-hidden>{icon('lock')}</span>
+        <p>{t('This part of the email is locked, so it can\'t be changed here.')}</p>
       </div>
     );
   } else if (nodeId && (selection.kind === 'row' || selection.kind === 'block')) {
@@ -69,17 +72,22 @@ export function Inspector() {
       </>
     );
   }
+  const config = useConfig();
   return (
     <aside className="mb-inspector">
       <div className="mb-inspector-head">
-        <span>{title}</span>
+        <span>{t(title)}</span>
         {title !== 'Email settings' && (
           <button type="button" className="mb-link-btn" onClick={() => select({ kind: 'body' })}>
-            Email settings
+            {t('Email settings')}
           </button>
         )}
       </div>
-      <div className="mb-inspector-body">{content}</div>
+      <div className="mb-inspector-body">
+        {config.slots?.inspectorTop}
+        {content}
+        {config.slots?.inspectorBottom}
+      </div>
     </aside>
   );
 }
@@ -103,6 +111,7 @@ function LockSection({ kind, id }: { kind: 'row' | 'block'; id: string }) {
 }
 
 function WebFontsEditor() {
+  const t = useT();
   const { design, update } = useEditor();
   const list = design.body.webFonts ?? [];
   const [name, setName] = React.useState('');
@@ -113,14 +122,14 @@ function WebFontsEditor() {
       {list.map((f, i) => (
         <div key={i} className="mb-list-row">
           <span className="mb-list-main" style={{ fontFamily: `'${f.name}'` }}>{f.name}</span>
-          <button type="button" className="mb-icon-btn" title="Remove" onClick={() => setList(list.filter((_, k) => k !== i))}>✕</button>
+          <button type="button" className="mb-icon-btn" title={t('Remove')} onClick={() => setList(list.filter((_, k) => k !== i))}>✕</button>
         </div>
       ))}
       <Field label="Font name" hint="As written in the font's CSS, e.g. Inter">
         <TextInput value={name} onChange={setName} />
       </Field>
       <Field label="Stylesheet URL" hint="A Google Fonts or self-hosted CSS link">
-        <TextInput value={url} onChange={setUrl} placeholder="https://fonts.googleapis.com/css2?family=Inter" />
+        <TextInput value={url} onChange={setUrl} placeholder={t('https://fonts.googleapis.com/css2?family=Inter')} />
       </Field>
       <button
         type="button"
@@ -132,14 +141,15 @@ function WebFontsEditor() {
           setUrl('');
         }}
       >
-        Add font
+        {t('Add font')}
       </button>
-      <p className="mb-hint">Apple Mail, iOS and some Android apps show web fonts. Gmail and Outlook fall back to the next font in the stack.</p>
+      <p className="mb-hint">{t('Apple Mail, iOS and some Android apps show web fonts. Gmail and Outlook fall back to the next font in the stack.')}</p>
     </>
   );
 }
 
 function DarkModeEditor() {
+  const t = useT();
   const { design, update } = useEditor();
   const dm = design.body.darkMode ?? null;
   const fallback = { backgroundColor: '#121212', contentBackgroundColor: '#1e1e1e', textColor: '#e8e8e8', linkColor: '#8ab4f8' };
@@ -164,19 +174,20 @@ function DarkModeEditor() {
           </Field>
         </>
       )}
-      <p className="mb-hint">Apple Mail and Outlook apps use these. Gmail apps invert colours on their own; check both in Preview.</p>
+      <p className="mb-hint">{t('Apple Mail and Outlook apps use these. Gmail apps invert colours on their own; check both in Preview.')}</p>
     </>
   );
 }
 
 function BodyPanel() {
+  const t = useT();
   const { design, update } = useEditor();
   const b = design.body;
   const set = (patch: Partial<BodyProps>, key?: string) => update((d) => updateBody(d, patch), key);
   return (
     <>
       <ThemeSection />
-      <Section title="General">
+      <Section title={t('General')}>
         <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
           <TextInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
         </Field>
@@ -187,7 +198,7 @@ function BodyPanel() {
           <Segmented value={b.direction} onChange={(direction) => set({ direction })} options={[{ value: 'ltr', label: 'Left to right' }, { value: 'rtl', label: 'Right to left' }]} />
         </Field>
       </Section>
-      <Section title="Colours">
+      <Section title={t('Colours')}>
         <Field label="Background">
           <ColorInput value={b.backgroundColor} onChange={(backgroundColor) => set({ backgroundColor }, 'body-bg')} />
         </Field>
@@ -202,7 +213,7 @@ function BodyPanel() {
         </Field>
         <Toggle value={b.linkUnderline} onChange={(linkUnderline) => set({ linkUnderline })} label="Underline links" />
       </Section>
-      <Section title="Typography">
+      <Section title={t('Typography')}>
         <Field label="Font">
           <FontSelect value={b.fontFamily} onChange={(fontFamily) => set({ fontFamily: fontFamily || defaultFont() })} />
         </Field>
@@ -210,13 +221,13 @@ function BodyPanel() {
           <NumberInput value={b.fontSize} min={10} max={24} unit="px" onChange={(fontSize) => set({ fontSize }, 'body-fs')} />
         </Field>
       </Section>
-      <Section title="Web fonts" defaultOpen={false}>
+      <Section title={t('Web fonts')} defaultOpen={false}>
         <WebFontsEditor />
       </Section>
-      <Section title="Dark mode" defaultOpen={false}>
+      <Section title={t('Dark mode')} defaultOpen={false}>
         <DarkModeEditor />
       </Section>
-      <Section title="Custom CSS" defaultOpen={false}>
+      <Section title={t('Custom CSS')} defaultOpen={false}>
         <Field label="CSS" hint="Added to the email head. Many clients ignore it, so keep key styles inline.">
           <TextInput multiline value={b.customCss} onChange={(customCss) => set({ customCss }, 'body-css')} />
         </Field>
@@ -236,19 +247,20 @@ function rowOptions(design: EmailDesign, row: Row, schema: ReturnType<typeof use
 }
 
 function GroupPanel({ group }: { group: RowGroup }) {
+  const t = useT();
   const { update, schema, select, design } = useEditor();
   const set = (patch: Partial<RowGroup>, key?: string) => update((d) => updateGroup(d, group.id, patch), key);
   const repeat: RepeatSpec = group.repeat ?? { source: { kind: 'children' }, filter: null, sort: null, limit: 0, moreText: '' };
   const count = design.rows.filter((r) => r.group === group.id).length;
   return (
     <>
-      <Section title="Group">
+      <Section title={t('Group')}>
         <p className="mb-hint">A container of {count} row{count === 1 ? '' : 's'}. With repeat on, all of them are drawn once per item, e.g. three rows per product. Drop rows between the group's rows to add them.</p>
         <Field label="Name">
           <TextInput value={group.name ?? ''} onChange={(name) => set({ name }, `g-name-${group.id}`)} />
         </Field>
       </Section>
-      <Section title="Repeat for each item">
+      <Section title={t('Repeat for each item')}>
         <Toggle value={!!group.repeat} onChange={(on) => set({ repeat: on ? repeat : null })} label="Repeat these rows" />
         {group.repeat && <RepeatEditor value={group.repeat} onChange={(patch) => set({ repeat: { ...repeat, ...patch } })} />}
         {group.repeat && (
@@ -260,10 +272,10 @@ function GroupPanel({ group }: { group: RowGroup }) {
       </Section>
       <VisibilitySection hideOn={group.hideOn} condition={group.condition} onChange={(p) => set(p as Partial<RowGroup>)} options={itemPathOptions(schema)} />
       <SaveAsComponent rowIds={design.rows.filter((r) => r.group === group.id).map((r) => r.id)} defaultName={group.name ?? 'Group'} />
-      <Section title="Remove" defaultOpen={false}>
+      <Section title={t('Remove')} defaultOpen={false}>
         <div className="mb-inline">
-          <button type="button" className="mb-btn" onClick={() => (update((d) => ungroup(d, group.id)), select({ kind: 'body' }))}>Ungroup (keep rows)</button>
-          <button type="button" className="mb-btn" onClick={() => (update((d) => removeGroup(d, group.id)), select({ kind: 'body' }))}>Delete group and rows</button>
+          <button type="button" className="mb-btn" onClick={() => (update((d) => ungroup(d, group.id)), select({ kind: 'body' }))}>{t('Ungroup (keep rows)')}</button>
+          <button type="button" className="mb-btn" onClick={() => (update((d) => removeGroup(d, group.id)), select({ kind: 'body' }))}>{t('Delete group and rows')}</button>
         </div>
       </Section>
     </>
@@ -271,6 +283,7 @@ function GroupPanel({ group }: { group: RowGroup }) {
 }
 
 function GroupActions({ row }: { row: Row }) {
+  const t = useT();
   const { design, update, select } = useEditor();
   const i = design.rows.findIndex((r) => r.id === row.id);
   const prev = design.rows[i - 1];
@@ -278,20 +291,20 @@ function GroupActions({ row }: { row: Row }) {
   const members = row.group ? design.rows.filter((r) => r.group === row.group) : [];
   const isEdge = row.group && (prev?.group !== row.group || next?.group !== row.group);
   return (
-    <Section title="Repeating group" defaultOpen={!!row.group}>
+    <Section title={t('Repeating group')} defaultOpen={!!row.group}>
       {row.group ? (
         <>
           <p className="mb-hint">This row is in “{design.groups?.[row.group]?.name || 'Repeating group'}”.</p>
           <div className="mb-inline">
-            <button type="button" className="mb-btn" onClick={() => select({ kind: 'group', id: row.group! })}>Group settings</button>
+            <button type="button" className="mb-btn" onClick={() => select({ kind: 'group', id: row.group! })}>{t('Group settings')}</button>
             {isEdge && members.length > 1 && (
-              <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, null))}>Leave group</button>
+              <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, null))}>{t('Leave group')}</button>
             )}
           </div>
         </>
       ) : (
         <>
-          <p className="mb-hint">Wrap rows in a container that repeats per item, e.g. a title row, a details row and a price row for every product.</p>
+          <p className="mb-hint">{t('Wrap rows in a container that repeats per item, e.g. a title row, a details row and a price row for every product.')}</p>
           <button
             type="button"
             className="mb-btn"
@@ -303,13 +316,13 @@ function GroupActions({ row }: { row: Row }) {
               })
             }
           >
-            Make a repeating group
+            {t('Make a repeating group')}
           </button>
           {prev?.group && (
-            <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, prev.group!))}>Join the group above</button>
+            <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, prev.group!))}>{t('Join the group above')}</button>
           )}
           {next?.group && next.group !== prev?.group && (
-            <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, next.group!))}>Join the group below</button>
+            <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, next.group!))}>{t('Join the group below')}</button>
           )}
         </>
       )}
@@ -318,8 +331,9 @@ function GroupActions({ row }: { row: Row }) {
 }
 
 function VisibilitySection({ hideOn, condition, onChange, options }: { hideOn?: Device | null; condition?: Row['condition']; onChange: (p: { hideOn?: Device | null; condition?: Row['condition'] }) => void; options: PathOption[] }) {
+  const t = useT();
   return (
-    <Section title="Visibility" defaultOpen={!!(hideOn || condition?.rules?.length)}>
+    <Section title={t('Visibility')} defaultOpen={!!(hideOn || condition?.rules?.length)}>
       <Field label="Show on">
         <Segmented
           value={(hideOn === 'mobile' ? 'desktop' : hideOn === 'desktop' ? 'mobile' : 'all') as 'all' | 'desktop' | 'mobile'}
@@ -339,6 +353,7 @@ function VisibilitySection({ hideOn, condition, onChange, options }: { hideOn?: 
 }
 
 function RowPanel({ row }: { row: Row }) {
+  const t = useT();
   const { update, schema, design } = useEditor();
   const p = row.props;
   const set = (patch: Partial<Row['props']>, key?: string) => update((d) => updateRow(d, row.id, { props: { ...row.props, ...patch } }), key);
@@ -346,7 +361,7 @@ function RowPanel({ row }: { row: Row }) {
   const repeat: RepeatSpec = row.repeat ?? { source: { kind: 'children' }, filter: null, sort: null, limit: 0, moreText: '' };
   return (
     <>
-      <Section title="Layout">
+      <Section title={t('Layout')}>
         <Field label="Columns" hint="Removing columns moves their blocks into the last column">
           <div className="mb-layout-pick">
             {ROW_LAYOUTS.map((cells) => (
@@ -371,7 +386,7 @@ function RowPanel({ row }: { row: Row }) {
           <TextInput value={row.name ?? ''} onChange={(name) => update((d) => updateRow(d, row.id, { name }), 'row-name')} />
         </Field>
       </Section>
-      <Section title="Style">
+      <Section title={t('Style')}>
         <Field label="Outer background">
           <ColorInput value={p.backgroundColor} onChange={(backgroundColor) => set({ backgroundColor }, 'row-bg')} />
         </Field>
@@ -388,10 +403,10 @@ function RowPanel({ row }: { row: Row }) {
           <NumberInput value={p.borderRadius} min={0} max={40} unit="px" onChange={(borderRadius) => set({ borderRadius }, 'row-r')} />
         </Field>
       </Section>
-      <Section title="Repeat row for each item" defaultOpen={!!row.repeat}>
+      <Section title={t('Repeat row for each item')} defaultOpen={!!row.repeat}>
         <Toggle value={!!row.repeat} onChange={(on) => patchRow({ repeat: on ? repeat : null })} label="Repeat this row (cards layout)" />
         {row.repeat && <RepeatEditor value={row.repeat} onChange={(patch) => patchRow({ repeat: { ...repeat, ...patch } })} />}
-        {row.repeat && <p className="mb-hint">Blocks inside this row read fields from each item. Use parent.&lt;field&gt; for the email's own item.</p>}
+        {row.repeat && <p className="mb-hint">{t('Blocks inside this row read fields from each item. Use parent.<field> for the email\'s own item.')}</p>}
       </Section>
       <GroupActions row={row} />
       {!row.group && <SaveAsComponent rowIds={[row.id]} defaultName={row.name || 'Row'} />}
@@ -401,12 +416,13 @@ function RowPanel({ row }: { row: Row }) {
 }
 
 function ColumnPanel({ columnId }: { columnId: string }) {
+  const t = useT();
   const { design, update } = useEditor();
   const c = findColumn(design, columnId)!.column;
   const p = c.props;
   const set = (patch: Partial<typeof p>, key?: string) => update((d) => updateColumn(d, columnId, patch), key);
   return (
-    <Section title="Column">
+    <Section title={t('Column')}>
       <Field label="Background">
         <ColorInput value={p.backgroundColor} onChange={(backgroundColor) => set({ backgroundColor }, 'col-bg')} />
       </Field>
@@ -427,6 +443,7 @@ function ColumnPanel({ columnId }: { columnId: string }) {
 }
 
 function BlockPanel({ block, row }: { block: Block; row: Row }) {
+  const t = useT();
   const { update, schema, design } = useEditor();
   const set = (patch: Record<string, unknown>, key?: string) => update((d) => updateBlockProps(d, block.id, patch), key ? `${block.id}-${key}` : undefined);
   const options = rowOptions(design, row, schema);
@@ -434,7 +451,7 @@ function BlockPanel({ block, row }: { block: Block; row: Row }) {
   return (
     <>
       <BlockFields block={block} set={set} options={options} />
-      <Section title="Spacing" defaultOpen={false}>
+      <Section title={t('Spacing')} defaultOpen={false}>
         {block.type !== 'spacer' && (
           <Field label="Padding">
             <PaddingInput value={p.padding} onChange={(padding) => set({ padding }, 'pad')} />
@@ -445,9 +462,9 @@ function BlockPanel({ block, row }: { block: Block; row: Row }) {
         </Field>
       </Section>
       <VisibilitySection hideOn={block.hideOn} condition={block.condition} onChange={(patch) => update((d) => updateBlock(d, block.id, patch as Partial<Block>))} options={options} />
-      <Section title="Reset" defaultOpen={false}>
+      <Section title={t('Reset')} defaultOpen={false}>
         <button type="button" className="mb-btn" onClick={() => update((d) => updateBlockProps(d, block.id, defaultProps(block.type) as any))}>
-          Reset this block to defaults
+          {t('Reset this block to defaults')}
         </button>
       </Section>
     </>
@@ -483,12 +500,13 @@ function TypographyFields({ p, set }: { p: any; set: (patch: Record<string, unkn
 const NETWORKS: SocialNetwork[] = ['facebook', 'x', 'instagram', 'linkedin', 'youtube', 'tiktok', 'pinterest', 'github', 'whatsapp', 'web', 'email'];
 
 function BlockFields({ block, set, options }: { block: Block; set: (patch: Record<string, unknown>, key?: string) => void; options: PathOption[] }) {
+  const t = useT();
   const { schema } = useEditor();
   switch (block.type) {
     case 'text':
       return (
-        <Section title="Text">
-          <p className="mb-hint">Click the text on the canvas to edit it. Use the merge tag button to insert fields.</p>
+        <Section title={t('Text')}>
+          <p className="mb-hint">{t('Click the text on the canvas to edit it. Use the merge tag button to insert fields.')}</p>
           <TypographyFields p={block.props} set={set} />
           <Field label="Letter spacing">
             <NumberInput value={block.props.letterSpacing} min={-2} max={10} step={0.5} unit="px" onChange={(letterSpacing) => set({ letterSpacing }, 'ls')} />
@@ -497,7 +515,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       );
     case 'heading':
       return (
-        <Section title="Heading">
+        <Section title={t('Heading')}>
           <Field label="Level">
             <Segmented value={String(block.props.level) as any} onChange={(v) => set({ level: Number(v) })} options={[1, 2, 3, 4].map((n) => ({ value: String(n), label: `H${n}` }))} />
           </Field>
@@ -509,7 +527,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       );
     case 'image':
       return (
-        <Section title="Image">
+        <Section title={t('Image')}>
           <Field label="Image URL">
             <ImageInput value={block.props.src} onChange={(src) => set({ src }, 'src')} />
           </Field>
@@ -517,7 +535,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
             <TextInput value={block.props.alt} onChange={(alt) => set({ alt }, 'alt')} />
           </Field>
           <Field label="Link">
-            <TextInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder="https://" />
+            <TextInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder={t('https://')} />
           </Field>
           <Field label="Width" hint="0 = full width">
             <NumberInput value={block.props.width} min={0} max={900} step={10} unit="px" onChange={(width) => set({ width }, 'w')} />
@@ -533,19 +551,19 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
     case 'button':
       return (
         <>
-          <Section title="Button">
+          <Section title={t('Button')}>
             <Field label="Label">
               <TextInput value={block.props.text} onChange={(text) => set({ text }, 'text')} />
             </Field>
             <Field label="Link" hint="https://, mailto:, tel: or a merge tag">
-              <TextInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder="https://" />
+              <TextInput value={block.props.href} onChange={(href) => set({ href }, 'href')} placeholder={t('https://')} />
             </Field>
             <Field label="Align">
               <AlignInput value={block.props.align} onChange={(align) => set({ align })} />
             </Field>
             <Toggle value={block.props.fullWidth} onChange={(fullWidth) => set({ fullWidth })} label="Full width" />
           </Section>
-          <Section title="Button style">
+          <Section title={t('Button style')}>
             <Field label="Button colour">
               <ColorInput value={block.props.buttonColor} onChange={(buttonColor) => set({ buttonColor }, 'bc')} allowEmpty={false} />
             </Field>
@@ -571,7 +589,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       );
     case 'divider':
       return (
-        <Section title="Divider">
+        <Section title={t('Divider')}>
           <Field label="Colour">
             <ColorInput value={block.props.color} onChange={(color) => set({ color }, 'c')} allowEmpty={false} />
           </Field>
@@ -593,7 +611,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       );
     case 'spacer':
       return (
-        <Section title="Spacer">
+        <Section title={t('Spacer')}>
           <Field label="Height">
             <NumberInput value={block.props.height} min={1} max={300} step={4} unit="px" onChange={(height) => set({ height }, 'h')} />
           </Field>
@@ -601,7 +619,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       );
     case 'html':
       return (
-        <Section title="HTML">
+        <Section title={t('HTML')}>
           <Field label="Code" hint="Scripts, forms and event handlers are removed. Merge tags work here too.">
             <TextInput multiline value={block.props.html} onChange={(html) => set({ html }, 'html')} />
           </Field>
@@ -610,12 +628,12 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
     case 'social': {
       const icons = block.props.icons;
       return (
-        <Section title="Social links">
+        <Section title={t('Social links')}>
           {icons.map((ic, i) => (
             <div className="mb-rule" key={i}>
               <Select value={ic.network} onChange={(network) => set({ icons: icons.map((x, j) => (j === i ? { ...x, network } : x)) })} options={NETWORKS.map((n) => ({ value: n, label: n }))} />
-              <TextInput value={ic.href} onChange={(href) => set({ icons: icons.map((x, j) => (j === i ? { ...x, href } : x)) }, `icon-${i}`)} placeholder="https://" />
-              <button type="button" className="mb-icon-btn" title="Remove" onClick={() => set({ icons: icons.filter((_, j) => j !== i) })}>
+              <TextInput value={ic.href} onChange={(href) => set({ icons: icons.map((x, j) => (j === i ? { ...x, href } : x)) }, `icon-${i}`)} placeholder={t('https://')} />
+              <button type="button" className="mb-icon-btn" title={t('Remove')} onClick={() => set({ icons: icons.filter((_, j) => j !== i) })}>
                 ×
               </button>
             </div>
@@ -643,12 +661,12 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
     case 'menu': {
       const items = block.props.items;
       return (
-        <Section title="Menu">
+        <Section title={t('Menu')}>
           {items.map((it, i) => (
             <div className="mb-rule" key={i}>
-              <TextInput value={it.text} onChange={(text) => set({ items: items.map((x, j) => (j === i ? { ...x, text } : x)) }, `mt-${i}`)} placeholder="Label" />
-              <TextInput value={it.href} onChange={(href) => set({ items: items.map((x, j) => (j === i ? { ...x, href } : x)) }, `mh-${i}`)} placeholder="https://" />
-              <button type="button" className="mb-icon-btn" title="Remove" onClick={() => set({ items: items.filter((_, j) => j !== i) })}>
+              <TextInput value={it.text} onChange={(text) => set({ items: items.map((x, j) => (j === i ? { ...x, text } : x)) }, `mt-${i}`)} placeholder={t('Label')} />
+              <TextInput value={it.href} onChange={(href) => set({ items: items.map((x, j) => (j === i ? { ...x, href } : x)) }, `mh-${i}`)} placeholder={t('https://')} />
+              <button type="button" className="mb-icon-btn" title={t('Remove')} onClick={() => set({ items: items.filter((_, j) => j !== i) })}>
                 ×
               </button>
             </div>
@@ -676,9 +694,9 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
     }
     case 'video':
       return (
-        <Section title="Video">
+        <Section title={t('Video')}>
           <Field label="Video URL" hint="YouTube links get a thumbnail automatically. Email clients can't play video, so it links out.">
-            <TextInput value={block.props.url} onChange={(url) => set({ url }, 'url')} placeholder="https://youtube.com/watch?v=…" />
+            <TextInput value={block.props.url} onChange={(url) => set({ url }, 'url')} placeholder={t('https://youtube.com/watch?v=…')} />
           </Field>
           <Field label="Custom thumbnail">
             <ImageInput value={block.props.thumbnail} onChange={(thumbnail) => set({ thumbnail }, 'th')} />
@@ -697,9 +715,9 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       const p = block.props;
       return (
         <>
-          <Section title="Countdown">
+          <Section title={t('Countdown')}>
             <Field label="Ends at" hint="Date and time, e.g. 2026-12-31T18:00, or a date field such as {{item.due_date}}">
-              <TextInput value={p.endAt} onChange={(endAt) => set({ endAt }, 'end')} placeholder="2026-12-31T18:00" />
+              <TextInput value={p.endAt} onChange={(endAt) => set({ endAt }, 'end')} placeholder={t('2026-12-31T18:00')} />
             </Field>
             <Field label="Or use a date field">
               <Select
@@ -709,7 +727,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               />
             </Field>
             <Field label="Time zone" hint="IANA name such as Asia/Dubai. Empty means UTC.">
-              <TextInput value={p.timezone} onChange={(timezone) => set({ timezone }, 'tz')} placeholder="UTC" />
+              <TextInput value={p.timezone} onChange={(timezone) => set({ timezone }, 'tz')} placeholder={t('UTC')} />
             </Field>
             <Toggle value={p.showDays} onChange={(showDays) => set({ showDays })} label="Show days" />
             <Toggle value={p.showSeconds} onChange={(showSeconds) => set({ showSeconds })} label="Show seconds" />
@@ -717,7 +735,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               <TextInput value={p.expiredText} onChange={(expiredText) => set({ expiredText }, 'exp')} />
             </Field>
           </Section>
-          <Section title="Live timer image" defaultOpen={!!p.imageUrl}>
+          <Section title={t('Live timer image')} defaultOpen={!!p.imageUrl}>
             <Field label="Timer image URL" hint="Your endpoint returns an animated GIF. Placeholders: {end} {bg} {color} {labelColor} {fontSize} {labels}. Empty shows a static countdown worked out when the email is sent.">
               <TextInput value={p.imageUrl} onChange={(imageUrl) => set({ imageUrl }, 'img')} placeholder="https://timer.example.com/t.gif?end={end}" />
             </Field>
@@ -725,7 +743,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               <NumberInput value={p.width} min={0} max={800} unit="px" onChange={(width) => set({ width }, 'w')} />
             </Field>
           </Section>
-          <Section title="Style">
+          <Section title={t('Style')}>
             <Field label="Digit background">
               <ColorInput value={p.digitBackground} onChange={(digitBackground) => set({ digitBackground }, 'db')} />
             </Field>
@@ -742,7 +760,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               <AlignInput value={p.align} onChange={(align) => set({ align })} />
             </Field>
           </Section>
-          <Section title="Labels" defaultOpen={false}>
+          <Section title={t('Labels')} defaultOpen={false}>
             {(['days', 'hours', 'minutes', 'seconds'] as const).map((k) => (
               <Field key={k} label={k[0].toUpperCase() + k.slice(1)}>
                 <TextInput value={p.labels[k]} onChange={(v) => set({ labels: { ...p.labels, [k]: v } }, `lb-${k}`)} />
@@ -757,7 +775,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
     case 'field':
       return (
         <>
-          <Section title="Data field">
+          <Section title={t('Data field')}>
             <Field label="Field">
               <PathPicker value={block.props.path} onChange={(path) => set({ path })} options={options} />
             </Field>
@@ -766,7 +784,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
             </Field>
             <FormatFields renderer={block.props.renderer} format={block.props.format} onChange={(format) => set({ format })} />
             <Field label="If empty, show">
-              <TextInput value={block.props.fallback} onChange={(fallback) => set({ fallback }, 'fb')} placeholder="Nothing (hide)" />
+              <TextInput value={block.props.fallback} onChange={(fallback) => set({ fallback }, 'fb')} placeholder={t('Nothing (hide)')} />
             </Field>
             <div className="mb-inline">
               <Field label="Before">
@@ -777,7 +795,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               </Field>
             </div>
           </Section>
-          <Section title="Label">
+          <Section title={t('Label')}>
             <Field label="Label text">
               <TextInput value={block.props.label} onChange={(label) => set({ label, labelPosition: label && block.props.labelPosition === 'none' ? 'left' : block.props.labelPosition }, 'lbl')} />
             </Field>
@@ -788,7 +806,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               <ColorInput value={block.props.labelColor} onChange={(labelColor) => set({ labelColor }, 'lc')} />
             </Field>
           </Section>
-          <Section title="Text style" defaultOpen={false}>
+          <Section title={t('Text style')} defaultOpen={false}>
             <Field label="Weight">
               <Select value={block.props.fontWeight} onChange={(fontWeight) => set({ fontWeight })} options={[400, 500, 600, 700].map((n) => ({ value: n, label: String(n) }))} />
             </Field>
@@ -801,10 +819,10 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       const itemOptions = sourcePathOptions(schema, p.source);
       return (
         <>
-          <Section title="Data">
+          <Section title={t('Data')}>
             <RepeatEditor value={p} onChange={(patch) => set(patch as Record<string, unknown>)} />
           </Section>
-          <Section title="Layout">
+          <Section title={t('Layout')}>
             <Field label="Show as">
               <Segmented value={p.layout} onChange={(layout) => set({ layout })} options={[{ value: 'table', label: 'Table' }, { value: 'list', label: 'List' }]} />
             </Field>
@@ -830,7 +848,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
               </>
             )}
             <Field label="When there are no items">
-              <TextInput value={p.emptyText} onChange={(emptyText) => set({ emptyText }, 'et')} placeholder="Hide the block" />
+              <TextInput value={p.emptyText} onChange={(emptyText) => set({ emptyText }, 'et')} placeholder={t('Hide the block')} />
             </Field>
           </Section>
           <TableStyleSection p={p} set={set} />
@@ -843,8 +861,9 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
 }
 
 function TableStyleSection({ p, set }: { p: any; set: (patch: Record<string, unknown>, key?: string) => void }) {
+  const t = useT();
   return (
-    <Section title="Table style" defaultOpen={false}>
+    <Section title={t('Table style')} defaultOpen={false}>
       <Field label="Header background">
         <ColorInput value={p.headerBackground} onChange={(headerBackground) => set({ headerBackground }, 'hb')} />
       </Field>
@@ -879,6 +898,7 @@ function TableStyleSection({ p, set }: { p: any; set: (patch: Record<string, unk
 }
 
 function TableFields({ block, set }: { block: Extract<Block, { type: 'table' }>; set: (patch: Record<string, unknown>, key?: string) => void }) {
+  const t = useT();
   const p = block.props;
   const cols = Math.max(p.headers.length, ...p.rows.map((r) => r.length), 1);
   const setCols = (n: number) => {
@@ -892,7 +912,7 @@ function TableFields({ block, set }: { block: Extract<Block, { type: 'table' }>;
   };
   return (
     <>
-      <Section title="Table">
+      <Section title={t('Table')}>
         <div className="mb-inline">
           <Field label="Columns">
             <NumberInput value={cols} min={1} max={8} onChange={setCols} />
@@ -918,7 +938,7 @@ function TableFields({ block, set }: { block: Extract<Block, { type: 'table' }>;
             ))
           )}
         </div>
-        <p className="mb-hint">Cells accept merge tags. For rows that come from data, use the Repeating table block.</p>
+        <p className="mb-hint">{t('Cells accept merge tags. For rows that come from data, use the Repeating table block.')}</p>
       </Section>
       <TableStyleSection p={p} set={set} />
     </>
@@ -968,6 +988,7 @@ function CustomFields({ block, set }: { block: Extract<Block, { type: 'custom' }
 }
 
 function LinkedRowPanel({ row }: { row: Row }) {
+  const t = useT();
   const { components, update, select, onEditComponent, design, schema } = useEditor();
   const ref = row.component!;
   const info = useComponent(components, ref.componentId);
@@ -975,7 +996,7 @@ function LinkedRowPanel({ row }: { row: Row }) {
   const current = useComponentVersion(components, ref.componentId, ref.version);
   const [error, setError] = React.useState('');
   const uses = design.rows.filter((r) => r.component?.componentId === ref.componentId).length;
-  if (!components) return <p className="mb-hint">Pass the components prop to manage linked components.</p>;
+  if (!components) return <p className="mb-hint">{t('Pass the components prop to manage linked components.')}</p>;
   const c = info.data;
   const options = [
     { value: 'latest', label: `Latest${c ? ` (v${c.latestVersion})` : ''}` },
@@ -1006,7 +1027,7 @@ function LinkedRowPanel({ row }: { row: Row }) {
         {current.error && <p className="mb-error">{current.error.message}</p>}
       </Section>
       {slots.length > 0 && (
-        <Section title="Content for this template">
+        <Section title={t('Content for this template')}>
           {slots.map((s) => (
             <Field key={s.id} label={s.label}>
               <div className="mb-slot">
@@ -1019,20 +1040,20 @@ function LinkedRowPanel({ row }: { row: Row }) {
               </div>
             </Field>
           ))}
-          <p className="mb-hint">Empty fields use the component's own content.</p>
+          <p className="mb-hint">{t('Empty fields use the component\'s own content.')}</p>
         </Section>
       )}
-      <Section title="Actions">
+      <Section title={t('Actions')}>
         <div className="mb-actions">
           {onEditComponent && current.data && (
             <button type="button" className="mb-btn" onClick={() => onEditComponent(ref.componentId, current.data!.version)}>
-              Edit component
+              {t('Edit component')}
             </button>
           )}
           <button
             type="button"
             className="mb-btn"
-            title="Replace the link with an editable copy. Later component changes won't reach this template."
+            title={t('Replace the link with an editable copy. Later component changes won\'t reach this template.')}
             onClick={async () => {
               setError('');
               try {
@@ -1044,7 +1065,7 @@ function LinkedRowPanel({ row }: { row: Row }) {
               }
             }}
           >
-            Detach (make a copy)
+            {t('Detach (make a copy)')}
           </button>
         </div>
         {error && <p className="mb-error">{error}</p>}
@@ -1058,6 +1079,7 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 
 /** Save rows to the central library as a new component, or as a new version of one, and link them. */
 function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultName: string }) {
+  const t = useT();
   const { components, design, update, select } = useEditor();
   const list = useComponents(components);
   const [target, setTarget] = React.useState('__new');
@@ -1069,7 +1091,7 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
   if (!components) return null;
   const isNew = target === '__new';
   return (
-    <Section title="Save as central component" defaultOpen={false}>
+    <Section title={t('Save as central component')} defaultOpen={false}>
       <Field label="Save to">
         <Select value={target} onChange={setTarget} options={[{ value: '__new', label: 'A new component' }, ...(list.data ?? []).map((c) => ({ value: c.id, label: `New version of ${c.name} (now v${c.latestVersion})` }))]} />
       </Field>
@@ -1079,7 +1101,7 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
         </Field>
       )}
       <Field label="Version note">
-        <TextInput value={note} onChange={setNote} placeholder="What changed" />
+        <TextInput value={note} onChange={setNote} placeholder={t('What changed')} />
       </Field>
       <Toggle value={link} onChange={setLink} label="Replace these rows with a live link" />
       <button

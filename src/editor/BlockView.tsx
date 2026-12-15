@@ -5,6 +5,7 @@ import { parseEnd, timerImageUrl } from '../render/timer';
 import { updateBlockProps } from '../schema/ops';
 import type { Block, EmailDesign } from '../schema/types';
 import { useEditor, useWithin } from './context';
+import { useIcon, useT } from './config';
 import type { CustomBlockDef as CustomBlockDefLike } from './context';
 import { RichText } from './RichText';
 
@@ -29,6 +30,7 @@ const SOCIAL_COLORS: Record<string, string> = {
 const SOCIAL_LETTER: Record<string, string> = { facebook: 'f', x: '𝕏', instagram: '◎', linkedin: 'in', youtube: '▶', tiktok: '♪', pinterest: 'P', github: 'gh', whatsapp: 'w', web: '🌐', email: '@' };
 
 export function BlockView({ block, selected }: { block: Block; selected: boolean }) {
+  const t = useT();
   const { design, data, update, readOnly, customBlocks } = useEditor();
   const body = design.body;
   const wrap: React.CSSProperties = { padding: pad((block.props as any).padding), backgroundColor: (block.props as any).backgroundColor || undefined };
@@ -109,7 +111,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
           ) : (
             <div className="mb-placeholder mb-placeholder-image">
               <span>🖼</span>
-              <span>Add an image in the panel on the right</span>
+              <span>{t('Add an image in the panel on the right')}</span>
             </div>
           )}
         </div>
@@ -193,7 +195,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
           ) : (
             <div className="mb-placeholder mb-placeholder-image">
               <span>▶</span>
-              <span>Paste a YouTube or Vimeo link in the panel</span>
+              <span>{t('Paste a YouTube or Vimeo link in the panel')}</span>
             </div>
           )}
         </div>
@@ -205,7 +207,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
         const src = safeUrl(timerImageUrl(p, parseEnd(p.endAt, p.timezone)));
         return (
           <div style={{ ...wrap, textAlign: p.align as any }}>
-            {src ? <img src={src} alt="Countdown" style={{ maxWidth: '100%', width: p.width || undefined }} /> : <div className="mb-placeholder">Countdown image</div>}
+            {src ? <img src={src} alt="Countdown" style={{ maxWidth: '100%', width: p.width || undefined }} /> : <div className="mb-placeholder">{t('Countdown image')}</div>}
           </div>
         );
       }

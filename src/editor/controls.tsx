@@ -2,14 +2,19 @@ import React, { useRef, useState } from 'react';
 import type { Align, Border, Padding } from '../schema/types';
 import { FONT_STACKS } from '../schema/defaults';
 import { useEditor } from './context';
+import { useConfig, useIcon, useT } from './config';
 
 export function Section({ title, children, defaultOpen = true }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
+  const t = useT();
+  const icon = useIcon();
+  const config = useConfig();
+  if (config.inspector && config.inspector.hiddenSections?.includes(title)) return null;
   return (
-    <div className="mb-section">
+    <div className="mb-section" data-mb-section={title}>
       <button type="button" className="mb-section-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span>{title}</span>
-        <span className="mb-chevron">{open ? '▾' : '▸'}</span>
+        <span>{t(title)}</span>
+        <span className="mb-chevron">{open ? icon('collapse') : icon('expand')}</span>
       </button>
       {open && <div className="mb-section-body">{children}</div>}
     </div>
@@ -17,16 +22,19 @@ export function Section({ title, children, defaultOpen = true }: { title: string
 }
 
 export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
+  const t = useT();
   return (
     <label className="mb-field">
-      <span className="mb-label">{label}</span>
+      <span className="mb-label">{t(label)}</span>
       {children}
-      {hint && <span className="mb-hint">{hint}</span>}
+      {hint && <span className="mb-hint">{t(hint)}</span>}
     </label>
   );
 }
 
-export function TextInput({ value, onChange, placeholder, multiline }: { value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean }) {
+export function TextInput({ value, onChange, placeholder: rawPlaceholder, multiline }: { value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean }) {
+  const t = useT();
+  const placeholder = rawPlaceholder ? t(rawPlaceholder) : rawPlaceholder;
   return multiline ? (
     <textarea className="mb-input mb-textarea" value={value ?? ''} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
   ) : (
@@ -123,6 +131,7 @@ export function ColorInput({ value, onChange, allowEmpty = true, noTokens }: { v
 }
 
 export function Select<T extends string | number>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+  const t = useT();
   return (
     <select
       className="mb-input"
@@ -134,7 +143,7 @@ export function Select<T extends string | number>({ value, onChange, options }: 
     >
       {options.map((o) => (
         <option key={String(o.value)} value={String(o.value)}>
-          {o.label}
+          {t(o.label)}
         </option>
       ))}
     </select>
@@ -142,21 +151,23 @@ export function Select<T extends string | number>({ value, onChange, options }: 
 }
 
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const t = useT();
   return (
     <label className="mb-toggle">
       <input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} />
       <span className="mb-toggle-track" />
-      <span>{label}</span>
+      <span>{t(label)}</span>
     </label>
   );
 }
 
 export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: React.ReactNode; title?: string }[] }) {
+  const t = useT();
   return (
     <div className="mb-segmented" role="radiogroup">
       {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} title={o.title} className={value === o.value ? 'is-active' : ''} onClick={() => onChange(o.value)}>
-          {o.label}
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} title={o.title ? t(o.title) : undefined} className={value === o.value ? 'is-active' : ''} onClick={() => onChange(o.value)}>
+          {typeof o.label === 'string' ? t(o.label) : o.label}
         </button>
       ))}
     </div>

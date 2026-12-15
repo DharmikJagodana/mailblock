@@ -58,6 +58,8 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
   const [saved, setSaved] = useState<SavedRow[]>(() => JSON.parse(localStorage.getItem(ROWS_KEY) || '[]'));
   const [json, setJson] = useState<string | null>(null);
   const [admin, setAdmin] = useState(true);
+  // ?config=demo shows the config prop: German labels, fewer blocks, two tabs, a hidden section, slots and an icon swap.
+  const demoConfig = new URLSearchParams(location.search).get('config') === 'demo';
   const [look, setLook] = useState<'light' | 'dark' | 'system' | 'brand'>(() => (new URLSearchParams(location.search).get('theme') as any) || 'light');
   const [density, setDensity] = useState<'comfortable' | 'compact'>(() => (new URLSearchParams(location.search).get('density') as any) || 'comfortable');
 
@@ -86,6 +88,18 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
         customBlocks={CUSTOM_BLOCKS}
         fonts={FONTS}
         canLock={admin}
+        config={
+          demoConfig
+            ? {
+                messages: { Undo: 'Rückgängig', Redo: 'Wiederholen', Preview: 'Vorschau', Check: 'Prüfen', Blocks: 'Blöcke', Layers: 'Ebenen', Content: 'Inhalt', Heading: 'Überschrift', Text: 'Text', Button: 'Schaltfläche', Image: 'Bild', 'Email settings': 'E-Mail-Einstellungen', 'Sample data': 'Beispieldaten' },
+                blocks: ['heading', 'text', 'button', 'image', 'custom:promo-code'],
+                sidebar: { tabs: ['blocks', 'layers'] },
+                inspector: { hiddenSections: ['Visibility'] },
+                icons: { undo: '⟲', redo: '⟳' },
+                slots: { inspectorTop: <div className="mb-hint" style={{ padding: 12 }} data-testid="slot">Your app's own panel content</div> },
+              }
+            : undefined
+        }
         appearance={look === 'brand' ? { theme: 'light', density, tokens: { color: { accent: '#e11d48', accentHover: '#be123c', accentSoft: '#ffe4e6', focus: 'rgba(225, 29, 72, .25)', outlineHover: '#fda4af', outlineBody: '#fecdd3' }, radius: { sm: '2px', md: '2px', lg: '4px', xl: '6px' }, font: { family: 'Georgia, serif' } } } : { theme: look, density }}
         savedRows={saved}
         onSaveRow={(row) => setSaved((s) => [...s.filter((x) => x.id !== row.id), { ...row, id: `${row.id}-${Date.now()}` }])}

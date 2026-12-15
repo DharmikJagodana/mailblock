@@ -4,6 +4,7 @@ import { duplicateBlock, duplicateRow, moveBlock, moveRow, removeBlock, removeGr
 import type { Block, Column, Row } from '../schema/types';
 import { BlockView } from './BlockView';
 import { EditorContext, useEditor, useWithin, WithinContext } from './context';
+import { useConfig, useIcon, useT } from './config';
 import { useAsync } from './hooks';
 import { resolveDesign } from '../library/resolve';
 import { applyTheme } from '../theme/apply';
@@ -11,6 +12,8 @@ import { sourceOptions, sourceKey } from './dataOptions';
 import { BLOCK_META } from './meta';
 
 export function Canvas() {
+  const config = useConfig();
+  const t = useT();
   const { design, select, device, selection, canvasWidth } = useEditor();
   const b = design.body;
   const width = canvasWidth;
@@ -45,13 +48,15 @@ export function Canvas() {
             </React.Fragment>
           )
         )}
-        {!design.rows.length && <div className="mb-empty">Drag a block or a column layout here to start.</div>}
+        {!design.rows.length && (config.slots?.emptyCanvas ?? <div className="mb-empty">{t('Drag a block or a column layout here to start.')}</div>)}
       </div>
     </div>
   );
 }
 
 function GroupView({ run }: { run: RowRun }) {
+  const t = useT();
+  const icon = useIcon();
   const { design, selection, select, update, schema, readOnly } = useEditor();
   const group = design.groups![run.group!];
   const selected = selection.kind === 'group' && selection.id === group.id;
@@ -73,8 +78,8 @@ function GroupView({ run }: { run: RowRun }) {
         </span>
         {!readOnly && selected && (
           <span className="mb-group-actions" onClick={stop}>
-            <button type="button" title="Remove the container, keep the rows" onClick={() => (update((d) => ungroup(d, group.id)), select({ kind: 'body' }))}>Ungroup</button>
-            <button type="button" title="Delete the group and its rows" className="mb-danger" onClick={() => (update((d) => removeGroup(d, group.id)), select({ kind: 'body' }))}>🗑</button>
+            <button type="button" title={t('Remove the container, keep the rows')} onClick={() => (update((d) => ungroup(d, group.id)), select({ kind: 'body' }))}>{t('Ungroup')}</button>
+            <button type="button" title={t('Delete the group and its rows')} className="mb-danger" onClick={() => (update((d) => removeGroup(d, group.id)), select({ kind: 'body' }))}>{icon('delete')}</button>
           </span>
         )}
       </div>
@@ -109,6 +114,8 @@ function RowView({ row, index }: { row: Row; index: number }) {
 
 /** A linked central component: drawn from the library, edited only through its panel. */
 function LinkedRowView({ row, index }: { row: Row; index: number }) {
+  const t = useT();
+  const icon = useIcon();
   const outer = useEditor();
   const { design, selection, select, update, components, readOnly, isLocked } = outer;
   const ref = row.component!;
@@ -139,14 +146,14 @@ function LinkedRowView({ row, index }: { row: Row; index: number }) {
     >
       <div className="mb-row-badges">
         <span className="mb-badge mb-badge-linked">⧉ {label}</span>
-        {row.locked && <span className="mb-badge mb-badge-lock">🔒 Locked</span>}
+        {row.locked && <span className="mb-badge mb-badge-lock">{icon('lock')} {t('Locked')}</span>}
       </div>
       {!readOnly && !locked && (
         <div className="mb-node-toolbar mb-row-toolbar" onClick={stop}>
-          <button type="button" className="mb-drag" title="Drag" {...attributes} {...listeners}>⠿</button>
-          <button type="button" title="Move up" disabled={index === 0} onClick={() => update((d) => moveRow(d, row.id, index - 1))}>↑</button>
-          <button type="button" title="Move down" disabled={index === design.rows.length - 1} onClick={() => update((d) => moveRow(d, row.id, index + 2))}>↓</button>
-          <button type="button" title="Remove from this template" className="mb-danger" onClick={() => (update((d) => removeRow(d, row.id)), select({ kind: 'body' }))}>🗑</button>
+          <button type="button" className="mb-drag" title={t('Drag')} {...attributes} {...listeners}>{icon('drag')}</button>
+          <button type="button" title={t('Move up')} disabled={index === 0} onClick={() => update((d) => moveRow(d, row.id, index - 1))}>{icon('moveUp')}</button>
+          <button type="button" title={t('Move down')} disabled={index === design.rows.length - 1} onClick={() => update((d) => moveRow(d, row.id, index + 2))}>{icon('moveDown')}</button>
+          <button type="button" title={t('Remove from this template')} className="mb-danger" onClick={() => (update((d) => removeRow(d, row.id)), select({ kind: 'body' }))}>{icon('delete')}</button>
         </div>
       )}
       {!components ? (
@@ -169,6 +176,8 @@ function LinkedRowView({ row, index }: { row: Row; index: number }) {
 }
 
 function PlainRowView({ row, index }: { row: Row; index: number }) {
+  const t = useT();
+  const icon = useIcon();
   const { design, selection, select, update, device, onSaveRow, readOnly: ro, isLocked, theme } = useEditor();
   const surfaceLink = row.surface ? theme?.surfaces[row.surface]?.link : undefined;
   const locked = isLocked(row.id);
@@ -192,19 +201,19 @@ function PlainRowView({ row, index }: { row: Row; index: number }) {
       }}
     >
       <div className="mb-row-badges">
-        {row.repeat && <span className="mb-badge mb-badge-data">Repeats per item</span>}
-        {row.condition?.rules?.length ? <span className="mb-badge">Conditional</span> : null}
+        {row.repeat && <span className="mb-badge mb-badge-data">{t('Repeats per item')}</span>}
+        {row.condition?.rules?.length ? <span className="mb-badge">{t('Conditional')}</span> : null}
         {row.hideOn && <span className="mb-badge">Hidden on {row.hideOn}</span>}
-        {row.locked && <span className="mb-badge mb-badge-lock">🔒 Locked</span>}
+        {row.locked && <span className="mb-badge mb-badge-lock">{icon('lock')} {t('Locked')}</span>}
       </div>
       {!readOnly && (
         <div className="mb-node-toolbar mb-row-toolbar" onClick={stop}>
-          <button type="button" className="mb-drag" title="Drag row" {...attributes} {...listeners}>⠿</button>
-          <button type="button" title="Move up" disabled={index === 0} onClick={() => update((d) => moveRow(d, row.id, index - 1))}>↑</button>
-          <button type="button" title="Move down" disabled={index === design.rows.length - 1} onClick={() => update((d) => moveRow(d, row.id, index + 2))}>↓</button>
+          <button type="button" className="mb-drag" title={t('Drag row')} {...attributes} {...listeners}>{icon('drag')}</button>
+          <button type="button" title={t('Move up')} disabled={index === 0} onClick={() => update((d) => moveRow(d, row.id, index - 1))}>{icon('moveUp')}</button>
+          <button type="button" title={t('Move down')} disabled={index === design.rows.length - 1} onClick={() => update((d) => moveRow(d, row.id, index + 2))}>{icon('moveDown')}</button>
           <button
             type="button"
-            title="Duplicate row"
+            title={t('Duplicate row')}
             onClick={() =>
               update((d) => {
                 const r = duplicateRow(d, row.id);
@@ -213,23 +222,23 @@ function PlainRowView({ row, index }: { row: Row; index: number }) {
               })
             }
           >
-            ⧉
+            {icon('duplicate')}
           </button>
           {onSaveRow && (
-            <button type="button" title="Save row for reuse" onClick={() => onSaveRow({ id: row.id, name: row.name || `Row ${index + 1}`, row })}>
-              ☆
+            <button type="button" title={t('Save row for reuse')} onClick={() => onSaveRow({ id: row.id, name: row.name || `Row ${index + 1}`, row })}>
+              {icon('saveRow')}
             </button>
           )}
           <button
             type="button"
-            title="Delete row"
+            title={t('Delete row')}
             className="mb-danger"
             onClick={() => {
               update((d) => removeRow(d, row.id));
               select({ kind: 'body' });
             }}
           >
-            🗑
+            {icon('delete')}
           </button>
         </div>
       )}
@@ -291,6 +300,8 @@ function ColumnView({ column, widthPct, locked }: { column: Column; widthPct: nu
 }
 
 function BlockWrapper({ block }: { block: Block }) {
+  const t = useT();
+  const icon = useIcon();
   const { selection, select, update, device, readOnly: ro, design, isLocked, customBlocks } = useEditor();
   const locked = isLocked(block.id);
   const readOnly = ro || locked;
@@ -320,25 +331,25 @@ function BlockWrapper({ block }: { block: Block }) {
     >
       {(conditional || block.hideOn || block.locked) && (
         <div className="mb-block-badges">
-          {conditional && <span className="mb-badge">Conditional</span>}
+          {conditional && <span className="mb-badge">{t('Conditional')}</span>}
           {block.hideOn && <span className="mb-badge">Hidden on {block.hideOn}</span>}
           {block.locked && <span className="mb-badge mb-badge-lock">🔒</span>}
         </div>
       )}
       {selected && locked && (
         <div className="mb-node-toolbar mb-block-toolbar" onClick={stop}>
-          <span className="mb-node-label">🔒 Locked</span>
+          <span className="mb-node-label">{icon('lock')} {t('Locked')}</span>
         </div>
       )}
       {selected && !readOnly && (
         <div className="mb-node-toolbar mb-block-toolbar" onClick={stop}>
-          <span className="mb-node-label">{block.type === 'custom' ? customBlocks[block.props.kind]?.label ?? 'Custom' : BLOCK_META[block.type]?.label ?? block.type}</span>
-          <button type="button" className="mb-drag" title="Drag block" {...attributes} {...listeners}>⠿</button>
-          <button type="button" title="Move up" onClick={() => move(-1)}>↑</button>
-          <button type="button" title="Move down" onClick={() => move(1)}>↓</button>
+          <span className="mb-node-label">{t(block.type === 'custom' ? customBlocks[block.props.kind]?.label ?? 'Custom' : BLOCK_META[block.type]?.label ?? block.type)}</span>
+          <button type="button" className="mb-drag" title={t('Drag block')} {...attributes} {...listeners}>{icon('drag')}</button>
+          <button type="button" title={t('Move up')} onClick={() => move(-1)}>{icon('moveUp')}</button>
+          <button type="button" title={t('Move down')} onClick={() => move(1)}>{icon('moveDown')}</button>
           <button
             type="button"
-            title="Duplicate"
+            title={t('Duplicate')}
             onClick={() =>
               update((d) => {
                 const r = duplicateBlock(d, block.id);
@@ -347,24 +358,24 @@ function BlockWrapper({ block }: { block: Block }) {
               })
             }
           >
-            ⧉
+            {icon('duplicate')}
           </button>
           <button
             type="button"
-            title="Delete"
+            title={t('Delete')}
             className="mb-danger"
             onClick={() => {
               update((d) => removeBlock(d, block.id));
               select({ kind: 'body' });
             }}
           >
-            🗑
+            {icon('delete')}
           </button>
         </div>
       )}
       {!selected && !readOnly && (
-        <button type="button" className="mb-hover-drag" title="Drag block" {...attributes} {...listeners} onClick={stop}>
-          ⠿
+        <button type="button" className="mb-hover-drag" title={t('Drag block')} {...attributes} {...listeners} onClick={stop}>
+          {icon('drag')}
         </button>
       )}
       <BlockView block={block} selected={selected && !locked} key={design.body.fontFamily} />

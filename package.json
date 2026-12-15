@@ -181,7 +181,8 @@
     "typecheck:mcp": "tsc -p mcp",
     "test:mcp": "cd mcp && vitest run",
     "build:mcp": "cd mcp && tsup",
-    "tokens": "UPDATE_TOKENS=1 vitest run test/tokens.test.ts"
+    "tokens": "UPDATE_TOKENS=1 vitest run test/tokens.test.ts",
+    "messages": "UPDATE_MESSAGES=1 vitest run test/messages.test.ts"
   },
   "peerDependencies": {
     "react": "^18 || ^19",

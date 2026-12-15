@@ -8,6 +8,7 @@ import { cloneWithNewIds, createBlock, createDesign, createRow } from '../schema
 import { normalizeDesign } from '../schema/normalize';
 import { exportJson, type ExportJsonOptions } from '../schema/json';
 import { tokensToCssVars, type EditorTokenOverrides } from './design/tokens';
+import { ConfigContext, resolveConfig, type EditorConfig } from './config';
 import { findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
 import type { BlockType, EmailDesign } from '../schema/types';
 import { Canvas } from './Canvas';
@@ -79,6 +80,11 @@ export interface EmailEditorProps {
    * of the editor. Your own CSS on .mb-editor works too.
    */
   appearance?: EditorAppearance;
+  /**
+   * Text (translations), icons, which blocks and panels show, and slots for your
+   * own UI. See EditorConfig.
+   */
+  config?: EditorConfig;
   /** Your own controls on the right of the top bar (e.g. your app's save button). */
   toolbarExtra?: React.ReactNode;
   /** Canvas viewport, controlled. Use with onViewportChange. */
@@ -166,7 +172,8 @@ const collision: CollisionDetection = (args) => {
 };
 
 export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
-  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, toolbarExtra, viewport: viewportProp, defaultViewport = 'desktop', onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, themes = null, theme: themeProp = null } = props;
+  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = 'desktop', onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, themes = null, theme: themeProp = null } = props;
+  const cfg = useMemo(() => resolveConfig(config), [config]);
   const customBlocks = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, d])), [customList]);
   const renderers = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, { toHtml: d.toHtml, toMjml: d.toMjml }])), [customList]);
   const [checkOpen, setCheckOpen] = useState(false);
@@ -328,7 +335,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const onDragStart = (e: DragStartEvent) => {
     const id = String(e.active.id);
     if (id.startsWith('palette-block:custom:')) setDragLabel(customBlocks[id.slice(21)]?.label ?? 'Block');
-    else if (id.startsWith('palette-block:')) setDragLabel(BLOCK_META[id.slice(14) as BlockType]?.label ?? 'Block');
+    else if (id.startsWith('palette-block:')) setDragLabel(cfg.t(BLOCK_META[id.slice(14) as BlockType]?.label ?? 'Block'));
     else if (id.startsWith('palette-row:') || id.startsWith('palette-saved-row:')) setDragLabel('Row');
     else if (id === 'palette-group') setDragLabel('Repeating group');
     else if (id.startsWith('row:')) setDragLabel('Row');
@@ -484,9 +491,12 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     view,
   };
 
+  const { t, icon } = cfg;
+  const slots = config?.slots ?? {};
   const tokenStyle = useMemo(() => (appearance?.tokens ? (tokensToCssVars(appearance.tokens) as React.CSSProperties) : null), [appearance?.tokens]);
 
   return (
+    <ConfigContext.Provider value={cfg}>
     <EditorContext.Provider value={ctx}>
       <div
         className={`mb-editor${className ? ` ${className}` : ''}`}
@@ -497,23 +507,24 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
         {toolbar !== false && (
         <div className="mb-topbar">
           <div className="mb-topbar-group">
+            {slots.toolbarStart}
             {show('history') && (
               <>
-                <button type="button" className="mb-btn" onClick={history.undo} disabled={!history.canUndo} title="Undo (Ctrl+Z)">↶ Undo</button>
-                <button type="button" className="mb-btn" onClick={history.redo} disabled={!history.canRedo} title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+                <button type="button" className="mb-btn" onClick={history.undo} disabled={!history.canUndo} title={t('Undo (Ctrl+Z)')}>{icon('undo')} {t('Undo')}</button>
+                <button type="button" className="mb-btn" onClick={history.redo} disabled={!history.canRedo} title={t('Redo (Ctrl+Shift+Z)')}>{icon('redo')} {t('Redo')}</button>
               </>
             )}
           </div>
           {show('viewport') && (
             <div className="mb-topbar-group">
-              <div className="mb-segmented" role="group" aria-label="Viewport">
-                <button type="button" className={viewport === 'desktop' ? 'is-active' : ''} onClick={() => setViewport('desktop')}>🖥 Desktop</button>
-                <button type="button" className={viewport === 'mobile' ? 'is-active' : ''} onClick={() => setViewport('mobile')}>📱 Mobile</button>
-                <button type="button" className={typeof viewport === 'object' ? 'is-active' : ''} onClick={() => setViewport({ width: typeof viewport === 'object' ? viewport.width : canvasWidth })}>↔ Custom</button>
+              <div className="mb-segmented" role="group" aria-label={t('Viewport')}>
+                <button type="button" className={viewport === 'desktop' ? 'is-active' : ''} onClick={() => setViewport('desktop')}>{icon('desktop')} {t('Desktop')}</button>
+                <button type="button" className={viewport === 'mobile' ? 'is-active' : ''} onClick={() => setViewport('mobile')}>{icon('mobile')} {t('Mobile')}</button>
+                <button type="button" className={typeof viewport === 'object' ? 'is-active' : ''} onClick={() => setViewport({ width: typeof viewport === 'object' ? viewport.width : canvasWidth })}>{icon('customWidth')} {t('Custom')}</button>
               </div>
               {typeof viewport === 'object' && (
-                <label className="mb-viewport-width" title="Canvas width in pixels">
-                  <input type="number" min={200} max={2000} step={10} value={viewport.width} onChange={(e) => { const w = Number(e.target.value); if (w > 0) setViewport({ width: w }); }} aria-label="Canvas width" />
+                <label className="mb-viewport-width" title={t('Canvas width in pixels')}>
+                  <input type="number" min={200} max={2000} step={10} value={viewport.width} onChange={(e) => { const w = Number(e.target.value); if (w > 0) setViewport({ width: w }); }} aria-label={t('Canvas width')} />
                   <span>px</span>
                 </label>
               )}
@@ -521,30 +532,31 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
           )}
           <div className="mb-topbar-group">
             {show('sampleData') && sample && (
-              <label className="mb-toggle" title="Show sample values on the canvas instead of merge tags">
+              <label className="mb-toggle" title={t('Show sample values on the canvas instead of merge tags')}>
                 <input type="checkbox" checked={showData} onChange={(e) => setShowData(e.target.checked)} />
                 <span className="mb-toggle-track" />
-                <span>Sample data</span>
+                <span>{t('Sample data')}</span>
               </label>
             )}
-            {show('check') && <button type="button" className="mb-btn" onClick={() => setCheckOpen(!checkOpen)} title="Accessibility and quality check">✓ Check</button>}
-            {show('preview') && <button type="button" className="mb-btn mb-btn-primary" onClick={() => setPreview(true)}>Preview</button>}
+            {show('check') && <button type="button" className="mb-btn" onClick={() => setCheckOpen(!checkOpen)} title={t('Accessibility and quality check')}>{icon('check')} {t('Check')}</button>}
+            {show('preview') && <button type="button" className="mb-btn mb-btn-primary" onClick={() => setPreview(true)}>{icon('preview')}{icon('preview') ? ' ' : ''}{t('Preview')}</button>}
             {toolbarExtra}
           </div>
         </div>
         )}
         <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragLabel(null)}>
           <div className="mb-main">
-            {!readOnly && <Sidebar onAddBlock={(t) => addBlock(t)} onAddRow={(c) => addRow(c)} onAddSaved={(id) => addSaved(id)} onAddGroup={() => addGroup()} />}
+            {!readOnly && config?.sidebar !== false && <Sidebar onAddBlock={(t) => addBlock(t)} onAddRow={(c) => addRow(c)} onAddSaved={(id) => addSaved(id)} onAddGroup={() => addGroup()} />}
             <EditorContext.Provider value={{ ...ctx, design: view }}>
               <Canvas />
             </EditorContext.Provider>
-            {checkOpen ? <QualityPanel tokenPrefix={tokenPrefix} knownTags={[...(knownTags ?? []), ...(extraTags ?? []).map((t) => t.value)]} renderers={renderers} onClose={() => setCheckOpen(false)} /> : !readOnly && <Inspector />}
+            {checkOpen ? <QualityPanel tokenPrefix={tokenPrefix} knownTags={[...(knownTags ?? []), ...(extraTags ?? []).map((t) => t.value)]} renderers={renderers} onClose={() => setCheckOpen(false)} /> : !readOnly && config?.inspector !== false && <Inspector />}
           </div>
           <DragOverlay dropAnimation={null}>{dragLabel ? <div className="mb-drag-overlay">{dragLabel}</div> : null}</DragOverlay>
         </DndContext>
         {preview && <Preview design={design} theme={theme} data={sample ? { ...sample, itemPrefixes: sample.itemPrefixes ?? [tokenPrefix] } : null} tokenPrefix={tokenPrefix} customBlocks={renderers} onClose={() => setPreview(false)} />}
       </div>
     </EditorContext.Provider>
+    </ConfigContext.Provider>
   );
 });
