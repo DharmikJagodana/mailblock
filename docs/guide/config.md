@@ -19,7 +19,9 @@ Use it together with [`appearance`](/guide/design-system) for the look and [`too
 
 ## Editor language and direction
 
-Set `locale` to show the editor in your user's language. The editor ships with Arabic, German, French and Spanish, and loads only the one you pick:
+Without a `locale`, the editor opens in the browser's language: the first of the user's browser languages it has a translation for (built in or one of your `locales`), else English. An Arabic or Hebrew browser also gets the right-to-left interface, and the editor follows the browser if its language changes. `EmailPreview` does the same when used on its own. Pass `locale: 'en'` to always show English.
+
+Set `locale` to choose the language yourself, for example from your user's profile. The editor ships with Arabic, German, French, Hebrew and Spanish, and loads only the one you pick:
 
 ```tsx
 <EmailEditor config={{ locale: 'ar-AE' }} />

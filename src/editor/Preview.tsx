@@ -7,11 +7,15 @@ import type { RenderData } from '../data/types';
 import type { EmailDesign } from '../schema/types';
 import { EditorContext } from './context';
 import type { ComponentSource } from '../library/types';
-import { useIcon, useT } from './config';
+import { ConfigContext, DEFAULT_RESOLVED_CONFIG, useIcon, useResolvedConfig, useT, useUiLocale, type EditorConfig } from './config';
+import type { ThemeSource } from '../library/types';
+import { languageName } from './langCodes';
 import type { ResolvedTheme } from '../theme/types';
 
 type Tab = 'email' | 'html' | 'text' | 'template';
 type Theme = 'light' | 'dark' | 'inverted';
+
+const TAB_LABELS: Record<Tab, string> = { email: 'Email', html: 'HTML', text: 'Plain text', template: 'Template' };
 
 /** Forces the email's own prefers-color-scheme rules on, as Apple Mail does in dark mode. */
 function darkHtml(html: string): string {
@@ -24,7 +28,44 @@ function invertedHtml(html: string): string {
   return html.includes('</head>') ? html.replace('</head>', `${css}</head>`) : css + html;
 }
 
-export function Preview({
+type PreviewProps = {
+  /** Your component store, for designs with linked components (inside the editor it uses the editor's). */
+  components?: ComponentSource | null;
+  design: EmailDesign;
+  /** The theme to render with (already loaded). */
+  theme?: ResolvedTheme | null;
+  /** Where themes are loaded from, for designs that point at one. */
+  themes?: ThemeSource | null;
+  data?: RenderData | null;
+  tokenPrefix?: string;
+  customBlocks?: Record<string, CustomBlockRenderer>;
+  onClose: () => void;
+  /** The language version to show first (a key of design.translations); the reader can switch. Default: the main language. */
+  language?: string | null;
+  /**
+   * Interface language and wording, as for the editor. Outside an editor the
+   * preview follows the browser's language by default; inside one it uses the editor's.
+   */
+  config?: EditorConfig;
+  /** How it opens: desktop or phone width. Default: desktop. */
+  device?: 'desktop' | 'mobile';
+  /** How it opens: light, the email's own dark colours, or colours inverted by the mail app. Default: light. */
+  colorScheme?: Theme;
+};
+
+/** Preview of the finished email: desktop and phone, light and dark, HTML and plain text, each language version. */
+export function Preview(props: PreviewProps) {
+  const outer = React.useContext(ConfigContext);
+  const own = useResolvedConfig(props.config);
+  if (!props.config && outer !== DEFAULT_RESOLVED_CONFIG) return <PreviewView {...props} />;
+  return (
+    <ConfigContext.Provider value={own}>
+      <PreviewView {...props} />
+    </ConfigContext.Provider>
+  );
+}
+
+function PreviewView({
   design,
   data,
   tokenPrefix,
@@ -32,20 +73,14 @@ export function Preview({
   onClose,
   theme: emailTheme = null,
   components: componentsProp,
-}: {
-  /** Your component store, for designs with linked components (inside the editor it uses the editor's). */
-  components?: ComponentSource | null;
-  design: EmailDesign;
-  /** The theme to render with (already loaded). */
-  theme?: ResolvedTheme | null;
-  data?: RenderData | null;
-  tokenPrefix?: string;
-  customBlocks?: Record<string, CustomBlockRenderer>;
-  onClose: () => void;
-}) {
+  language: languageProp = null,
+  themes = null,
+  device: deviceProp = 'desktop',
+  colorScheme = 'light',
+}: PreviewProps) {
   const t = useT();
-  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
-  const [theme, setTheme] = useState<Theme>('light');
+  const [device, setDevice] = useState<'desktop' | 'mobile'>(deviceProp);
+  const [theme, setTheme] = useState<Theme>(colorScheme);
   const components = componentsProp ?? React.useContext(EditorContext)?.components ?? null;
   data = data ?? null;
   const [withData, setWithData] = useState(!!data);
@@ -54,29 +89,33 @@ export function Preview({
   const [tab, setTab] = useState<Tab>('email');
   const [lang, setLang] = useState<TemplateLanguage>('liquid');
   const [template, setTemplate] = useState<RenderResult | null>(null);
+  const { locale: uiLocale, dir: uiDir } = useUiLocale();
+  const versions = Object.keys(design.translations ?? {});
+  const [language, setLanguage] = useState<string | null>(languageProp && design.translations?.[languageProp] ? languageProp : null);
+  const shownLanguage = language && design.translations?.[language] ? language : null;
 
   useEffect(() => {
     let live = true;
     setResult(null);
-    renderEmailInBrowser(design, { data: withData ? data : null, tokenPrefix, customBlocks, ...(emailTheme ? { theme: emailTheme } : {}), ...(components ? { components, onMissingComponent: 'skip' as const } : {}) })
+    renderEmailInBrowser(design, { data: withData ? data : null, language: shownLanguage, tokenPrefix, customBlocks, ...(themes ? { themes } : {}), ...(emailTheme ? { theme: emailTheme } : {}), ...(components ? { components, onMissingComponent: 'skip' as const } : {}) })
       .then((r) => live && setResult(r))
       .catch((e) => live && setError(e instanceof Error ? e.message : String(e)));
     return () => {
       live = false;
     };
-  }, [design, data, withData, tokenPrefix, customBlocks, components, emailTheme]);
+  }, [design, data, withData, shownLanguage, tokenPrefix, customBlocks, components, emailTheme, themes]);
 
   useEffect(() => {
     if (tab !== 'template') return;
     let live = true;
     setTemplate(null);
-    renderEmailInBrowser(design, { data: null, templateLanguage: lang, customBlocks, ...(emailTheme ? { theme: emailTheme } : {}), ...(components ? { components, onMissingComponent: 'skip' as const } : {}) })
+    renderEmailInBrowser(design, { data: null, language: shownLanguage, templateLanguage: lang, customBlocks, ...(themes ? { themes } : {}), ...(emailTheme ? { theme: emailTheme } : {}), ...(components ? { components, onMissingComponent: 'skip' as const } : {}) })
       .then((r) => live && setTemplate(r))
       .catch((e) => live && setError(e instanceof Error ? e.message : String(e)));
     return () => {
       live = false;
     };
-  }, [design, tab, lang, customBlocks, components, emailTheme]);
+  }, [design, tab, lang, shownLanguage, customBlocks, components, emailTheme, themes]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -94,13 +133,13 @@ export function Preview({
   const copyText = tab === 'html' ? result?.html : tab === 'text' ? result?.text : tab === 'template' ? template?.html : undefined;
 
   return (
-    <div className="mb-modal mb-scope" role="dialog" aria-modal="true" aria-label={t('Preview')} onClick={onClose}>
+    <div className="mb-modal mb-scope" role="dialog" aria-modal="true" aria-label={t('Preview')} dir={uiDir} lang={uiLocale} onClick={onClose}>
       <div className="mb-modal-panel" onClick={(e) => e.stopPropagation()}>
         <div className="mb-modal-head">
           <div className="mb-segmented">
-            {(['email', 'html', 'text', 'template'] as Tab[]).map((t) => (
-              <button key={t} type="button" className={tab === t ? 'is-active' : ''} onClick={() => setTab(t)}>
-                {t === 'email' ? 'Email' : t === 'html' ? 'HTML' : t === 'text' ? 'Plain text' : 'Template'}
+            {(['email', 'html', 'text', 'template'] as Tab[]).map((k) => (
+              <button key={k} type="button" className={tab === k ? 'is-active' : ''} onClick={() => setTab(k)}>
+                {t(TAB_LABELS[k])}
               </button>
             ))}
           </div>
@@ -122,6 +161,16 @@ export function Preview({
               <button type="button" className={lang === 'liquid' ? 'is-active' : ''} onClick={() => setLang('liquid')}>{t('Liquid')}</button>
               <button type="button" className={lang === 'handlebars' ? 'is-active' : ''} onClick={() => setLang('handlebars')}>{t('Handlebars')}</button>
             </div>
+          )}
+          {versions.length > 0 && (
+            <select className="mb-input mb-preview-lang" aria-label={t('Language version')} value={shownLanguage ?? ''} onChange={(e) => setLanguage(e.target.value || null)}>
+              <option value="">{t('{name} (main)', { name: languageName(design.body.lang || 'en', undefined, uiLocale) })}</option>
+              {versions.map((c) => (
+                <option key={c} value={c}>
+                  {languageName(c, design.translations?.[c]?.name, uiLocale)}
+                </option>
+              ))}
+            </select>
           )}
           {data && tab !== 'template' && (
             <label className="mb-toggle">
@@ -147,7 +196,7 @@ export function Preview({
         </div>
         {result && (result.warnings.length > 0 || result.errors.length > 0) && (
           <div className="mb-warnings">
-            {[...result.errors.map((e) => `Error: ${e}`), ...result.warnings].map((w, i) => (
+            {[...result.errors.map((e) => t('Error: {message}', { message: e })), ...result.warnings].map((w, i) => (
               <div key={i}>{w}</div>
             ))}
           </div>

@@ -28,6 +28,8 @@ describe('editor locale', () => {
 
   it('falls back from region to language to English', () => {
     expect(builtInFor('ar-AE')).toBe('ar');
+    expect(builtInFor('he-IL')).toBe('he');
+    expect(builtInFor('iw-IL')).toBe('he');
     expect(builtInFor('xx')).toBe(null);
     const i18n = createEditorI18n('pt-BR', { pt: { Undo: 'Desfazer' } });
     expect(i18n.t('Undo')).toBe('Desfazer');
@@ -42,5 +44,16 @@ describe('editor locale', () => {
     expect(cfg.t('Check')).toBe('فحص');
     expect(cfg.t('{n} columns', { n: 3 })).toBe('3 columns');
     expect(resolveConfig({ dir: 'rtl' }).dir).toBe('rtl');
+  });
+});
+
+describe('the editor follows the browser language', () => {
+  it('picks the first browser language it has a translation for', async () => {
+    const { browserLocale } = await import('../src/editor/i18n');
+    expect(browserLocale([], ['ja-JP', 'de-AT', 'en'])).toBe('de-AT');
+    expect(browserLocale([], ['ar-AE'])).toBe('ar-AE');
+    expect(browserLocale([], ['ja-JP', 'ko'])).toBe('en');
+    expect(browserLocale(['pt-BR'], ['pt-BR', 'en'])).toBe('pt-BR');
+    expect(browserLocale([], [])).toBe('en');
   });
 });

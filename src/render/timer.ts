@@ -58,6 +58,30 @@ export function remaining(end: Date, now: Date = new Date()): Remaining {
   return { days, hours, minutes, seconds: Math.floor(ms / 1000), expired };
 }
 
+const ENGLISH_LABELS = { days: 'Days', hours: 'Hours', minutes: 'Minutes', seconds: 'Seconds' } as const;
+const UNIT = { days: 'day', hours: 'hour', minutes: 'minute', seconds: 'second' } as const;
+
+/**
+ * The timer's unit labels in the email's language: labels still at their
+ * English defaults become the language's own words for days, hours, minutes
+ * and seconds (from the runtime's locale data). Labels someone wrote stay.
+ */
+export function localTimerLabels(labels: TimerProps['labels'], lang: string | undefined): TimerProps['labels'] {
+  const code = (lang || 'en').trim();
+  if (!code || /^en\b/i.test(code)) return labels;
+  const out = { ...labels };
+  for (const k of Object.keys(UNIT) as (keyof typeof UNIT)[]) {
+    if (out[k] !== ENGLISH_LABELS[k]) continue;
+    try {
+      const part = new Intl.NumberFormat(code, { style: 'unit', unit: UNIT[k], unitDisplay: 'long' }).formatToParts(5).find((x) => x.type === 'unit')?.value.trim();
+      if (part) out[k] = part;
+    } catch {
+      /* unknown locale: keep the label */
+    }
+  }
+  return out;
+}
+
 /** Fill the {placeholders} of a timer image URL. */
 export function timerImageUrl(p: TimerProps, end: Date | null): string {
   const enc = encodeURIComponent;
@@ -88,7 +112,7 @@ export function timerHtml(p: TimerProps, r: Remaining | null): string {
         )};font-size:${p.fontSize}px;font-weight:700;line-height:1;padding:12px 10px;border-radius:6px;min-width:${Math.round(
           p.fontSize * 1.6
         )}px;font-variant-numeric:tabular-nums;">${pad(n)}</div><div style="color:${escapeHtml(p.labelColor)};font-size:${Math.max(
-          10,
+          12,
           Math.round(p.fontSize * 0.4)
         )}px;padding-top:6px;text-transform:uppercase;letter-spacing:.05em;">${escapeHtml(label)}</div></td>`
     )

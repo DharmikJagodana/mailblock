@@ -68,4 +68,14 @@ test.describe('editing', () => {
     const frame = page.frameLocator('iframe').first();
     await expect(frame.locator('body')).toContainText('Your quote is ready', { timeout: 15_000 });
   });
+
+  test('preview switches between language versions', async ({ page }) => {
+    await openEditor(page);
+    await page.locator('.pg-bar').getByRole('button', { name: 'Preview' }).click();
+    const frame = page.frameLocator('iframe').first();
+    await expect(frame.locator('body')).toContainText('Your quote is ready', { timeout: 15_000 });
+    await page.getByRole('combobox', { name: 'Language version' }).selectOption('de');
+    await expect(frame.locator('body')).toContainText('Ihr Angebot ist fertig', { timeout: 15_000 });
+    await expect(frame.locator('html')).toHaveAttribute('lang', 'de');
+  });
 });

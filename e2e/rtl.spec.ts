@@ -27,6 +27,19 @@ test.describe('editor language and direction', () => {
     });
   }
 
+  for (const [browser, lang, dir, undo] of [['ar-AE', 'ar-AE', 'rtl', 'تراجع'], ['he-IL', 'he-IL', 'rtl', 'ביטול'], ['de-AT', 'de-AT', 'ltr', 'Rückgängig'], ['ja-JP', 'en', 'ltr', 'Undo']] as const) {
+    test(`opens in the browser's language: ${browser}`, async ({ browser: b }) => {
+      const context = await b.newContext({ locale: browser });
+      const page = await context.newPage();
+      await openEditor(page);
+      const editor = page.locator('.mb-editor');
+      await expect(editor).toHaveAttribute('lang', lang);
+      await expect(editor).toHaveAttribute('dir', dir);
+      await expect(page.getByRole('button', { name: new RegExp(`^${undo}`) })).toBeVisible();
+      await context.close();
+    });
+  }
+
   test('English stays left to right', async ({ page }) => {
     await openEditor(page);
     const side = await page.locator('.mb-sidebar').boundingBox();

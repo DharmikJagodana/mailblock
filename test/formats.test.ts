@@ -7,6 +7,8 @@ import {
   formatNumberIn,
   fromPlainData,
   languageFor,
+  readLanguages,
+  groupByLanguage,
   localeTag,
   parseFilters,
   replaceTokensText,
@@ -129,6 +131,45 @@ describe('recipient locale', () => {
     expect(languageFor(d, 'ja-JP')).toBe(null);
   });
 
+  it('matches regional varieties, scripts and old codes', () => {
+    const d = (codes: string[], main = 'en') => ({ ...api.createDesign().design, body: { ...api.createDesign().design.body, lang: main }, translations: Object.fromEntries(codes.map((c) => [c, { content: {} }])) }) as never;
+    expect(languageFor(d(['zh-Hans', 'zh-Hant']), 'zh-TW')).toBe('zh-Hant');
+    expect(languageFor(d(['zh-Hans', 'zh-Hant']), 'zh-CN')).toBe('zh-Hans');
+    expect(languageFor(d(['zh-Hans']), 'zh-HK')).toBe(null);
+    expect(languageFor(d(['pt-BR', 'pt']), 'pt-PT')).toBe('pt');
+    expect(languageFor(d(['pt-BR', 'pt-PT']), 'pt-AO')).toBe('pt-PT');
+    expect(languageFor(d(['es', 'es-419']), 'es-MX')).toBe('es-419');
+    expect(languageFor(d(['es', 'es-419']), 'es-ES')).toBe('es');
+    expect(languageFor(d(['en-US'], 'en-GB'), 'en-AU')).toBe(null);
+    expect(languageFor(d(['en-GB']), 'en-AU')).toBe('en-GB');
+    expect(languageFor(d(['he', 'nb', 'id']), 'iw')).toBe('he');
+    expect(languageFor(d(['he', 'nb', 'id']), 'no-NO')).toBe('nb');
+    expect(languageFor(d(['he', 'nb', 'id']), 'in')).toBe('id');
+    expect(languageFor(d(['sr-Latn']), 'sr-Cyrl-RS')).toBe(null);
+    expect(languageFor(d(['de']), 'de-CH-u-nu-latn')).toBe('de');
+    expect(languageFor(d(['de']), 'not a locale')).toBe(null);
+  });
+
+  it('takes the reader\'s languages in order, as a list or an Accept-Language header', () => {
+    const d = (codes: string[]) => ({ ...api.createDesign().design, translations: Object.fromEntries(codes.map((c) => [c, { content: {} }])) }) as never;
+    expect(readLanguages('fr-CA,fr;q=0.9, en;q=0.8, *;q=0.1')).toEqual(['fr-CA', 'fr', 'en']);
+    expect(readLanguages('en;q=0.5, de')).toEqual(['de', 'en']);
+    expect(readLanguages('de;q=0, fr')).toEqual(['fr']);
+    expect(languageFor(d(['es', 'de']), 'ca-ES,es;q=0.9,en;q=0.8')).toBe('es');
+    expect(languageFor(d(['es', 'de']), ['ja', 'en', 'de'])).toBe(null);
+    expect(languageFor(d(['es', 'de']), ['ja', 'ko'])).toBe(null);
+  });
+
+  it('groups readers by the version they get', () => {
+    const d = design();
+    const people = [{ id: 1, recipient: { locale: 'de-AT' } }, { id: 2, recipient: { languages: 'pt-PT,en;q=0.5' } }, { id: 3, recipient: { locale: 'en-US' } }, { id: 4, recipient: { language: 'de' } }, { id: 5 }];
+    expect(groupByLanguage(d, people).map((g) => [g.language, g.readers.map((p) => p.id)])).toEqual([
+      ['de', [1, 4]],
+      ['pt-BR', [2]],
+      ['en', [3, 5]],
+    ]);
+  });
+
   it('uses the email\'s Formats settings by default', async () => {
     const r = await renderJson({ design: design(), data: { item }, output: { compatibility: false } });
     expect(sp(r.html)).toContain('due 15 December 2026, total US$1,250.00');
@@ -145,6 +186,9 @@ describe('recipient locale', () => {
     expect(sp(us.html)).toContain('due 12/15/2026, total $1,250.00');
     const asked = await renderJson({ design: design(), data: { item }, language: 'en', recipient: { locale: 'de-DE' }, output: { compatibility: false } });
     expect(sp(asked.html)).toContain('Hello Dana, due 15. Dezember 2026');
+    const header = await renderJson({ design: design(), data: { item }, recipient: { languages: 'ja-JP, de-CH;q=0.8, en;q=0.5' }, output: { compatibility: false } });
+    expect(header.language).toBe('de');
+    expect(header.locale).toBe('de-CH');
   });
 
   it('writes Liquid date filters for template output', async () => {
@@ -154,5 +198,20 @@ describe('recipient locale', () => {
     expect(r.html).toContain('{{ item.due_raw | date: "%d %b %Y" }}');
     expect(r.html).toContain('{{ item.name | upcase }}');
     expect(toTemplateData).toBeTypeOf('function');
+  });
+});
+
+describe('date patterns in every calendar and script', () => {
+  const d = new Date('2026-12-15T14:30:00Z');
+  it('writes the day, month and quarter the way each locale does', async () => {
+    const { formatDateIn } = await import('../src/data/dates');
+    expect(formatDateIn(d, 'Do MMMM yyyy', { locale: 'en-US' })).toBe('15th December 2026');
+    // Polish takes the month as written in a date, also next to "Do".
+    expect(formatDateIn(d, 'Do MMMM yyyy', { locale: 'pl-PL' })).toBe('15 grudnia 2026');
+    // The day in the reader's calendar and digits, not the Gregorian 15.
+    expect(formatDateIn(d, 'Do MMMM', { locale: 'ar-SA-u-ca-islamic-umalqura' })).toBe('٦ رجب');
+    expect(formatDateIn(d, "'Q'Q", { locale: 'ar-EG-u-nu-arab' })).toBe('Q٤');
+    // Japanese month names are digits plus 月.
+    expect(formatDateIn(d, 'd MMM yyyy', { locale: 'ja-JP' })).toBe('15 12月 2026');
   });
 });

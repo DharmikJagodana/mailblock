@@ -89,7 +89,23 @@ const TOKENS = /'[^']*'|''|yyyy|yy|MMMM|MMM|MM|M|Do|dd|d|EEEE|EEE|HH|H|hh|h|mm|s
 /** Format with a pattern of tokens; names and digits follow the locale (and its calendar). */
 export function formatPattern(d: Date, pattern: string, timezone = 'UTC', locale = 'en-US'): string {
   const tz = timezone || 'UTC';
-  const hasDay = /d/.test(pattern.replace(/'[^']*'/g, ''));
+  const hasDay = /[dD]/.test(pattern.replace(/'[^']*'/g, ''));
+  // A month name taken from a date can be bare digits (Japanese "12" from "12月15日"): then use the month on its own ("12月").
+  const monthName = (style: 'long' | 'short') => {
+    const inDate = hasDay ? part(locale, tz, d, { day: 'numeric', month: style }, 'month') : '';
+    if (inDate && !/^\p{Nd}+$/u.test(inDate)) return inDate;
+    const alone = part(locale, tz, d, { month: style }, 'month');
+    return /^\p{Nd}+$/u.test(alone) ? dtf(locale, { timeZone: tz, month: style }).format(d) : alone;
+  };
+  // Numbers the pattern computes (quarter) in the locale's digits; months counted in its calendar.
+  const digits = (n: number) => {
+    try {
+      return new Intl.NumberFormat(locale, { useGrouping: false }).format(n);
+    } catch {
+      return String(n);
+    }
+  };
+  const latin = localeTag(locale, { numbering: 'latn' });
   return pattern.replace(TOKENS, (t) => {
     if (t === "''") return "'";
     if (t.startsWith("'")) return t.slice(1, -1);
@@ -97,13 +113,14 @@ export function formatPattern(d: Date, pattern: string, timezone = 'UTC', locale
       case 'yyyy': return part(locale, tz, d, { year: 'numeric' }, 'year');
       case 'yy': return part(locale, tz, d, { year: '2-digit' }, 'year');
       // With a day next to it, take the month as the language writes it in a date (Polish "grudnia", not "grudzień").
-      case 'MMMM': return hasDay ? part(locale, tz, d, { day: 'numeric', month: 'long' }, 'month') : part(locale, tz, d, { month: 'long' }, 'month');
-      case 'MMM': return hasDay ? part(locale, tz, d, { day: 'numeric', month: 'short' }, 'month') : part(locale, tz, d, { month: 'short' }, 'month');
+      case 'MMMM': return monthName('long');
+      case 'MMM': return monthName('short');
       case 'MM': return pad2(part(locale, tz, d, { month: '2-digit' }, 'month'));
       case 'M': return part(locale, tz, d, { month: 'numeric' }, 'month');
       case 'dd': return pad2(part(locale, tz, d, { day: '2-digit' }, 'day'));
       case 'd': return part(locale, tz, d, { day: 'numeric' }, 'day');
-      case 'Do': return ordinal(Number(part('en-US', tz, d, { day: 'numeric' }, 'day')), locale);
+      // English gets "15th"; other languages have no suffix here, so the day as they write it (in their calendar and digits).
+      case 'Do': return locale.toLowerCase().startsWith('en') ? ordinal(Number(part(latin, tz, d, { day: 'numeric' }, 'day')), locale) : part(locale, tz, d, { day: 'numeric' }, 'day');
       case 'EEEE': return part(locale, tz, d, { weekday: 'long' }, 'weekday');
       case 'EEE': return part(locale, tz, d, { weekday: 'short' }, 'weekday');
       case 'HH': return pad2(part(locale, tz, d, { hour: '2-digit', hourCycle: 'h23' }, 'hour'));
@@ -113,7 +130,10 @@ export function formatPattern(d: Date, pattern: string, timezone = 'UTC', locale
       case 'mm': return pad2(part(locale, tz, d, { hour: 'numeric', minute: '2-digit' }, 'minute'));
       case 'ss': return pad2(part(locale, tz, d, { hour: 'numeric', minute: 'numeric', second: '2-digit' }, 'second'));
       case 'a': return part(locale, tz, d, { hour: 'numeric', hourCycle: 'h12' }, 'dayPeriod') || (Number(part('en-US', tz, d, { hour: 'numeric', hourCycle: 'h23' }, 'hour')) < 12 ? 'AM' : 'PM');
-      case 'Q': return String(Math.floor((Number(part('en-US', tz, d, { month: 'numeric' }, 'month')) - 1) / 3) + 1);
+      case 'Q': {
+        const m = Number(part(latin, tz, d, { month: 'numeric' }, 'month'));
+        return digits(Math.floor(((Number.isFinite(m) && m > 0 ? m : Number(part('en-US', tz, d, { month: 'numeric' }, 'month'))) - 1) / 3) + 1);
+      }
       case 'z': return part(locale, tz, d, { timeZoneName: 'short' }, 'timeZoneName');
       default: return t;
     }

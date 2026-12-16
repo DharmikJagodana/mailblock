@@ -5,11 +5,12 @@ import { renderEmailInBrowser } from '../src/render/browser';
 import { createDesign } from '../src/schema/defaults';
 import '../src/editor/styles.css';
 import type { EmailDesign } from '../src/schema/types';
-import { dealSchema, renderData } from '../test/fixtures/deal';
+import { dealSchema, renderData as renderDataEn } from '../test/fixtures/deal';
+import { renderDataHe } from '../test/fixtures/deal-he';
 
 // The canvas follows the email's own Formats settings; send a locale with the data to preview a reader's.
 /** Editor interface languages the playground offers. */
-const UI_LOCALES: [string, string][] = [['en', 'English'], ['ar', 'Arabic'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['pseudo', 'pseudo text (shows untranslated strings)']];
+const UI_LOCALES: [string, string][] = [['auto', 'your browser\'s language'], ['en', 'English'], ['ar', 'Arabic'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['he', 'Hebrew'], ['pseudo', 'pseudo text (shows untranslated strings)']];
 
 /** ?config=demo: a host app that trims and relabels the editor. */
 const DEMO_CONFIG: EditorConfig = {
@@ -21,31 +22,17 @@ const DEMO_CONFIG: EditorConfig = {
                 slots: { inspectorTop: <div className="mb-hint" style={{ padding: 12 }} data-testid="slot">Your app's own panel content</div> },
               };
 
+/** ?lang=he opens the Hebrew version with Hebrew sample data, to check a fully Hebrew email. */
+const START_LANG = new URLSearchParams(location.search).get('lang');
+/** The subject belongs to the app, so the Hebrew demo keeps its own. */
+const SUBJECT_KEY = START_LANG === 'he' ? 'mb-subject-he' : 'mb-subject';
+const renderData = START_LANG === 'he' ? renderDataHe : renderDataEn;
 const { locale: _l, timezone: _z, ...editorSample } = renderData;
 import { demoDesign } from './demo';
 import { demoLibrary } from './library';
-import { addLanguage, setTranslation, textOnly, translatableFields } from '../src/api/translations';
+import { withVersions } from './versions';
 
-/** A German version with some fields translated, to show the Languages panel (the rest shows as to do). */
-const GERMAN: Record<string, string> = {
-  'Your quote is ready': 'Ihr Angebot ist fertig',
-  'Review and sign': 'Prüfen und unterschreiben',
-  'Line items': 'Positionen',
-  'Your contacts': 'Ihre Ansprechpartner',
-  'Your quote for {{item.name}} is ready': 'Ihr Angebot für {{item.name}} ist fertig',
-};
-function withGerman(d: EmailDesign): EmailDesign {
-  if (d.translations?.de) return d;
-  let out = addLanguage(d, { language: 'de', name: 'Deutsch' }).design;
-  const content: Record<string, string> = {};
-  for (const f of translatableFields(out)) {
-    const text = typeof f.value === 'string' ? textOnly(f.value) : '';
-    if (GERMAN[text]) content[f.key] = typeof f.value === 'string' && f.value.startsWith('<p>') ? `<p>${GERMAN[text]}</p>` : GERMAN[text];
-  }
-  return setTranslation(out, { language: 'de', content }).design;
-}
-
-const KEY = 'mailblocks-playground-design-v4';
+const KEY = 'mailblocks-playground-design-v6';
 
 /** Example plugin block: a promo code box. */
 const CUSTOM_BLOCKS: CustomBlockDef[] = [
@@ -92,8 +79,11 @@ function Root() {
 
 function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>['store']; linked: EmailDesign }) {
   const ref = useRef<EmailEditorHandle>(null);
+  useEffect(() => {
+    if (START_LANG) ref.current?.setLanguage(START_LANG);
+  }, []);
   // ?empty=1 starts from an empty email (the starter screen).
-  const [initial] = useState(() => (new URLSearchParams(location.search).get('empty') ? createDesign() : load(withGerman(linked))));
+  const [initial] = useState(() => (new URLSearchParams(location.search).get('empty') ? createDesign() : load(withVersions(linked))));
   const [historyKey, setHistoryKey] = useState(0);
   const versions = React.useMemo(() => templateVersions(store, 'welcome'), [store, historyKey]);
   const [saved, setSaved] = useState<SavedRow[]>(() => JSON.parse(localStorage.getItem(ROWS_KEY) || '[]'));
@@ -105,15 +95,16 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
   const [density, setDensity] = useState<'comfortable' | 'compact'>(() => (localStorage.getItem('mb-density') as any) || (new URLSearchParams(location.search).get('density') as any) || 'comfortable');
   const [brand, setBrand] = useState(false);
   // The app owns the subject, saving, preview and history; the editor only edits.
-  const [subject, setSubject] = useState(() => localStorage.getItem('mb-subject') ?? 'Your quote for {{item.name}}');
+  const [subject, setSubject] = useState(() => localStorage.getItem(SUBJECT_KEY) ?? (START_LANG === 'he' ? 'הצעת המחיר עבור {{item.name}}' : 'Your quote for {{item.name}}'));
   const [status, setStatus] = useState('All changes saved');
   const [panel, setPanel] = useState<'history' | 'preview' | null>(null);
-  const [uiLocale, setUiLocale] = useState(() => localStorage.getItem('mb-ui-locale') || 'en');
+  // Until someone picks a language, the editor follows the browser's ("auto").
+  const [uiLocale, setUiLocale] = useState(() => localStorage.getItem('mb-ui-locale') || 'auto');
   useEffect(() => localStorage.setItem('mb-ui-locale', uiLocale), [uiLocale]);
   const editorConfig = useMemo<EditorConfig>(
     () => ({
       ...(demoConfig ? DEMO_CONFIG : {}),
-      locale: uiLocale === 'pseudo' ? 'en' : uiLocale,
+      locale: uiLocale === 'pseudo' ? 'en' : uiLocale === 'auto' ? undefined : uiLocale,
       // Pseudo: every translated string shows in [brackets], so untranslated text stands out.
       ...(uiLocale === 'pseudo'
         ? {
@@ -189,7 +180,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
         subject={subject}
         onSubjectChange={(v) => {
           setSubject(v);
-          localStorage.setItem('mb-subject', v);
+          localStorage.setItem(SUBJECT_KEY, v);
         }}
         onAppearanceChange={(a) => {
           setLook(a.theme);
@@ -239,7 +230,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
       </div>
       {panel === 'preview' && (
         <div data-mb-theme={hostTheme}>
-          <EmailPreview design={current} data={renderData} components={store} onClose={() => setPanel(null)} />
+          <EmailPreview design={current} data={renderData} language={START_LANG ?? undefined} components={store} themes={store} config={editorConfig} onClose={() => setPanel(null)} />
         </div>
       )}
       {json !== null && (

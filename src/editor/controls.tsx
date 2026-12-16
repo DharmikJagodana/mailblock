@@ -440,6 +440,7 @@ export function CropModal({ file, onDone, onCancel, maxWidth = 1200 }: { file: F
 export function ImageInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { uploadImage } = useEditor();
   const ref = useRef<HTMLInputElement>(null);
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [pending, setPending] = useState<File | null>(null);
@@ -462,7 +463,7 @@ export function ImageInput({ value, onChange }: { value: string; onChange: (v: s
       {uploadImage && (
         <>
           <button type="button" className="mb-btn" disabled={busy} onClick={() => ref.current?.click()}>
-            {busy ? 'Uploading…' : 'Upload image'}
+            {busy ? t('Uploading…') : t('Upload image')}
           </button>
           <input
             ref={ref}

@@ -114,11 +114,29 @@ out.locale;   // "de-AT"  what dates and numbers used
 | `numbering` | Digits: `latn`, `arab`, `arabext`, `deva`, `beng`, `thai`, `tamldec`, `hanidec`, ... |
 | `currency` | Used by currency formats that don't name one. |
 | `dateFormat` | The reader's preferred date format, a style or a pattern. |
-| `language` | Send this language version. Default: picked from `locale`. |
+| `language` | Send this language version. Default: picked from `languages`, then `locale`. |
+| `languages` | The languages the reader reads, best first: a list (`['fr-CA', 'fr', 'en']`, e.g. the browser's `navigator.languages`) or an `Accept-Language` header (`'fr-CA,fr;q=0.9,en;q=0.8'`). Without a `locale`, the first one in the language sent also formats dates and numbers. |
 
 ### Which language version is sent
 
-Unless `language` is given, the locale picks it: an exact version first (`pt-BR`), then one with the same language (`pt-PT` gets `pt-BR`), else the main language. See [Languages](/guide/languages) for adding versions.
+Unless `language` is given, the reader's `languages` are tried in order, then their `locale`. The first language the email has in any form wins (a `ca-ES, es, en` reader of an email with Spanish gets Spanish). Within that language the closest version is picked:
+
+1. the exact tag (`pt-BR`)
+2. the same region (`de-AT` reader, `de-AT` version)
+3. the same regional variety: `pt-AO` and `pt-MZ` read `pt-PT`, `es-MX` and `es-US` read `es-419`, `en-AU` and `en-IN` read `en-GB`
+4. the plain language (`pt`), then any other region of it
+
+Scripts must match: a `zh-TW` or `zh-HK` reader gets `zh-Hant`, never `zh-Hans`, and `sr-Cyrl` never gets `sr-Latn`. Old and alternative codes are understood (`iw` is Hebrew, `in` Indonesian, `no` Norwegian Bokmål). When nothing fits, the main language is sent. See [Languages](/guide/languages) for adding versions.
+
+To send a batch, `groupByLanguage(design, readers)` groups readers by the version each gets, so each version is rendered once per group (render per reader when their dates and numbers differ too):
+
+```ts
+import { groupByLanguage } from '@mailblock/core';
+
+for (const { language, readers } of groupByLanguage(design, customers)) {
+  // customers: [{ email, recipient: { locale: 'de-AT' } }, { email, recipient: { languages: req.headers['accept-language'] } }, ...]
+}
+```
 
 ### What wins
 
@@ -140,10 +158,12 @@ The Check panel warns about a format it doesn't know (`| dat: "long"`), a time z
 ## Functions
 
 ```ts
-import { formatDateIn, formatNumberIn, localeTag, languageFor, parseFilters, buildTag } from '@mailblock/core';
+import { formatDateIn, formatNumberIn, localeTag, languageFor, readLanguages, groupByLanguage, parseFilters, buildTag } from '@mailblock/core';
 
 formatDateIn(new Date(), 'long', { locale: 'fr-FR', timezone: 'Europe/Paris' });
 formatNumberIn(0.5, { style: 'currency', currency: 'JPY' }, 'ja-JP');
 localeTag('ar-SA', { calendar: 'islamic-umalqura', numbering: 'latn' }); // "ar-SA-u-ca-islamic-umalqura-nu-latn"
 buildTag('item.due', [{ name: 'date', args: ['long'] }]); // '{{item.due | date: "long"}}'
+languageFor(design, 'fr-CA,fr;q=0.9,en;q=0.8'); // "fr", or null for the main language
+readLanguages('en;q=0.5, de'); // ["de", "en"]
 ```

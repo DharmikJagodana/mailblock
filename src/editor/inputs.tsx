@@ -4,7 +4,7 @@
  */
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EditorContext, type MergeTag } from './context';
-import { useT, useUiLocale } from './config';
+import { useT, useUiLocale, type Translate } from './config';
 import { displayNames, languageCodes, languageName, localeCodes, localeName } from './langCodes';
 import { timeZones, validLocale } from '../data/dates';
 import { mergeTagRe, parseFilters, stringifyFilters, type TagFilter } from '../data/filters';
@@ -125,16 +125,17 @@ function splitTag(inner: string): { path: string; filters: TagFilter[] } {
   return bar < 0 ? { path: inner.trim(), filters: [] } : { path: inner.slice(0, bar).trim(), filters: parseFilters(inner.slice(bar)) };
 }
 
-function chip(doc: Document, inner: string, labels: Map<string, string>, editable = false) {
+function chip(doc: Document, inner: string, labels: Map<string, string>, t: Translate, editable = false) {
   const { path, filters } = splitTag(inner);
   const label = labels.get(path);
   const s = doc.createElement('span');
   s.className = `mb-tagchip${label ? '' : ' is-unknown'}${filters.length ? ' has-format' : ''}`;
   s.contentEditable = 'false';
   s.dataset.tag = `${path}${stringifyFilters(filters)}`;
-  const fmt = filtersLabel(filters);
+  const fmt = filtersLabel(filters, t);
   s.textContent = (label ?? path) + (fmt ? ` · ${fmt}` : '');
-  s.title = `{{${s.dataset.tag}}}${editable ? ' (click to change its format)' : ''}`;
+  const code = `{{${s.dataset.tag}}}`;
+  s.title = editable ? t('{tag} (click to change its format)', { tag: code }) : code;
   if (editable) {
     s.setAttribute('role', 'button');
     s.tabIndex = -1;
@@ -142,12 +143,12 @@ function chip(doc: Document, inner: string, labels: Map<string, string>, editabl
   return s;
 }
 
-function paint(el: HTMLElement, value: string, labels: Map<string, string>, editable = false) {
+function paint(el: HTMLElement, value: string, labels: Map<string, string>, t: Translate, editable = false) {
   el.textContent = '';
   let last = 0;
   for (const m of value.matchAll(mergeTagRe())) {
     if (m.index! > last) el.append(value.slice(last, m.index));
-    el.append(chip(el.ownerDocument, `${m[1]}${m[2] ?? ''}`, labels, editable));
+    el.append(chip(el.ownerDocument, `${m[1]}${m[2] ?? ''}`, labels, t, editable));
     last = m.index! + m[0].length;
   }
   if (last < value.length) el.append(value.slice(last));
@@ -224,15 +225,15 @@ export function MergeTagInput({
   // Repaint only when the value changed from outside, so the caret stays put while typing.
   useLayoutEffect(() => {
     if (ref.current && str !== last.current) {
-      paint(ref.current, str, labels, editable);
+      paint(ref.current, str, labels, t, editable);
       last.current = str;
     }
   }, [str, labels]);
   // Labels changed (tags loaded later): repaint chips.
   useLayoutEffect(() => {
-    if (ref.current && document.activeElement !== ref.current) paint(ref.current, last.current ?? str, labels, editable);
+    if (ref.current && document.activeElement !== ref.current) paint(ref.current, last.current ?? str, labels, t, editable);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [labels]);
+  }, [labels, t]);
 
   const emit = () => {
     if (!ref.current || !onChange) return;
@@ -264,7 +265,7 @@ export function MergeTagInput({
       r.setStart(r.startContainer, start);
     }
     r.deleteContents();
-    const c = chip(document, tag, labels, true);
+    const c = chip(document, tag, labels, t, true);
     r.insertNode(c);
     // Put the caret after the chip, with a text node so typing continues normally.
     const after = document.createTextNode(c.nextSibling ? '' : '\u200b');
@@ -297,7 +298,7 @@ export function MergeTagInput({
     const c = at && ref.current ? ref.current.querySelectorAll<HTMLElement>('.mb-tagchip')[at.index] : null;
     if (!c || !ref.current) return;
     const { path } = splitTag(c.dataset.tag ?? '');
-    c.replaceWith(chip(document, `${path}${stringifyFilters(filters)}`, labels, true));
+    c.replaceWith(chip(document, `${path}${stringifyFilters(filters)}`, labels, t, true));
     const v = read(ref.current, multiline).replace(/\u200b/g, '');
     last.current = v;
     onChange?.(v);
@@ -336,7 +337,7 @@ export function MergeTagInput({
         onBlur={() => {
           emit();
           // Turn hand-typed {{tags}} into chips once the field is left.
-          if (ref.current) paint(ref.current, last.current ?? str, labels, editable);
+          if (ref.current) paint(ref.current, last.current ?? str, labels, t, editable);
           setTimeout(() => setMenu((m) => (m?.mode === 'typed' ? null : m)), 0);
         }}
         onKeyUp={saveRange}

@@ -18,6 +18,7 @@ export const BUILT_IN_LOCALES: Record<string, () => Promise<{ default: EditorMes
   de: () => import('./locales/de'),
   es: () => import('./locales/es'),
   fr: () => import('./locales/fr'),
+  he: () => import('./locales/he'),
 };
 
 /** Languages written right to left. */
@@ -38,11 +39,39 @@ export function localeDirection(locale: string | undefined | null): 'ltr' | 'rtl
   return RTL.has(baseLanguage(locale)) ? 'rtl' : 'ltr';
 }
 
+/**
+ * The reader's own language for the editor: the first of the browser's
+ * languages (navigator.languages) that the editor has a translation for,
+ * built in or in `extra` (your config.locales). English counts as one.
+ * The full tag is kept ("de-AT"), so panels write dates and numbers the
+ * Austrian way. "en" outside a browser or when none fits.
+ */
+export function browserLocale(extra: string[] = [], languages?: readonly string[]): string {
+  const list = languages ?? (typeof navigator !== 'undefined' ? (navigator.languages?.length ? navigator.languages : [navigator.language]) : []);
+  const have = new Set(['en', ...Object.keys(BUILT_IN_LOCALES), ...extra].map((x) => x.toLowerCase()));
+  for (const tag of list) {
+    if (!tag) continue;
+    if (have.has(tag.toLowerCase()) || have.has(baseLanguage(tag))) {
+      try {
+        return Intl.getCanonicalLocales(tag)[0];
+      } catch {
+        return baseLanguage(tag);
+      }
+    }
+  }
+  return 'en';
+}
+
 /** The built-in translation for a locale: the exact one, else its language's. */
+/** Old codes some systems still send (older Android and Java report Hebrew as "iw"). */
+const LEGACY_CODES: Record<string, string> = { iw: 'he', in: 'id', ji: 'yi' };
+
 export function builtInFor(locale: string): string | null {
   const want = locale.toLowerCase();
+  const base = baseLanguage(locale);
+  const lang = LEGACY_CODES[base] ?? base;
   const keys = Object.keys(BUILT_IN_LOCALES);
-  return keys.find((k) => k.toLowerCase() === want) ?? keys.find((k) => k.toLowerCase() === baseLanguage(locale)) ?? null;
+  return keys.find((k) => k.toLowerCase() === want) ?? keys.find((k) => k.toLowerCase() === lang) ?? null;
 }
 
 /** Load the built-in translation for a locale (resolves to null when there is none). */

@@ -895,3 +895,7 @@ textarea.mb-tr-input { resize: vertical; min-height: 64px; }
   .mb-issue-dot { width: 32px; height: 32px; }
   .mb-menu-item { min-height: 44px; }
 }
+.mb-preview-lang { width: auto; max-width: 14rem; }
+/* Toolbars and menus over the email follow the interface's direction, not the email's (an Arabic email in an English editor keeps B I U in order). */
+.mb-editor[dir="ltr"] :is(.mb-node-toolbar, .mb-rt-toolbar, .mb-tags-menu) { direction: ltr; }
+.mb-editor[dir="rtl"] :is(.mb-node-toolbar, .mb-rt-toolbar, .mb-tags-menu) { direction: rtl; }
