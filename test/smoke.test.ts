@@ -75,6 +75,22 @@ describe('unlayer importer', () => {
     expect(res.errors).toEqual([]);
     expect(res.sizeKb).toBeLessThan(102);
   });
+
+  it('keeps a mailto link with a display name as one working link', async () => {
+    const { design } = importUnlayerDesign(unlayerBase as any);
+    const { html } = await renderEmail(design);
+    // The template links "mailto:EasyMails Support <easymails@baruzotech.com>?subject=…".
+    expect(html).toContain('href="mailto:easymails@baruzotech.com?subject=');
+    expect(html).not.toContain('data-u-link-value');
+    expect(html).not.toMatch(/>[^<]*target="_blank"/);
+  });
+
+  it('sizes a fixed-width image as a share of its column, like Unlayer', () => {
+    const { design } = importUnlayerDesign(unlayerBase as any);
+    const logo = design.rows[0].columns[0].blocks[0];
+    // 11% of a 500px column less 20px padding, never wider than the 144px picture.
+    expect(logo.type === 'image' && logo.props.width).toBe(53);
+  });
 });
 
 describe('repeating groups', () => {
