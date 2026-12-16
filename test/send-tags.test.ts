@@ -152,3 +152,11 @@ describe('prepareEmail', () => {
     expect(raw).toContain('List-Unsubscribe: <https://acme.com/u/1>');
   });
 });
+
+it('htmlToText stays fast on broken markup', async () => {
+  const { htmlToText } = await import('../src/render/text');
+  const t = Date.now();
+  for (const bad of ['<head'.repeat(40000), '<a href="x">'.repeat(30000), '<div style="display:none">'.repeat(30000), '<!--'.repeat(40000), '<'.repeat(200000), '<h1>'.repeat(40000)]) htmlToText(bad);
+  expect(Date.now() - t).toBeLessThan(2000);
+  expect(htmlToText('<a title="a > b" href="mailto:x@y.com">x@y.com</a> <header>Top</header>')).toBe('x@y.com Top\n');
+});
