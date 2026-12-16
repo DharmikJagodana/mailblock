@@ -21,6 +21,19 @@ async function fresh(page: Page) {
 }
 
 test.describe('demo app', () => {
+  test('opens the stress-test email with every block, and a new copy from the starter', async ({ page }) => {
+    const errors = await fresh(page);
+    await page.locator('.d-card', { hasText: 'Stress test: every block' }).click();
+    await expect(page).toHaveURL(/#\/templates\/stress-test$/);
+    await expect(page.locator('.mb-canvas .mb-row')).toHaveCount(21, { timeout: 30_000 });
+    await page.goto(DEMO);
+    await page.getByRole('button', { name: '+ New template' }).click();
+    await page.locator('.d-starter', { hasText: 'Stress test: every block' }).click();
+    await page.getByRole('button', { name: 'Create and open' }).click();
+    await expect(page.locator('.mb-canvas .mb-row')).toHaveCount(21, { timeout: 30_000 });
+    expect(errors).toEqual([]);
+  });
+
   test('makes a template, saves a version and keeps both after a reload', async ({ page }) => {
     const errors = await fresh(page);
     const before = await page.locator('.d-card').count();

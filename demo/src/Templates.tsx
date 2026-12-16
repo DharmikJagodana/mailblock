@@ -3,7 +3,7 @@ import { DEFAULT_STARTERS } from '../../src/editor';
 import { renderEmailInBrowser } from '../../src/render/browser';
 import type { EmailDesign } from '../../src/schema/types';
 import type { LocalDb } from './db';
-import { seed, starterDesign } from './seed';
+import { seed, starterDesign, stressStarter } from './seed';
 import { download, relativeTime, RENDERERS, sampleData, slug } from './shared';
 import type { Library, TemplateInfo } from './store';
 import { Modal } from './ui';
@@ -45,6 +45,7 @@ const STARTERS = [
   { id: 'blank', name: 'Blank', description: 'Start from an empty email and pick a layout.' },
   ...DEFAULT_STARTERS.map((s) => ({ id: s.id, name: s.name, description: s.description ?? '' })),
   { id: 'quote', name: 'Copy of “Quote with live data”', description: 'The full demo: data, tables, countdown, languages.' },
+  { id: 'stress', name: 'Stress test: every block', description: 'The hardest case: all 15 blocks, repeats, conditions and phone-only rows.' },
 ];
 
 export function TemplatesPage({ lib, db, go, notify }: { lib: Library; db: LocalDb; go: (path: string) => void; notify: (t: string) => void }) {
@@ -214,7 +215,7 @@ export function TemplatesPage({ lib, db, go, notify }: { lib: Library; db: Local
         <NewTemplate
           onClose={() => setDialog(null)}
           onCreate={async (name, starter) => {
-            const design = starter === 'quote' ? await currentDesign(lib, 'quote') : starterDesign(starter === 'blank' ? null : starter);
+            const design = starter === 'quote' ? await currentDesign(lib, 'quote') : starter === 'stress' ? stressStarter() : starterDesign(starter === 'blank' ? null : starter);
             const id = await create(name, design ?? starterDesign(null), starter === 'blank' ? 'Blank email' : 'Created from a starter');
             go(`/templates/${id}`);
           }}
