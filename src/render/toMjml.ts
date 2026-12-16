@@ -176,7 +176,7 @@ export function toMjml(design: EmailDesign, opts: ToMjmlOptions = {}): ToMjmlRes
       <mj-all font-family="${escapeHtml(body.fontFamily)}" />
       <mj-text font-size="${body.fontSize}px" color="${escapeHtml(body.textColor)}" line-height="1.5" padding="10px"${body.direction === 'rtl' ? ' align="right"' : ''} />
       <mj-section padding="0px"${body.direction === 'rtl' ? ' direction="rtl"' : ''} />
-      <mj-column padding="0px"${body.direction === 'rtl' ? ' direction="rtl"' : ''} />${body.direction === 'rtl' ? '\n      <mj-group direction="rtl" />' : ''}
+      <mj-column padding="0px"${body.direction === 'rtl' ? ' direction="rtl"' : ''} />${body.direction === 'rtl' ? '\n      <mj-group direction="rtl" />\n      <mj-wrapper direction="rtl" />' : ''}
       <mj-table font-size="${body.fontSize}px" color="${escapeHtml(body.textColor)}" />
     </mj-attributes>
     <mj-style>
@@ -191,6 +191,9 @@ export function toMjml(design: EmailDesign, opts: ToMjmlOptions = {}): ToMjmlRes
         td.eb-hide-mobile, th.eb-hide-mobile { display: none !important; }
         .eb-tbl td, .eb-tbl th { padding-left: 4px !important; padding-right: 4px !important; }
         td.eb-tbl { padding-left: 0 !important; padding-right: 0 !important; }
+        .eb-tbl td span, .eb-tbl th span { white-space: normal !important; }
+        td.eb-timer-u { padding-left: 2px !important; padding-right: 2px !important; }
+        td.eb-timer-l { font-size: 11px !important; letter-spacing: 0 !important; }
       }
       ${darkCss(body)}
       ${stripDangerous(body.customCss || '').replace(/<\/?[^>]+>/g, '')}
@@ -236,13 +239,15 @@ export function darkCss(body: BodyProps): string {
       ${pre}.eb-c, ${pre}.eb-c > table { background: ${d.contentBackgroundColor} !important; background-color: ${d.contentBackgroundColor} !important; }
       ${pre}.eb-c2, ${pre}.eb-c2 > table { background: ${raised} !important; background-color: ${raised} !important; }
       ${pre}.eb-w2, ${pre}.eb-w2 > table { background: ${d.backgroundColor} !important; background-color: ${d.backgroundColor} !important; }
-      ${pre}.eb-t div, ${pre}.eb-t p, ${pre}.eb-t li, ${pre}.eb-t td, ${pre}.eb-t th, ${pre}.eb-t h1, ${pre}.eb-t h2, ${pre}.eb-t h3, ${pre}.eb-t h4, ${pre}.eb-t span:not([style*="background"]) { color: ${d.textColor} !important; }
+      ${pre}.eb-t div:not([style*="background"]), ${pre}.eb-t p, ${pre}.eb-t li, ${pre}.eb-t td:not([style*="background"]), ${pre}.eb-t th:not([style*="background"]), ${pre}.eb-t h1, ${pre}.eb-t h2, ${pre}.eb-t h3, ${pre}.eb-t h4, ${pre}.eb-t span:not([style*="background"]) { color: ${d.textColor} !important; }
       ${pre}.eb-t a { color: ${d.linkColor} !important; }
       ${pre}.eb-tbl td, ${pre}.eb-tbl th { color: ${d.textColor} !important; border-color: rgba(255,255,255,.14) !important; }
       ${pre}.eb-tbl div, ${pre}.eb-tbl li, ${pre}.eb-tbl p { color: ${d.textColor} !important; }
       ${pre}.eb-m div, ${pre}.eb-m p, ${pre}.eb-m li, ${pre}.eb-m span:not([style*="background"]) { color: ${muted} !important; }
+      ${pre}.eb-m a { color: ${d.linkColor} !important; }
       ${pre}.eb-tbl tr[style*="background"], ${pre}.eb-tbl td[style*="background"], ${pre}.eb-tbl th[style*="background"] { background: ${d.contentBackgroundColor} !important; background-color: ${d.contentBackgroundColor} !important; }
-      ${pre}.eb-tbl a { color: ${d.linkColor} !important; }`;
+      ${pre}.eb-tbl a { color: ${d.linkColor} !important; }
+      ${pre}td.eb-k, ${pre}.eb-k > table, ${pre}.eb-k > table > tbody > tr > td { background: ${raised} !important; background-color: ${raised} !important; }`;
   return `:root { color-scheme: light dark; supported-color-schemes: light dark; }
       @media (prefers-color-scheme: dark) {${rules('')}
         body { background-color: ${d.backgroundColor} !important; }
@@ -309,7 +314,7 @@ function renderRun(run: RowRun, ctx: Ctx): string {
   const more = total - items.length;
   if (more > 0 && group.repeat.moreText) {
     parts.push(
-      `<mj-section padding="0px"${attr('background-color', ctx.body.contentBackgroundColor)}><mj-column><mj-text align="center" color="#6b7280" font-size="12px">${escapeHtml(
+      `<mj-section padding="0px"${attr('background-color', ctx.body.contentBackgroundColor)} css-class="eb-c"><mj-column><mj-text align="center" color="#6b7280" font-size="12px" css-class="eb-m">${escapeHtml(
         group.repeat.moreText.replace(/\{\{\s*count\s*\}\}/g, String(more))
       )}</mj-text></mj-column></mj-section>`
     );
@@ -364,9 +369,9 @@ ${inner}
 </mj-section>`;
   if (p.backgroundColor) {
     // Outer colour band: a full-width wrapper around the content section.
-    return `<mj-wrapper full-width="full-width" padding="0px"${attr('background-color', p.backgroundColor)}${isLightColor(p.backgroundColor) ? ' css-class="eb-w2"' : ''}>${section}</mj-wrapper>`;
+    return notInOutlook(`<mj-wrapper full-width="full-width" padding="0px"${attr('background-color', p.backgroundColor)}${isLightColor(p.backgroundColor) ? ' css-class="eb-w2"' : ''}>${section}</mj-wrapper>`, row.hideOn);
   }
-  return section;
+  return notInOutlook(section, row.hideOn);
 }
 
 function renderColumn(col: Column, widthPct: number, ctx: Ctx, scope: Scope | null): string {
@@ -378,7 +383,7 @@ function renderColumn(col: Column, widthPct: number, ctx: Ctx, scope: Scope | nu
   )}${attr('border', borderCss(p.border))}${attr('border-radius', p.borderRadius ? px(p.borderRadius) : '')}${attr(
     'vertical-align',
     p.verticalAlign
-  )}${attr('css-class', surfaceClass(col.surface))}>
+  )}${attr('css-class', [surfaceClass(col.surface), isLightColor(p.backgroundColor) ? 'eb-k' : ''].filter(Boolean).join(' '))}>
 ${blocks || '<mj-spacer height="1px" />'}
 </mj-column>`;
 }
@@ -388,7 +393,9 @@ function commonAttrs(b: Block, ctx: Ctx): string {
   // Grey text someone picked (a muted footer) turns a lighter grey in dark mode instead of staying dark on dark.
   const own = (b.props as { color?: string }).color;
   const mutedText = !usesBodyText && !!own && isDarkNeutral(own);
-  const classes = [hideClass(b.hideOn), ctx.opts.annotate ? `eb-block-${b.id}` : '', usesBodyText ? 'eb-t' : '', mutedText ? 'eb-m' : '', b.type === 'table' || b.type === 'repeater' ? 'eb-tbl' : ''].filter(Boolean).join(' ');
+  // A light box someone coloured (a note, a card) turns into a raised dark box in dark mode, so its light text stays readable.
+  const lightBox = isLightColor((b.props as { backgroundColor?: string }).backgroundColor ?? '');
+  const classes = [hideClass(b.hideOn), ctx.opts.annotate ? `eb-block-${b.id}` : '', usesBodyText ? 'eb-t' : '', mutedText ? 'eb-m' : '', b.type === 'table' || b.type === 'repeater' ? 'eb-tbl' : '', lightBox ? 'eb-k' : ''].filter(Boolean).join(' ');
   const p = b.props as { padding?: string; backgroundColor?: string };
   return `${attr('padding', p.padding)}${attr('container-background-color', p.backgroundColor)}${attr('css-class', classes)}`;
 }
@@ -415,10 +422,19 @@ function resolveUrl(url: string, scope: Scope | null): string {
   return safeUrl(resolved);
 }
 
+/** Mobile-only content stays out of Outlook for Windows entirely: it can't hide nested tables with CSS. */
+function notInOutlook(mjml: string, hideOn: string | null | undefined): string {
+  return hideOn === 'desktop' && mjml ? `<mj-raw><!--[if !mso]><!--></mj-raw>${mjml}<mj-raw><!--<![endif]--></mj-raw>` : mjml;
+}
+
 function renderBlock(b: Block, ctx: Ctx, scope: Scope | null): string {
+  return notInOutlook(renderBlockOnce(b, ctx, scope), b.hideOn);
+}
+
+function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
   if (TPL && !scope && b.condition?.rules?.length) {
     const tags = conditionTags(TPL, b.condition);
-    return wrapTags(renderBlock({ ...b, condition: null } as Block, ctx, null), tags);
+    return wrapTags(renderBlockOnce({ ...b, condition: null } as Block, ctx, null), tags);
   }
   if (scope && !evalCondition(scope, b.condition)) return '';
   const c = commonAttrs(b, ctx);
@@ -430,7 +446,8 @@ function renderBlock(b: Block, ctx: Ctx, scope: Scope | null): string {
     case 'heading': {
       const p = b.props;
       const html = resolveHtml(sanitizeRichText(p.html), scope);
-      const style = `margin:0;font-size:${p.fontSize}px;font-weight:${p.fontWeight};line-height:${p.lineHeight};`;
+      // Font and colour on the heading itself: Outlook for Windows doesn't reliably pass them down from the cell.
+      const style = `margin:0;font-family:${escapeHtml(p.fontFamily || ctx.body.fontFamily)};font-size:${p.fontSize}px;font-weight:${p.fontWeight};line-height:${p.lineHeight};color:${escapeHtml(p.color || ctx.body.textColor)};`;
       return `<mj-text${c}${textAttrs(p)}><h${p.level} style="${style}">${html}</h${p.level}></mj-text>`;
     }
     case 'image': {
@@ -482,7 +499,7 @@ function renderBlock(b: Block, ctx: Ctx, scope: Scope | null): string {
           const href = i.network === 'email' && !/^mailto:/.test(i.href) ? `mailto:${i.href}` : resolveUrl(i.href, scope);
           const name = builtIn ? `${i.network}-noshare` : 'web-noshare';
           const extra = base ? attr('src', `${base}${i.network}.png`) : '';
-          return `<mj-social-element name="${name}"${attr('href', href)}${extra} alt="${escapeHtml(i.network)}"></mj-social-element>`;
+          return `<mj-social-element name="${name}"${attr('href', href)}${extra} alt="${escapeHtml(NETWORK_NAMES[i.network] ?? i.network)}"></mj-social-element>`;
         })
         .join('');
       const radius = p.shape === 'circle' ? `${p.iconSize / 2}px` : p.shape === 'rounded' ? '6px' : '0px';
@@ -503,7 +520,9 @@ function renderBlock(b: Block, ctx: Ctx, scope: Scope | null): string {
           )}</a>`
       );
       const sep = p.separator ? `<span style="color:${escapeHtml(color)};opacity:.5;">${escapeHtml(p.separator)}</span>` : '';
-      const html = p.layout === 'vertical' ? links.join('<br>') : links.join(sep);
+      // Outlook for Windows ignores padding on links, so it gets spaces between them instead.
+      const gap = msoSpaces(p.itemPadding, p.fontSize);
+      const html = p.layout === 'vertical' ? links.join('<br>') : links.join(gap ? `${gap}${sep}${gap}` : sep);
       return `<mj-text${c}${attr('align', p.align)}${attr('font-size', px(p.fontSize))}>${html}</mj-text>`;
     }
     case 'video': {
@@ -561,6 +580,17 @@ function renderBlock(b: Block, ctx: Ctx, scope: Scope | null): string {
   }
 }
 
+/** Non-breaking spaces, shown only in Outlook for Windows, about as wide as the horizontal padding around a menu link. */
+function msoSpaces(padding: string, fontSize: number): string {
+  const parts = String(padding || '').trim().split(/\s+/).map((v) => parseFloat(v) || 0);
+  const side = parts.length === 1 ? parts[0] : parts.length === 4 ? (parts[1] + parts[3]) / 2 : parts[1] ?? 0;
+  const n = Math.round(side / Math.max(1, fontSize * 0.28));
+  return n > 0 ? `<!--[if mso]>${'&nbsp;'.repeat(Math.min(n, 12))}<![endif]-->` : '';
+}
+
+/** What screen readers say for each social icon (brand names stay as they are in every language). */
+const NETWORK_NAMES: Record<string, string> = { facebook: 'Facebook', x: 'X', instagram: 'Instagram', linkedin: 'LinkedIn', youtube: 'YouTube', pinterest: 'Pinterest', github: 'GitHub', whatsapp: 'WhatsApp', tiktok: 'TikTok', email: 'Email', website: 'Website', web: 'Website' };
+
 export function videoThumbnail(url: string): string {
   const yt = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/.exec(url);
   if (yt) return `https://img.youtube.com/vi/${yt[1]}/hqdefault.jpg`;
@@ -600,6 +630,11 @@ function renderField(p: FieldProps, c: string, scope: Scope | null, ctx: Ctx): s
   return `<mj-text${c}${textAttrs(p)}>${html}</mj-text>`;
 }
 
+/** List indent as a margin on the start side: Outlook for Windows ignores padding on lists and can drop the bullets. */
+function listIndent(): string {
+  return RTL ? 'margin:0 20px 0 0;padding:0;' : 'margin:0 0 0 20px;padding:0;';
+}
+
 function aggregate(values: number[], fn: RepeaterColumn['aggregate']): number | null {
   if (!fn) return null;
   if (fn === 'count') return values.length;
@@ -622,8 +657,8 @@ function renderRepeater(p: RepeaterProps, c: string, scope: Scope | null, ctx: C
       endLoop(t);
       const tag = p.listStyle === 'numbers' ? 'ol' : 'ul';
       html = p.listStyle === 'plain'
-        ? `${open}<div style="padding:2px 0;">${line}</div>${close}`
-        : `<${tag} style="margin:0;padding-left:20px;">${open}<li style="padding:2px 0;">${line}</li>${close}</${tag}>`;
+        ? `${open}<div style="margin:2px 0;">${line}</div>${close}`
+        : `<${tag} style="${listIndent()}">${open}<li style="padding:2px 0;">${line}</li>${close}</${tag}>`;
       return `<mj-text${c}${attr('align', p.align)}${attr('font-size', px(p.fontSize))}${attr('color', p.color)}>${html}</mj-text>`;
     }
     const cells = p.columns.map((col) => {
@@ -665,7 +700,7 @@ function renderRepeater(p: RepeaterProps, c: string, scope: Scope | null, ctx: C
   const { items, total } = repeatItems(scope, p);
   const more = total - items.length;
   const moreHtml = more > 0 && p.moreText
-    ? `<div style="padding-top:6px;color:#6b7280;font-size:12px;">${escapeHtml(p.moreText.replace(/\{\{\s*count\s*\}\}/g, String(more)))}</div>`
+    ? `<div style="margin-top:6px;color:#6b7280;font-size:12px;">${escapeHtml(p.moreText.replace(/\{\{\s*count\s*\}\}/g, String(more)))}</div>`
     : '';
   if (!items.length) {
     return p.emptyText ? `<mj-text${c}${attr('align', p.align)}><span style="color:#6b7280;">${escapeHtml(p.emptyText)}</span></mj-text>` : '';
@@ -673,8 +708,8 @@ function renderRepeater(p: RepeaterProps, c: string, scope: Scope | null, ctx: C
   if (p.layout === 'list') {
     const lines = items.map((it, i) => replaceTokens(escapeHtml(p.listTemplate), childScope(scope, it, i), { rich: true }));
     const list = p.listStyle === 'plain'
-      ? lines.map((l) => `<div style="padding:2px 0;">${l}</div>`).join('')
-      : `<${p.listStyle === 'numbers' ? 'ol' : 'ul'} style="margin:0;padding-left:20px;">${lines
+      ? lines.map((l) => `<div style="margin:2px 0;">${l}</div>`).join('')
+      : `<${p.listStyle === 'numbers' ? 'ol' : 'ul'} style="${listIndent()}">${lines
           .map((l) => `<li style="padding:2px 0;">${l}</li>`)
           .join('')}</${p.listStyle === 'numbers' ? 'ol' : 'ul'}>`;
     return `<mj-text${c}${attr('align', p.align)}${attr('font-size', px(p.fontSize))}${attr('color', p.color)}>${list}${moreHtml}</mj-text>`;

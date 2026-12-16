@@ -257,7 +257,7 @@ export function pillHtml(text: string, bg: string): string {
   const fg = contrastText(bg);
   return `<span style="display:inline-block;padding:2px 10px;border-radius:12px;background-color:${escapeHtml(
     bg
-  )};color:${fg};font-size:12px;line-height:18px;font-weight:600;white-space:nowrap;">${escapeHtml(text)}</span>`;
+  )};color:${fg};font-size:12px;line-height:18px;font-weight:600;white-space:nowrap;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;vertical-align:top;">${escapeHtml(text)}</span>`;
 }
 
 function fmtPill(cv: FieldValue, format: FieldFormat): Formatted {
@@ -330,7 +330,8 @@ function fmtRating(cv: FieldValue): Formatted {
   if (n === null || n === undefined) return EMPTY;
   const max = 5;
   const v = Math.max(0, Math.min(max, Math.round(n)));
-  const html = `<span style="color:#fdab3d;letter-spacing:1px;">${'★'.repeat(v)}</span><span style="color:#d0d4e4;letter-spacing:1px;">${'★'.repeat(max - v)}</span>`;
+  // Filled and empty stars both readable (3:1 or more) on light and dark backgrounds; screen readers hear "4/5".
+  const html = `<span role="img" aria-label="${v}/${max}"><span style="color:#b76e00;letter-spacing:1px;">${'★'.repeat(v)}</span><span style="color:#8a919e;letter-spacing:1px;">${'☆'.repeat(max - v)}</span></span>`;
   return { html, text: `${v}/${max}`, number: v, empty: false };
 }
 

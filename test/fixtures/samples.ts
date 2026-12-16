@@ -15,6 +15,8 @@ import { demoDesign } from '../../playground/demo';
 import { withVersions } from '../../playground/versions';
 import { dealSchema, renderData } from './deal';
 import { renderDataHe } from './deal-he';
+import { STRESS_BLOCKS, stressDesign } from './stress';
+import type { CustomBlockRenderer } from '../../src/render/toMjml';
 
 /** One sentence per language stands in for a translator: long German words, right-to-left Arabic and Hebrew, Japanese without spaces. */
 export const SAMPLE_SENTENCES: Record<string, string> = {
@@ -63,6 +65,8 @@ export interface Sample {
   data: RenderData | null;
   /** The languages to check it in; all sample languages when not set. */
   languages?: string[];
+  /** Renderers for the plugin blocks the sample uses. */
+  customBlocks?: Record<string, CustomBlockRenderer>;
 }
 
 export function samples(): Sample[] {
@@ -83,6 +87,8 @@ export function samples(): Sample[] {
     'All block types in one email'
   );
   out.push({ name: 'every-block', design: every, data: renderData });
+  // The stress test: every block, layout and data feature in one long email.
+  out.push({ name: 'stress-test', design: stressDesign(), data: renderData, customBlocks: STRESS_BLOCKS });
   return [
     ...out.map((s) => ({ ...s, design: withLanguages(s.design) })),
     // The demo written in Hebrew by hand, with Hebrew data: shekels, Hebrew names and a Latin brand name inside Hebrew text.
