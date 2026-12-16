@@ -6,6 +6,8 @@ import { escapeAttr } from './html';
 import { rewriteLinks, rewriteTextLinks, addUtm, type FoundLink, type LinkKind } from './links';
 import { fillTags, fillSubject, type FillTagsOptions } from './tags';
 import { htmlToText } from '../render/text';
+import { setPreheader, setTitle, setLanguage, addEmailMeta } from './document';
+import { nextToken } from './html';
 
 export interface OpenPixelOptions {
   /**
@@ -97,6 +99,18 @@ export interface PrepareOptions extends FillTagsOptions {
   openPixel?: string | ({ url: string } & OpenPixelOptions);
   /** Adds the List-Unsubscribe headers. */
   unsubscribe?: UnsubscribeOptions;
+  /** Inbox preview text, with merge tags filled from `data`. Replaces any preheader already in the HTML. */
+  preheader?: string;
+  /**
+   * The document's <title>. Default: the filled subject, put in only when the
+   * HTML's title is missing or empty. A string sets it; false leaves it alone.
+   */
+  title?: string | false;
+  /** Sets lang (and dir, from the language unless given) on <html> and <body>, e.g. the recipient's language. */
+  lang?: string;
+  dir?: 'ltr' | 'rtl';
+  /** Adds missing doctype, charset, viewport and Apple/iOS meta tags (addEmailMeta). Default false. */
+  addMeta?: boolean;
   /** Your own text part; false for none. Default: made from the final HTML, so it carries the tracked links. */
   text?: string | false;
 }
@@ -114,8 +128,9 @@ export interface PreparedEmail {
 
 /**
  * Every send-time step for one recipient, in the order that keeps them from
- * undoing each other: merge tags (functions included), utm parameters, click
- * tracking, the open pixel, the text part and the unsubscribe headers.
+ * undoing each other: merge tags (functions included), the document's meta
+ * tags, language, title and preheader, utm parameters, click tracking, the
+ * open pixel, the text part and the unsubscribe headers.
  *
  * ```ts
  * const email = prepareEmail(rendered.html, {
@@ -130,6 +145,12 @@ export interface PreparedEmail {
  */
 export function prepareEmail(html: string, opts: PrepareOptions = {}): PreparedEmail {
   let out = opts.data ? fillTags(html, opts.data, opts) : String(html ?? '');
+  const subject = opts.subject != null ? (opts.data ? fillSubject(opts.subject, opts.data, opts) : opts.subject) : undefined;
+  if (opts.addMeta) out = addEmailMeta(out);
+  if (opts.lang) out = setLanguage(out, opts.lang, opts.dir);
+  if (typeof opts.title === 'string') out = setTitle(out, opts.data ? fillSubject(opts.title, opts.data, opts) : opts.title);
+  else if (opts.title !== false && subject && !hasTitle(out)) out = setTitle(out, subject);
+  if (opts.preheader != null) out = setPreheader(out, opts.data ? fillSubject(opts.preheader, opts.data, opts) : opts.preheader);
   const tracked: PreparedEmail['tracked'] = [];
   const track = (link: FoundLink, textPart = false) => {
     const url = opts.utm ? addUtm(link.url, opts.utm) : link.url;
@@ -156,7 +177,7 @@ export function prepareEmail(html: string, opts: PrepareOptions = {}): PreparedE
   return {
     html: out,
     text,
-    subject: opts.subject != null ? (opts.data ? fillSubject(opts.subject, opts.data, opts) : opts.subject) : undefined,
+    subject,
     headers: opts.unsubscribe ? unsubscribeHeaders(opts.unsubscribe) : {},
     tracked,
   };
@@ -170,3 +191,14 @@ function fillTextPart(text: string, opts: PrepareOptions): string {
     .join('\n');
 }
 
+
+/** True when the HTML has a <title> with text in it. */
+function hasTitle(html: string): boolean {
+  for (let tok = nextToken(html, 0); tok; tok = nextToken(html, tok.end)) {
+    if (tok.name?.toLowerCase() === 'title' && !tok.closing) {
+      const end = html.toLowerCase().indexOf('</title', tok.end);
+      return end > tok.end && html.slice(tok.end, end).trim() !== '';
+    }
+  }
+  return false;
+}
