@@ -584,6 +584,7 @@ const de: Record<string, string> = {
   "Select row": "Zeile auswählen",
   "Semi-transparent colours (rgba)": "Halbtransparente Farben (rgba)",
   Separator: "Trennzeichen",
+  "Separator colour": "Farbe des Trennzeichens",
   "Set by your app.": "Von deiner App festgelegt.",
   "Set to English": "Auf Englisch setzen",
   Settings: "Einstellungen",

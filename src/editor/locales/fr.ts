@@ -584,6 +584,7 @@ const fr: Record<string, string> = {
   "Select row": "Sélectionner la ligne",
   "Semi-transparent colours (rgba)": "Couleurs semi-transparentes (rgba)",
   Separator: "Séparateur",
+  "Separator colour": "Couleur du séparateur",
   "Set by your app.": "Défini par votre appli.",
   "Set to English": "Passer en anglais",
   Settings: "Réglages",

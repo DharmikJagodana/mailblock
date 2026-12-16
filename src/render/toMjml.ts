@@ -553,7 +553,7 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
       if (p.layout === 'vertical') return `<mj-text${c}${attr('align', p.align)}${attr('font-size', px(p.fontSize))}>${links.join('<br>')}</mj-text>`;
       // A faded separator: a mixed colour (Outlook for Windows ignores opacity), faded only as far as it stays readable.
       const bg = (b.props as { backgroundColor?: string }).backgroundColor || ctx.body.contentBackgroundColor || '#ffffff';
-      const sepColor = [0.5, 0.4, 0.3, 0.2, 0.1].map((t) => mixHex(color, bg, t)).find((m) => contrastOf(m, bg) >= 3) ?? color;
+      const sepColor = p.separatorColor || ([0.5, 0.4, 0.3, 0.2, 0.1].map((t) => mixHex(color, bg, t)).find((m) => contrastOf(m, bg) >= 3) ?? color);
       const sep = p.separator ? `<span aria-hidden="true" style="color:${escapeHtml(sepColor)};">${escapeHtml(p.separator)}</span>` : '';
       // Outlook for Windows ignores padding on links: there each item and separator sits in its own padded cell.
       const cell = (html: string) => `<!--[if mso]><td style="padding:${escapeHtml(p.itemPadding)};"><![endif]-->${html}<!--[if mso]></td><![endif]-->`;

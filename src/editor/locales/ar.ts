@@ -584,6 +584,7 @@ const ar: Record<string, string> = {
   "Select row": "تحديد الصف",
   "Semi-transparent colours (rgba)": "ألوان شبه شفافة (rgba)",
   Separator: "فاصل",
+  "Separator colour": "لون الفاصل",
   "Set by your app.": "يحدده تطبيقك.",
   "Set to English": "تعيين إلى الإنجليزية",
   Settings: "الإعدادات",

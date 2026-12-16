@@ -357,6 +357,8 @@ export interface MenuProps extends CommonBlockProps {
   fontSize: number;
   color: string;
   separator: string;
+  /** Separator colour; empty = the item colour, faded. */
+  separatorColor?: string;
   layout: 'horizontal' | 'vertical';
   itemPadding: Padding;
 }

@@ -587,6 +587,7 @@ export const EDITOR_MESSAGES: readonly string[] = [
   "Select row",
   "Semi-transparent colours (rgba)",
   "Separator",
+  "Separator colour",
   "Set by your app.",
   "Set to English",
   "Settings",

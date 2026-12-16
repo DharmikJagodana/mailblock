@@ -710,6 +710,11 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           <Field label="Colour">
             <ColorInput value={block.props.color} onChange={(color) => set({ color }, 'c')} />
           </Field>
+          {block.props.separator && block.props.layout !== 'vertical' && (
+            <Field label="Separator colour">
+              <ColorInput value={block.props.separatorColor ?? ''} onChange={(separatorColor) => set({ separatorColor }, 'sc')} />
+            </Field>
+          )}
           <Field label="Size">
             <NumberInput value={block.props.fontSize} min={8} max={32} unit="px" onChange={(fontSize) => set({ fontSize }, 'fs')} />
           </Field>

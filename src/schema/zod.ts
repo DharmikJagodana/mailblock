@@ -184,6 +184,7 @@ export const BlockPropsSchemas = {
       fontSize: tok(z.number()),
       color,
       separator: z.string(),
+      separatorColor: color.optional(),
       layout: z.enum(['horizontal', 'vertical']),
       itemPadding: padding,
     })

@@ -183,7 +183,8 @@ function convertContent(c: any, warn: (m: string) => void, fallbackHtml?: (id: s
           buttonColor: colors.backgroundColor ?? '#0a66c2',
           textColor: colors.color ?? '#ffffff',
           fontSize: num(v.fontSize, 14),
-          fontWeight: num(v.fontWeight, 600),
+          // Unlayer leaves the weight out for a regular-weight button.
+          fontWeight: num(v.fontWeight, 400),
           innerPadding: v.padding ?? '10px 20px',
           borderRadius: num(v.borderRadius, 4),
           fullWidth: v.size?.autoWidth === false && String(v.size?.width ?? '') === '100%',
@@ -238,6 +239,8 @@ function convertContent(c: any, warn: (m: string) => void, fallbackHtml?: (id: s
           fontSize: num(v.fontSize, 14),
           color: v.linkColor ?? v.textColor ?? '',
           separator: v.separator ?? '',
+          // Unlayer draws separators in the text colour and links in the link colour.
+          ...(v.separator && v.textColor && v.linkColor && v.textColor !== v.linkColor ? { separatorColor: v.textColor } : {}),
           layout: v.layout === 'vertical' ? 'vertical' : 'horizontal',
           itemPadding: v.padding ?? '5px 15px',
         },
