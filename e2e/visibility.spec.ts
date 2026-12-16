@@ -40,7 +40,11 @@ test.describe('phone-only and desktop-only content', () => {
   ] as const) {
     test(`${name} shows the ${expected} version`, async ({ page }) => {
       let { html } = await renderEmail(design, {});
-      if (stripStyle) html = html.replace(/<style[\s\S]*?<\/style>/gi, '');
+      // Drop every <style> element, as those apps do (repeated until none is left).
+      for (let prev = ''; stripStyle && prev !== html; ) {
+        prev = html;
+        html = html.replace(/<style[\s\S]*?<\/style>/gi, '');
+      }
       await page.route('**/*', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PIXEL }));
       await page.setViewportSize({ width, height: 900 });
       await page.setContent(html, { waitUntil: 'load' });
