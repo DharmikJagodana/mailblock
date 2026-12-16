@@ -903,6 +903,18 @@ const fr: Record<string, string> = {
   "{where} in {language}": "{where} en {language}",
   "{where} › {block}": "{where} › {block}",
   "{{count}} is the number not shown": "{{count}} est le nombre non affiché",
+  "(no subject)": "(sans objet)",
+  "Desktop inbox": "Boîte de réception sur ordinateur",
+  "Inbox preview": "Aperçu dans la boîte de réception",
+  "Inboxes cut the subject at about 60 characters on desktop and about 35 on phones. Put what matters first.": "Les boîtes de réception coupent l’objet vers 60 caractères sur ordinateur et vers 35 sur téléphone. Placez l’essentiel au début.",
+  "Open large editor": "Ouvrir le grand éditeur",
+  "Open large editor ({keys})": "Ouvrir le grand éditeur ({keys})",
+  "Phone inbox": "Boîte de réception sur téléphone",
+  "Sender": "Expéditeur",
+  "Subject and preheader": "Objet et texte d’aperçu",
+  "The first text of the email": "Le premier texte de l’e-mail",
+  "Type {{ or use the merge tag button to add one.": "Tapez {{ ou utilisez le bouton des balises de fusion pour en ajouter une.",
+  "{n} over the {max} that most inboxes show": "{n} de plus que les {max} affichés par la plupart des boîtes",
 };
 
 export default fr;

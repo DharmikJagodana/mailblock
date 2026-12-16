@@ -78,4 +78,29 @@ test.describe('editing', () => {
     await expect(frame.locator('body')).toContainText('Ihr Angebot ist fertig', { timeout: 15_000 });
     await expect(frame.locator('html')).toHaveAttribute('lang', 'de');
   });
+  test('subject wraps, counts, and opens a large editor with an inbox preview', async ({ page }) => {
+    await openEditor(page);
+    await selectBody(page);
+    const field = page.locator('.mb-inspector [data-mb-field="Subject"]');
+    const text = field.locator('[contenteditable=true]');
+    await expect(field.locator('.mb-tagfield-count')).toHaveText(/\d+ \/ 60/);
+    // The sample subject ends with a merge tag: End then typing still adds text after it.
+    await text.click({ position: { x: 12, y: 12 } });
+    await page.keyboard.press('End');
+    await page.keyboard.type(', with enough extra words to run past what an inbox shows');
+    await expect(field.locator('.mb-tagfield-count')).toContainText('over the 60');
+    await expect(text).toHaveClass(/is-wrap/);
+    await page.keyboard.press('Control+Shift+E');
+    const dialog = page.getByRole('dialog', { name: 'Subject and preheader' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.mb-inbox-row.is-phone')).toContainText('with enough extra words');
+    await expect(dialog.locator('[data-mb-field="Subject"] [contenteditable=true]')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(text).toBeFocused();
+    await field.getByRole('button', { name: 'Open large editor' }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await expect(dialog).toBeHidden();
+  });
 });

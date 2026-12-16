@@ -903,6 +903,18 @@ const he: Record<string, string> = {
   "{where} in {language}": "{where} ({language})",
   "{where} › {block}": "{where} › {block}",
   "{{count}} is the number not shown": "{{count}} הוא המספר שלא מוצג",
+  "(no subject)": "(ללא נושא)",
+  "Desktop inbox": "תיבת דואר נכנס במחשב",
+  "Inbox preview": "תצוגה מקדימה בתיבת הדואר",
+  "Inboxes cut the subject at about 60 characters on desktop and about 35 on phones. Put what matters first.": "תיבות דואר חותכות את הנושא אחרי כ-60 תווים במחשב וכ-35 בטלפון. שימו את החשוב בהתחלה.",
+  "Open large editor": "פתיחת עורך גדול",
+  "Open large editor ({keys})": "פתיחת עורך גדול ({keys})",
+  "Phone inbox": "תיבת דואר נכנס בטלפון",
+  "Sender": "השולח",
+  "Subject and preheader": "נושא וטקסט תצוגה מקדימה",
+  "The first text of the email": "הטקסט הראשון במייל",
+  "Type {{ or use the merge tag button to add one.": "הקלידו {{ או השתמשו בכפתור תגי המיזוג כדי להוסיף אחד.",
+  "{n} over the {max} that most inboxes show": "{n} מעבר ל-{max} שרוב תיבות הדואר מציגות",
 };
 
 export default he;

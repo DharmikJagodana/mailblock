@@ -903,6 +903,18 @@ const de: Record<string, string> = {
   "{where} in {language}": "{where} auf {language}",
   "{where} › {block}": "{where} › {block}",
   "{{count}} is the number not shown": "{{count}} ist die nicht angezeigte Zahl",
+  "(no subject)": "(kein Betreff)",
+  "Desktop inbox": "Posteingang am Computer",
+  "Inbox preview": "Vorschau im Posteingang",
+  "Inboxes cut the subject at about 60 characters on desktop and about 35 on phones. Put what matters first.": "Posteingänge kürzen den Betreff am Computer nach etwa 60 Zeichen und auf Handys nach etwa 35. Stellen Sie das Wichtigste an den Anfang.",
+  "Open large editor": "Großen Editor öffnen",
+  "Open large editor ({keys})": "Großen Editor öffnen ({keys})",
+  "Phone inbox": "Posteingang auf dem Handy",
+  "Sender": "Absender",
+  "Subject and preheader": "Betreff und Vorschautext",
+  "The first text of the email": "Der erste Text der E-Mail",
+  "Type {{ or use the merge tag button to add one.": "Tippen Sie {{ oder nutzen Sie die Merge-Tag-Schaltfläche, um eines einzufügen.",
+  "{n} over the {max} that most inboxes show": "{n} mehr als die {max}, die die meisten Posteingänge zeigen",
 };
 
 export default de;

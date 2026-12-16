@@ -90,6 +90,37 @@ const config = {
 | `sidebar: { tabs, defaultTab }` | Picks and orders the tabs: `blocks`, `rows`, `layers`. |
 | `inspector: false` | Hides the right panel. Your app can still change the design through the ref and the functional API. |
 | `inspector: { hiddenSections }` | Hides inspector sections by their English title, e.g. `'Visibility'`, `'Spacing'`, `'Theme style'`. |
+| `inspector: { fields }` | Sets how each field looks, by its English label. See [Field options](#field-options). |
+
+## Field options
+
+`inspector.fields` changes single fields without replacing the inspector. Name a field by its English label, the same name it shows in an English editor. Anything you leave out keeps the built-in default.
+
+```ts
+config={{
+  inspector: {
+    fields: {
+      Subject: { maxChars: 50 },             // count against 50, not 60
+      Preheader: { rows: 3 },                // show three lines before scrolling
+      'Alt text': { expandable: false },     // no large editor
+      'Text direction': { hidden: true },    // hide one field
+      Language: { label: 'Locale', hint: false },
+    },
+  },
+}}
+```
+
+| Option | What it does |
+| --- | --- |
+| `hidden` | Hides the field. |
+| `label` | Shows another label (English, translated like the rest of the editor). |
+| `hint` | Replaces the hint under the field, or `false` for none. |
+| `rows` | Lines a one-line text field shows before it scrolls. Above 1 the text wraps; the value stays one line. |
+| `expandable` | Offers a large editor: the expand button, or Ctrl/Cmd+Shift+E in the field. |
+| `maxChars` | A recommended length. The field counts characters and says when it is over. Merge tags count as their sample value, or their label. |
+| `preview: 'inbox'` | The large editor shows subject and preheader together with a desktop and phone inbox preview. |
+
+Built in: `Subject` (2 rows, 60 characters, inbox preview), `Preheader` (2 rows, 100 characters, inbox preview) and `Alt text` (2 rows, large editor). `rows`, `expandable` and `maxChars` apply to text fields that take merge tags; `hidden`, `label` and `hint` apply to every field. `DEFAULT_FIELDS` exports the defaults.
 
 ## Slots
 

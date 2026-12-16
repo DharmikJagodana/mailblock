@@ -903,6 +903,18 @@ const ar: Record<string, string> = {
   "{where} in {language}": "{where} بـ{language}",
   "{where} › {block}": "{where} › {block}",
   "{{count}} is the number not shown": "{{count}} هو عدد العناصر غير المعروضة",
+  "(no subject)": "(بدون موضوع)",
+  "Desktop inbox": "صندوق الوارد على الكمبيوتر",
+  "Inbox preview": "معاينة صندوق الوارد",
+  "Inboxes cut the subject at about 60 characters on desktop and about 35 on phones. Put what matters first.": "تقطع صناديق الوارد الموضوع عند نحو 60 حرفًا على الكمبيوتر ونحو 35 على الهاتف. ضع الأهم في البداية.",
+  "Open large editor": "فتح المحرر الكبير",
+  "Open large editor ({keys})": "فتح المحرر الكبير ({keys})",
+  "Phone inbox": "صندوق الوارد على الهاتف",
+  "Sender": "المرسل",
+  "Subject and preheader": "الموضوع ونص المعاينة",
+  "The first text of the email": "أول نص في الرسالة",
+  "Type {{ or use the merge tag button to add one.": "اكتب {{ أو استخدم زر وسوم الدمج لإضافة وسم.",
+  "{n} over the {max} that most inboxes show": "{n} أكثر من الـ{max} التي تعرضها معظم صناديق الوارد",
 };
 
 export default ar;

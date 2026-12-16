@@ -903,6 +903,18 @@ const es: Record<string, string> = {
   "{where} in {language}": "{where} en {language}",
   "{where} › {block}": "{where} › {block}",
   "{{count}} is the number not shown": "{{count}} es el número que no se muestra",
+  "(no subject)": "(sin asunto)",
+  "Desktop inbox": "Bandeja de entrada en el ordenador",
+  "Inbox preview": "Vista previa en la bandeja de entrada",
+  "Inboxes cut the subject at about 60 characters on desktop and about 35 on phones. Put what matters first.": "Las bandejas de entrada cortan el asunto a unos 60 caracteres en el ordenador y a unos 35 en el móvil. Pon lo importante al principio.",
+  "Open large editor": "Abrir el editor grande",
+  "Open large editor ({keys})": "Abrir el editor grande ({keys})",
+  "Phone inbox": "Bandeja de entrada en el móvil",
+  "Sender": "Remitente",
+  "Subject and preheader": "Asunto y texto de vista previa",
+  "The first text of the email": "El primer texto del correo",
+  "Type {{ or use the merge tag button to add one.": "Escribe {{ o usa el botón de etiquetas de combinación para añadir una.",
+  "{n} over the {max} that most inboxes show": "{n} más de los {max} que muestran la mayoría de bandejas",
 };
 
 export default es;

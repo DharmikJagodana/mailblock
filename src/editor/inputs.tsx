@@ -4,12 +4,14 @@
  */
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EditorContext, type MergeTag } from './context';
-import { useT, useUiLocale, type Translate } from './config';
+import { useIcon, useT, useUiLocale, type Translate } from './config';
 import { displayNames, languageCodes, languageName, localeCodes, localeName } from './langCodes';
 import { timeZones, validLocale } from '../data/dates';
 import { mergeTagRe, parseFilters, stringifyFilters, type TagFilter } from '../data/filters';
 import { filtersLabel, kindOfType, TagFormatPanel } from './formats';
-import { FieldLabelContext } from './controls';
+import { Field, FieldLabelContext } from './controls';
+import { InFieldDialogContext, useCurrentField, visibleLength } from './fields';
+import { FieldDialog, InboxEditor, useTagText } from './FieldDialog';
 
 
 /* ------------------------------------------------------------------ */
@@ -152,6 +154,10 @@ function paint(el: HTMLElement, value: string, labels: Map<string, string>, t: T
     last = m.index! + m[0].length;
   }
   if (last < value.length) el.append(value.slice(last));
+  // A caret can't sit before or after a chip at the very edge of the field, so End or Home
+  // and typing would go nowhere. An empty-looking character gives it a place; read() drops it.
+  if (editable && el.lastChild instanceof HTMLElement) el.append('\u200b');
+  if (editable && el.firstChild instanceof HTMLElement) el.prepend('\u200b');
 }
 
 function read(el: HTMLElement, multiline: boolean): string {
@@ -199,6 +205,9 @@ export function MergeTagInput({
   ariaLabel,
   tags: given,
   lang,
+  rows: rowsProp,
+  maxChars: maxProp,
+  expandable: expandProp,
 }: {
   value: string;
   onChange?: (v: string) => void;
@@ -209,10 +218,21 @@ export function MergeTagInput({
   /** Defaults to the editor's merge tags. */
   tags?: MergeTag[];
   lang?: string;
+  /** Lines shown before scrolling; above 1 a one-line value wraps. Default: the field's options. */
+  rows?: number;
+  /** Recommended length; shows a character count. Default: the field's options. */
+  maxChars?: number;
+  /** Offer the large editor. Default: the field's options. */
+  expandable?: boolean;
 }) {
   const t = useT();
+  const icon = useIcon();
   const ctx = React.useContext(EditorContext);
   const fieldLabel = React.useContext(FieldLabelContext);
+  const field = useCurrentField();
+  const inDialog = React.useContext(InFieldDialogContext);
+  const tagText = useTagText();
+  const [expanded, setExpanded] = useState(false);
   const tags = given ?? ctx?.mergeTags ?? [];
   const labels = useMemo(() => new Map(tags.map((m) => [m.value, m.label])), [tags]);
   const ref = useRef<HTMLDivElement>(null);
@@ -221,6 +241,11 @@ export function MergeTagInput({
   const [menu, setMenu] = useState<null | { mode: 'button' } | { mode: 'typed'; query: string }>(null);
   const editable = !!onChange && !readOnly;
   const str = value ?? '';
+  const rows = rowsProp ?? (inDialog ? Math.max(3, field?.rows ?? 1) : field?.rows) ?? 1;
+  const wrap = !multiline && rows > 1;
+  const maxChars = maxProp ?? field?.maxChars;
+  const canExpand = editable && !inDialog && (expandProp ?? field?.expandable ?? false);
+  const count = maxChars ? visibleLength(str, tagText) : 0;
 
   // Repaint only when the value changed from outside, so the caret stays put while typing.
   useLayoutEffect(() => {
@@ -318,10 +343,10 @@ export function MergeTagInput({
   const typedLen = menu?.mode === 'typed' ? (/\{\{\s*[\w.\-]*$/.exec(ref.current ? textBeforeCaret(ref.current) : '')?.[0].length ?? 0) : 0;
 
   return (
-    <div className={`mb-tagfield-wrap${multiline ? ' is-multiline' : ''}`}>
+    <div className={`mb-tagfield-wrap${multiline ? ' is-multiline' : ''}${canExpand ? ' has-expand' : ''}`} style={wrap ? ({ '--mb-field-rows': rows } as React.CSSProperties) : undefined}>
       <div
         ref={ref}
-        className={`mb-input mb-tagfield${multiline ? ' is-multiline' : ''}${readOnly || !onChange ? ' is-readonly' : ''}`}
+        className={`mb-input mb-tagfield${multiline ? ' is-multiline' : ''}${wrap ? ' is-wrap' : ''}${readOnly || !onChange ? ' is-readonly' : ''}`}
         contentEditable={editable}
         suppressContentEditableWarning
         role="textbox"
@@ -341,7 +366,7 @@ export function MergeTagInput({
           // Turn hand-typed {{tags}} into chips once the field is left.
           if (ref.current) paint(ref.current, last.current ?? str, labels, t, editable);
           // Show the start of a long value again, not wherever the caret left it.
-          if (ref.current && !multiline) ref.current.scrollLeft = 0;
+          if (ref.current && !multiline) (ref.current.scrollLeft = 0), (ref.current.scrollTop = 0);
           setTimeout(() => setMenu((m) => (m?.mode === 'typed' ? null : m)), 0);
         }}
         onKeyUp={saveRange}
@@ -357,6 +382,12 @@ export function MergeTagInput({
         }}
         onKeyDown={(e) => {
           e.stopPropagation();
+          if (canExpand && e.shiftKey && (e.ctrlKey || e.metaKey) && e.code === 'KeyE') {
+            e.preventDefault();
+            emit();
+            setExpanded(true);
+            return;
+          }
           if (menu?.mode === 'typed' && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key)) return;
           if (e.key === 'Enter' && !multiline) e.preventDefault();
           else if (e.key === 'Enter' && multiline) {
@@ -370,7 +401,22 @@ export function MergeTagInput({
           document.execCommand('insertText', false, multiline ? text : text.replace(/\s*\n+\s*/g, ' '));
         }}
       />
-      {editable && tags.length > 0 && (
+      {editable && (tags.length > 0 || canExpand) && (
+        <div className="mb-tagfield-actions">
+          {canExpand && (
+            <button
+              type="button"
+              className="mb-tagfield-expand"
+              title={t('Open large editor ({keys})', { keys: 'Ctrl+Shift+E' })}
+              aria-label={t('Open large editor')}
+              aria-haspopup="dialog"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => (emit(), setExpanded(true))}
+            >
+              {icon('fullscreen')}
+            </button>
+          )}
+          {tags.length > 0 && (
         <button
           type="button"
           className="mb-tagfield-btn"
@@ -383,6 +429,30 @@ export function MergeTagInput({
         >
           {'{ }'}
         </button>
+          )}
+        </div>
+      )}
+      {maxChars ? (
+        <span className={`mb-tagfield-count${count > maxChars ? ' is-over' : ''}`} aria-live="polite">
+          {count > maxChars ? t('{n} over the {max} that most inboxes show', { n: count - maxChars, max: maxChars }) : `${count} / ${maxChars}`}
+        </span>
+      ) : null}
+      {expanded && (
+        <FieldDialog
+          title={field?.preview === 'inbox' ? 'Subject and preheader' : (field?.label ?? field?.name ?? 'Text')}
+          anchor={ref.current}
+          initial={field?.name ? `[data-mb-field="${field.name}"] [contenteditable=true]` : '[contenteditable=true]'}
+          className={field?.preview === 'inbox' ? 'is-inbox' : undefined}
+          onClose={() => (setExpanded(false), setTimeout(() => ref.current?.focus(), 0))}
+        >
+          {field?.preview === 'inbox' ? (
+            <InboxEditor />
+          ) : (
+            <Field label={field?.name ?? 'Text'}>
+              <MergeTagInput value={str} onChange={onChange} placeholder={placeholder} multiline={multiline} tags={given} lang={lang} rows={Math.max(6, rows)} maxChars={maxChars} />
+            </Field>
+          )}
+        </FieldDialog>
       )}
       {formatAt && (
         <>
