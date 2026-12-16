@@ -24,6 +24,7 @@ import type {
   Block,
   BodyProps,
   Border,
+  ButtonProps,
   Column,
   EmailDesign,
   FieldProps,
@@ -135,6 +136,8 @@ interface Ctx {
   scope: Scope | null;
   opts: ToMjmlOptions;
   warnings: string[];
+  /** Inner width in px of the column being rendered (for Outlook's fixed-size VML buttons). */
+  colPx?: number;
 }
 
 const localData = (data: RenderData, body: EmailDesign['body']) => withEmailFormats(withRecipient(data, null), body);
@@ -263,6 +266,23 @@ const rgbOf = (c: string): [number, number, number] | null => {
 };
 
 /** A light colour (a pale card or band) that dark mode should darken. */
+/** WCAG contrast ratio of two hex colours; 21 when either can't be read, so nothing is faded by mistake. */
+function contrastOf(a: string, b: string): number {
+  const lum = (c: string) => {
+    const rgb = rgbOf(c);
+    if (!rgb) return null;
+    const [r, g, bl] = rgb.map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const x = lum(a);
+  const y = lum(b);
+  if (x === null || y === null) return 21;
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
 function isLightColor(c: string): boolean {
   const rgb = rgbOf(c);
   if (!rgb) return false;
@@ -352,8 +372,9 @@ function renderRow(row: Row, ctx: Ctx, scope: Scope | null): string {
 function renderRowOnce(row: Row, ctx: Ctx, scope: Scope | null): string {
   const p = row.props;
   const sum = row.cells.reduce((a, b) => a + b, 0) || 1;
+  const rowInner = ctx.body.width - padSides(p.padding)[1] - padSides(p.padding)[3];
   const cols = row.columns
-    .map((c, i) => renderColumn(c, (row.cells[i] / sum) * 100, ctx, scope))
+    .map((c, i) => renderColumn(c, (row.cells[i] / sum) * 100, ctx, scope, rowInner))
     .join('\n');
   const inner = p.stackOnMobile === false ? `<mj-group>${cols}</mj-group>` : cols;
   // A row with its own light colour (a card, a footer band) gets a raised dark surface in dark mode, so its light text stays readable.
@@ -376,8 +397,10 @@ ${inner}
   return notInOutlook(section, row.hideOn);
 }
 
-function renderColumn(col: Column, widthPct: number, ctx: Ctx, scope: Scope | null): string {
+function renderColumn(col: Column, widthPct: number, ctx: Ctx, scope: Scope | null, rowInner = ctx.body.width): string {
   const p = col.props;
+  const pad = padSides(p.padding);
+  ctx.colPx = Math.max(40, (rowInner * widthPct) / 100 - pad[1] - pad[3] - 2 * (p.border?.width ?? 0));
   const blocks = col.blocks.map((b) => renderBlock(b, ctx, scope)).join('\n');
   return `<mj-column width="${+widthPct.toFixed(4)}%"${attr('background-color', p.backgroundColor)}${attr(
     'padding',
@@ -467,7 +490,8 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
     case 'button': {
       const p = b.props;
       const label = escapeHtml(rText(p.text, scope));
-      return `<mj-button${c}${attr('href', resolveUrl(p.href, scope) || '#')}${attr('background-color', p.buttonColor)}${attr(
+      const link = resolveUrl(p.href, scope) || '#';
+      const mjButton = `<mj-button${c}${attr('href', link)}${attr('background-color', p.buttonColor)}${attr(
         'color',
         p.textColor
       )}${attr('font-size', px(p.fontSize))}${attr('font-weight', String(p.fontWeight))}${attr(
@@ -476,6 +500,11 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
       )}${attr('border-radius', px(p.borderRadius))}${attr('align', p.align)}${attr('border', borderCss(p.border) || 'none')}${
         p.fullWidth ? ' width="100%"' : ''
       }>${label}</mj-button>`;
+      // Phone-only buttons are left out of Outlook already (renderBlock wraps them).
+      if (b.hideOn === 'desktop') return mjButton;
+      // Classic Outlook: a VML rounded rectangle, so corners stay round and the whole button is a link.
+      // Everyone else gets the normal button.
+      return `<mj-raw><!--[if !mso]><!--></mj-raw>${mjButton}<mj-raw><!--<![endif]--></mj-raw><mj-raw>${vmlButton(p, label, link, ctx)}</mj-raw>`;
     }
     case 'divider': {
       const p = b.props;
@@ -521,10 +550,16 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
             rText(it.text, scope)
           )}</a>`
       );
-      const sep = p.separator ? `<span style="color:${escapeHtml(color)};opacity:.5;">${escapeHtml(p.separator)}</span>` : '';
-      // Outlook for Windows ignores padding on links, so it gets spaces between them instead.
-      const gap = msoSpaces(p.itemPadding, p.fontSize);
-      const html = p.layout === 'vertical' ? links.join('<br>') : links.join(gap ? `${gap}${sep}${gap}` : sep);
+      if (p.layout === 'vertical') return `<mj-text${c}${attr('align', p.align)}${attr('font-size', px(p.fontSize))}>${links.join('<br>')}</mj-text>`;
+      // A faded separator: a mixed colour (Outlook for Windows ignores opacity), faded only as far as it stays readable.
+      const bg = (b.props as { backgroundColor?: string }).backgroundColor || ctx.body.contentBackgroundColor || '#ffffff';
+      const sepColor = [0.5, 0.4, 0.3, 0.2, 0.1].map((t) => mixHex(color, bg, t)).find((m) => contrastOf(m, bg) >= 3) ?? color;
+      const sep = p.separator ? `<span aria-hidden="true" style="color:${escapeHtml(sepColor)};">${escapeHtml(p.separator)}</span>` : '';
+      // Outlook for Windows ignores padding on links: there each item and separator sits in its own padded cell.
+      const cell = (html: string) => `<!--[if mso]><td style="padding:${escapeHtml(p.itemPadding)};"><![endif]-->${html}<!--[if mso]></td><![endif]-->`;
+      const parts = links.flatMap((l, i) => (i && sep ? [`<!--[if mso]><td style="padding:0;"><![endif]-->${sep}<!--[if mso]></td><![endif]-->`, cell(l)] : [cell(l)]));
+      const align = p.align === 'right' ? 'right' : p.align === 'left' ? 'left' : 'center';
+      const html = `<!--[if mso]><table role="presentation" border="0" cellpadding="0" cellspacing="0" align="${align}"><tr><![endif]-->${parts.join('')}<!--[if mso]></tr></table><![endif]-->`;
       return `<mj-text${c}${attr('align', p.align)}${attr('font-size', px(p.fontSize))}>${html}</mj-text>`;
     }
     case 'video': {
@@ -582,12 +617,48 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
   }
 }
 
-/** Non-breaking spaces, shown only in Outlook for Windows, about as wide as the horizontal padding around a menu link. */
-function msoSpaces(padding: string, fontSize: number): string {
-  const parts = String(padding || '').trim().split(/\s+/).map((v) => parseFloat(v) || 0);
-  const side = parts.length === 1 ? parts[0] : parts.length === 4 ? (parts[1] + parts[3]) / 2 : parts[1] ?? 0;
-  const n = Math.round(side / Math.max(1, fontSize * 0.28));
-  return n > 0 ? `<!--[if mso]>${'&nbsp;'.repeat(Math.min(n, 12))}<![endif]-->` : '';
+/** [top, right, bottom, left] in px of a CSS padding shorthand. */
+function padSides(padding: string | undefined | null): [number, number, number, number] {
+  const v = String(padding || '').trim().split(/\s+/).map((x) => parseFloat(x) || 0);
+  if (!v.length) return [0, 0, 0, 0];
+  const [t, r = t, b = t, l = r] = v;
+  return [t, r, b, l];
+}
+
+/** Rough width in px of text in a sans-serif font: Outlook's VML needs a fixed size, so this errs a little wide. */
+export function textWidth(text: string, fontSize: number, fontWeight = 400, fontFamily = ''): number {
+  // Verdana and Tahoma run about 15% wider than Arial, Georgia and Trebuchet about 5%.
+  const wide = /verdana|tahoma/i.test(fontFamily) ? 1.15 : /georgia|trebuchet/i.test(fontFamily) ? 1.05 : 1;
+  let em = 0;
+  for (const ch of text) {
+    if (/[ilj.,:;'!|\s]/.test(ch)) em += 0.3;
+    else if (/[mwMW@]/.test(ch)) em += 0.86;
+    else if (/[A-Z0-9]/.test(ch)) em += 0.68;
+    else if (/[\u0590-\u06FF]/.test(ch)) em += 0.55;
+    else if (/[\u3000-\u9FFF\uAC00-\uD7AF]/.test(ch)) em += 1;
+    else em += 0.52;
+  }
+  return Math.ceil(em * fontSize * wide * (fontWeight >= 600 ? 1.08 : 1)) + 4;
+}
+
+/** The button again for classic Outlook, as VML: rounded, filled, and a link from edge to edge. */
+function vmlButton(p: ButtonProps, label: string, href: string, ctx: Ctx): string {
+  const [pt, pr, pb, pl] = padSides(p.innerPadding);
+  const borderW = p.border?.width ?? 0;
+  const block = padSides((p as { padding?: string }).padding ?? '10px');
+  const avail = Math.max(40, Math.floor((ctx.colPx ?? ctx.body.width) - block[1] - block[3]));
+  // Unescaped only to measure it; &amp; goes last so "&amp;lt;" stays "&lt;".
+  const plain = label.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const width = p.fullWidth ? avail : Math.min(avail, textWidth(plain, p.fontSize, p.fontWeight, (ctx.body.fontFamily.split(',')[0] || '')) + pl + pr + 2 * borderW);
+  const height = Math.round(p.fontSize * 1.2 + pt + pb + 2 * borderW);
+  const arc = Math.min(50, Math.round(((p.borderRadius || 0) / height) * 100));
+  const stroke = borderW ? `strokecolor="${escapeHtml(p.border!.color)}" strokeweight="${borderW}px"` : 'stroke="f"';
+  const align = p.align === 'left' ? 'left' : p.align === 'right' ? 'right' : 'center';
+  const bg = (p as { backgroundColor?: string }).backgroundColor;
+  const font = escapeHtml(ctx.body.fontFamily);
+  return `<!--[if mso]><tr><td align="${align}"${bg ? ` bgcolor="${escapeHtml(bg)}"` : ''} style="padding:${block.map((n) => `${n}px`).join(' ')};">` +
+    `<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${escapeHtml(href)}" style="height:${height}px;v-text-anchor:middle;width:${width}px;" arcsize="${arc}%" ${stroke} fillcolor="${escapeHtml(p.buttonColor)}">` +
+    `<w:anchorlock/><center style="color:${escapeHtml(p.textColor)};font-family:${font};font-size:${p.fontSize}px;font-weight:${p.fontWeight >= 600 ? 'bold' : 'normal'};">${label}</center></v:roundrect></td></tr><![endif]-->`;
 }
 
 /** What screen readers say for each social icon (brand names stay as they are in every language). */
