@@ -85,6 +85,39 @@ describe('unlayer importer', () => {
     expect(html).not.toMatch(/>[^<]*target="_blank"/);
   });
 
+  it('keeps the menu separator colour and a regular-weight button, like Unlayer', async () => {
+    const unlayer = {
+      schemaVersion: 16,
+      body: {
+        values: { contentWidth: '600px' },
+        rows: [
+          {
+            cells: [1],
+            values: {},
+            columns: [
+              {
+                values: {},
+                contents: [
+                  { type: 'menu', values: { menu: { items: [{ text: 'Blog', link: { name: 'web', values: { href: 'https://x.test/b' } } }, { text: 'Help', link: { name: 'web', values: { href: 'https://x.test/h' } } }] }, textColor: '#6B7280', linkColor: '#4f46e5', separator: '|', layout: 'horizontal' } },
+                  { type: 'button', values: { text: '<span>Go</span>', href: { name: 'web', values: { href: 'https://x.test' } }, buttonColors: { color: '#FFFFFF', backgroundColor: '#4f46e5' } } },
+                  { type: 'button', values: { text: 'Bold', fontWeight: 700, href: { name: 'web', values: { href: 'https://x.test' } } } },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const { design } = importUnlayerDesign(unlayer);
+    const [menu, plain, bold] = design.rows[0].columns[0].blocks;
+    expect(menu.type === 'menu' && menu.props.separatorColor).toBe('#6B7280');
+    expect(plain.type === 'button' && plain.props.fontWeight).toBe(400);
+    expect(bold.type === 'button' && bold.props.fontWeight).toBe(700);
+    const { html } = await renderEmail(design);
+    expect(html).toContain('<span aria-hidden="true" style="color:#6B7280;">|</span>');
+    expect(html).toMatch(/font-weight:400;[^"]*"[^>]*>\s*Go\s*</);
+  });
+
   it('sizes a fixed-width image as a share of its column, like Unlayer', () => {
     const { design } = importUnlayerDesign(unlayerBase as any);
     const logo = design.rows[0].columns[0].blocks[0];

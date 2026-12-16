@@ -584,6 +584,7 @@ const he: Record<string, string> = {
   "Select row": "בחירת שורה",
   "Semi-transparent colours (rgba)": "צבעים שקופים למחצה (rgba)",
   Separator: "מפריד",
+  "Separator colour": "צבע המפריד",
   "Set by your app.": "מוגדר על ידי האפליקציה שלכם.",
   "Set to English": "הגדרה לאנגלית",
   Settings: "הגדרות",
