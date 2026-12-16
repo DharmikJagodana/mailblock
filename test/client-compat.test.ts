@@ -96,6 +96,33 @@ describe('every block in every email client', () => {
     expect(r.html.indexOf('Phones only')).toBeGreaterThan(at);
   });
 
+  it('desktop-only content is hidden inline for apps that drop <style>, and shown again by the stylesheet', async () => {
+    const desk = (s: string) => ({ ...createBlock('text', { html: `<p>${s}</p>` }), hideOn: 'mobile' }) as Block;
+    const row = (s: string, props: Record<string, unknown> = {}) => {
+      const r = { ...createRow([1], [[createBlock('text', { html: `<p>${s}</p>` })]]), hideOn: 'mobile' as const };
+      Object.assign(r.props, props);
+      return r;
+    };
+    const d = createDesign([
+      createRow([1], [[SAMPLES.text, desk('Desk block')]]),
+      row('Desk row'),
+      row('Desk full', { fullWidth: true }),
+      row('Desk band', { backgroundColor: '#ffeecc' }),
+    ]);
+    const { html } = await renderEmail(d, {});
+    expect(html).toMatch(/\.eb-dk\s*\{\s*max-height:\s*none\s*!important;?\s*\}/);
+    for (const s of ['Desk block', 'Desk row', 'Desk full', 'Desk band']) {
+      // Some element around the text carries eb-dk with max-height:0 inline.
+      const at = html.indexOf(s);
+      const before = html.slice(0, at);
+      const opener = before.lastIndexOf('max-height:0;overflow:hidden;');
+      expect(opener, s).toBeGreaterThan(0);
+      expect(before.slice(before.lastIndexOf('<', opener), opener), s).toMatch(/class="[^"]*\beb-dk\b/);
+    }
+    // Cells of a table hidden on phones are left alone: they are columns, not content.
+    expect(html).not.toMatch(/<(td|table)\b[^>]*style="max-height:0/);
+  });
+
   it('headings carry their own font and colour', async () => {
     const html = await render([createBlock('heading', { html: 'Hi', level: 1, color: '#123456' })]);
     expect(html).toMatch(/<h1 style="margin:0;font-family:Arial, Helvetica, sans-serif;[^"]*color:#123456;">Hi<\/h1>/);

@@ -185,6 +185,7 @@ export function toMjml(design: EmailDesign, opts: ToMjmlOptions = {}): ToMjmlRes
       h1, h2, h3, h4 { margin: 0; }
       a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font-size: inherit !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
       .eb-hide-desktop { display: none; mso-hide: all; max-height: 0; overflow: hidden; }
+      .eb-dk { max-height: none !important; }
       @media only screen and (max-width: 480px) {
         .eb-hide-mobile { display: none !important; max-height: 0 !important; overflow: hidden !important; }
         .eb-hide-desktop { display: block !important; max-height: none !important; overflow: visible !important; }
@@ -290,7 +291,8 @@ function surfaceClass(surface: string | null | undefined): string {
 }
 
 function hideClass(hideOn: string | null | undefined): string {
-  return hideOn === 'mobile' ? 'eb-hide-mobile' : hideOn === 'desktop' ? 'eb-hide-desktop' : '';
+  // eb-dk marks desktop-only content; finalizeHtml also hides it with inline styles for apps that drop <style>.
+  return hideOn === 'mobile' ? 'eb-hide-mobile eb-dk' : hideOn === 'desktop' ? 'eb-hide-desktop' : '';
 }
 
 function renderRun(run: RowRun, ctx: Ctx): string {
