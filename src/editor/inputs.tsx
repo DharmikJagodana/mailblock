@@ -331,6 +331,8 @@ export function MergeTagInput({
         aria-readonly={!editable}
         data-placeholder={placeholder ? t(placeholder) : undefined}
         lang={lang}
+        // The content's own direction, not the interface's: English with {{tags}} reads left to right in an Arabic editor.
+        dir="auto"
         tabIndex={0}
         spellCheck
         onInput={onInput}
@@ -338,6 +340,8 @@ export function MergeTagInput({
           emit();
           // Turn hand-typed {{tags}} into chips once the field is left.
           if (ref.current) paint(ref.current, last.current ?? str, labels, t, editable);
+          // Show the start of a long value again, not wherever the caret left it.
+          if (ref.current && !multiline) ref.current.scrollLeft = 0;
           setTimeout(() => setMenu((m) => (m?.mode === 'typed' ? null : m)), 0);
         }}
         onKeyUp={saveRange}

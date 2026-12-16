@@ -11,6 +11,7 @@ import { ConfigContext, DEFAULT_RESOLVED_CONFIG, useIcon, useResolvedConfig, use
 import type { ThemeSource } from '../library/types';
 import { languageName } from './langCodes';
 import type { ResolvedTheme } from '../theme/types';
+import { useDialogFocus } from './dialog';
 
 type Tab = 'email' | 'html' | 'text' | 'template';
 type Theme = 'light' | 'dark' | 'inverted';
@@ -123,6 +124,7 @@ function PreviewView({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const dialog = useDialogFocus<HTMLDivElement>();
   const shown = useMemo(() => {
     if (!result) return '';
     if (theme === 'dark') return darkHtml(result.html);
@@ -133,12 +135,12 @@ function PreviewView({
   const copyText = tab === 'html' ? result?.html : tab === 'text' ? result?.text : tab === 'template' ? template?.html : undefined;
 
   return (
-    <div className="mb-modal mb-scope" role="dialog" aria-modal="true" aria-label={t('Preview')} dir={uiDir} lang={uiLocale} onClick={onClose}>
-      <div className="mb-modal-panel" onClick={(e) => e.stopPropagation()}>
+    <div className="mb-modal mb-scope" dir={uiDir} lang={uiLocale} onClick={onClose}>
+      <div className="mb-modal-panel" role="dialog" aria-modal="true" aria-label={t('Preview')} ref={dialog.ref} onKeyDown={dialog.onKeyDown} onClick={(e) => e.stopPropagation()}>
         <div className="mb-modal-head">
           <div className="mb-segmented">
             {(['email', 'html', 'text', 'template'] as Tab[]).map((k) => (
-              <button key={k} type="button" className={tab === k ? 'is-active' : ''} onClick={() => setTab(k)}>
+              <button key={k} type="button" className={tab === k ? 'is-active' : ''} aria-pressed={tab === k} onClick={() => setTab(k)}>
                 {t(TAB_LABELS[k])}
               </button>
             ))}
@@ -146,20 +148,20 @@ function PreviewView({
           {tab === 'email' && (
             <>
               <div className="mb-segmented">
-                <button type="button" className={device === 'desktop' ? 'is-active' : ''} onClick={() => setDevice('desktop')}>{t('Desktop')}</button>
-                <button type="button" className={device === 'mobile' ? 'is-active' : ''} onClick={() => setDevice('mobile')}>{t('Mobile')}</button>
+                <button type="button" className={device === 'desktop' ? 'is-active' : ''} aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>{t('Desktop')}</button>
+                <button type="button" className={device === 'mobile' ? 'is-active' : ''} aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')}>{t('Mobile')}</button>
               </div>
               <div className="mb-segmented" title={t('Dark: the email\'s own dark colours (Apple Mail, iOS). Inverted: clients that flip colours themselves (Gmail app, Outlook.com).')}>
-                <button type="button" className={theme === 'light' ? 'is-active' : ''} onClick={() => setTheme('light')}>{t('Light')}</button>
-                <button type="button" className={theme === 'dark' ? 'is-active' : ''} onClick={() => setTheme('dark')}>{t('Dark')}</button>
-                <button type="button" className={theme === 'inverted' ? 'is-active' : ''} onClick={() => setTheme('inverted')}>{t('Inverted')}</button>
+                <button type="button" className={theme === 'light' ? 'is-active' : ''} aria-pressed={theme === 'light'} onClick={() => setTheme('light')}>{t('Light')}</button>
+                <button type="button" className={theme === 'dark' ? 'is-active' : ''} aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}>{t('Dark')}</button>
+                <button type="button" className={theme === 'inverted' ? 'is-active' : ''} aria-pressed={theme === 'inverted'} onClick={() => setTheme('inverted')}>{t('Inverted')}</button>
               </div>
             </>
           )}
           {tab === 'template' && (
             <div className="mb-segmented">
-              <button type="button" className={lang === 'liquid' ? 'is-active' : ''} onClick={() => setLang('liquid')}>{t('Liquid')}</button>
-              <button type="button" className={lang === 'handlebars' ? 'is-active' : ''} onClick={() => setLang('handlebars')}>{t('Handlebars')}</button>
+              <button type="button" className={lang === 'liquid' ? 'is-active' : ''} aria-pressed={lang === 'liquid'} onClick={() => setLang('liquid')}>{t('Liquid')}</button>
+              <button type="button" className={lang === 'handlebars' ? 'is-active' : ''} aria-pressed={lang === 'handlebars'} onClick={() => setLang('handlebars')}>{t('Handlebars')}</button>
             </div>
           )}
           {versions.length > 0 && (
@@ -190,7 +192,7 @@ function PreviewView({
               {t('Copy')}
             </button>
           )}
-          <button type="button" className="mb-btn" onClick={onClose}>
+          <button type="button" className="mb-btn mb-modal-close" onClick={onClose}>
             {t('Close')}
           </button>
         </div>

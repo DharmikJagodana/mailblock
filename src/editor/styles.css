@@ -365,6 +365,7 @@ select.mb-input { appearance: none; padding-inline-end: 28px; cursor: pointer; b
 .mb-email.is-mobile .eb-hide-mobile { display: none !important; }
 .mb-email:not(.is-mobile) .eb-hide-desktop { display: none !important; }
 .mb-empty { border: 2px dashed var(--mb-color-border-strong); border-radius: var(--mb-radius-lg); padding: 64px 24px; text-align: center; color: var(--mb-color-text-muted); background: var(--mb-color-surface); }
+.mb-empty-drop.is-over .mb-empty { border-color: var(--mb-color-accent); background: var(--mb-color-accent-soft); color: var(--mb-color-text); }
 .mb-row { position: relative; outline: 1px solid transparent; }
 .mb-row:hover { outline: 1px dashed var(--mb-color-outline-hover); z-index: 1; }
 .mb-row.is-selected { outline: 2px solid var(--mb-color-accent); z-index: 2; }
@@ -424,9 +425,16 @@ select.mb-input { appearance: none; padding-inline-end: 28px; cursor: pointer; b
 .mb-richtext { position: relative; }
 .mb-editable { outline: none; min-height: 1em; cursor: text; }
 .mb-editable:empty::before { content: 'Type here…'; color: var(--mb-color-text-subtle); }
-.mb-rt-toolbar { position: absolute; inset-inline-start: -2px; top: calc(100% + 10px); max-width: min(100vw - 24px, 560px); overflow-x: auto; scrollbar-width: none; display: flex; align-items: center; gap: 1px; background: var(--mb-color-inverse); border-radius: var(--mb-radius-md); padding: 3px; z-index: 30; box-shadow: var(--mb-shadow-lg); font-family: var(--mb-font-family); font-size: var(--mb-font-size-md); white-space: nowrap; }
-.mb-rt-toolbar > button { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--mb-color-on-accent); min-width: 30px; height: 30px; border-radius: var(--mb-radius-sm); cursor: pointer; font-size: var(--mb-font-size-md); }
-.mb-rt-toolbar > button:hover { background: var(--mb-color-on-accent-hover); }
+.mb-rt-toolbar { position: absolute; inset-inline-start: -2px; top: calc(100% + 10px); max-width: min(100vw - 24px, 560px); background: var(--mb-color-inverse); border-radius: var(--mb-radius-md); padding: 3px; z-index: 30; box-shadow: var(--mb-shadow-lg); font-family: var(--mb-font-family); font-size: var(--mb-font-size-md); white-space: nowrap; }
+.mb-rt-toolbar-scroll { display: flex; align-items: center; gap: 1px; overflow-x: auto; scrollbar-width: thin; }
+.mb-rt-toolbar > .mb-tags-menu { top: calc(100% + 4px); inset-inline-start: auto; inset-inline-end: 0; max-width: calc(100vw - 24px); }
+/* Phones: the formatting bar sits fixed above the keyboard bar instead of running off the screen. */
+@media (max-width: 600px) {
+  .mb-rt-toolbar { position: fixed; inset-inline: 8px; top: auto; bottom: calc(var(--mb-keyboard-offset, 0px) + 60px); max-width: none; }
+  .mb-rt-toolbar > .mb-tags-menu { top: auto; bottom: calc(100% + 4px); inset-inline: 0; width: auto; }
+}
+.mb-rt-toolbar-scroll > button { display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: var(--mb-color-on-accent); min-width: 30px; height: 30px; border-radius: var(--mb-radius-sm); cursor: pointer; font-size: var(--mb-font-size-md); }
+.mb-rt-toolbar-scroll > button:hover { background: var(--mb-color-on-accent-hover); }
 .mb-tags { position: relative; }
 .mb-tags-btn { border: 0; background: var(--mb-color-data); color: var(--mb-color-on-accent) !important; height: 30px; padding: 0 8px; border-radius: var(--mb-radius-sm); cursor: pointer; font-weight: var(--mb-font-weight-semibold); margin-inline-start: 4px; }
 .mb-tags-menu { position: absolute; inset-inline-start: 0; top: 32px; width: 280px; background: var(--mb-color-surface-raised); color: var(--mb-color-text); border: 1px solid var(--mb-color-border); border-radius: var(--mb-radius-lg); box-shadow: var(--mb-shadow-lg); padding: 8px; z-index: 40; white-space: normal; }
@@ -478,6 +486,7 @@ select.mb-input { appearance: none; padding-inline-end: 28px; cursor: pointer; b
 .mb-modal { position: fixed; inset: 0; background: var(--mb-color-overlay); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 24px; font-family: var(--mb-font-family); font-size: var(--mb-font-size-base); color: var(--mb-color-text); }
 .mb-modal-panel { background: var(--mb-color-surface); border-radius: var(--mb-radius-xl); width: min(1100px, 100%); height: min(860px, 100%); display: flex; flex-direction: column; overflow: hidden; box-shadow: var(--mb-shadow-xl); }
 .mb-modal-head { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px var(--mb-space-4); border-bottom: 1px solid var(--mb-color-border); flex-wrap: wrap; }
+.mb-modal-head .mb-modal-close { margin-inline-start: auto; }
 .mb-modal-body { flex: 1; background: var(--mb-color-bg); display: flex; justify-content: center; overflow: auto; }
 .mb-preview-frame { border: 0; background: var(--mb-color-surface-raised); height: 100%; transition: width var(--mb-motion-slow); box-shadow: 0 0 0 1px var(--mb-color-border); }
 .mb-code { width: 100%; height: 100%; border: 0; padding: var(--mb-space-4); font-family: var(--mb-font-mono); font-size: var(--mb-font-size-sm); resize: none; background: var(--mb-color-surface-sunken); color: var(--mb-color-text); }
@@ -867,9 +876,8 @@ textarea.mb-tr-input { resize: vertical; min-height: 64px; }
 }
 
 @media (pointer: coarse) {
-  .mb-editor, .mb-modal { --mb-control-height: 38px; }
-  .mb-node-toolbar button { width: 34px; height: 34px; }
-  .mb-icon-btn { width: 34px; height: 34px; }
+  .mb-node-toolbar button { width: 40px; height: 40px; }
+  .mb-icon-btn { width: 40px; height: 40px; }
   .mb-block-toolbar { top: -40px; }
   .mb-layer-actions { display: inline-flex; }
   .mb-shortcuts-btn { display: none; }
@@ -888,8 +896,10 @@ textarea.mb-tr-input { resize: vertical; min-height: 64px; }
 
 /* Touch screens: bigger targets (WCAG 2.5.8) */
 @media (pointer: coarse) {
-  :where(.mb-editor, .mb-scope) { --mb-control-height: 44px; }
-  .mb-node-toolbar button, .mb-rt-toolbar > button { width: 40px; min-width: 40px; height: 40px; }
+  .mb-editor, .mb-scope, .mb-modal { --mb-control-height: 44px; }
+  /* 16px text stops iOS zooming the page when a field gets focus. */
+  .mb-input, .mb-editor select, .mb-editor textarea, .mb-modal select { font-size: 16px; }
+  .mb-node-toolbar button, .mb-rt-toolbar-scroll > button { width: 40px; min-width: 40px; height: 40px; }
   .mb-block-toolbar { top: -46px; }
   .mb-number button { width: 40px; }
   .mb-issue-dot { width: 32px; height: 32px; }
@@ -897,5 +907,5 @@ textarea.mb-tr-input { resize: vertical; min-height: 64px; }
 }
 .mb-preview-lang { width: auto; max-width: 14rem; }
 /* Toolbars and menus over the email follow the interface's direction, not the email's (an Arabic email in an English editor keeps B I U in order). */
-.mb-editor[dir="ltr"] :is(.mb-node-toolbar, .mb-rt-toolbar, .mb-tags-menu) { direction: ltr; }
-.mb-editor[dir="rtl"] :is(.mb-node-toolbar, .mb-rt-toolbar, .mb-tags-menu) { direction: rtl; }
+.mb-editor[dir="ltr"] :is(.mb-node-toolbar, .mb-rt-toolbar, .mb-tags-menu, .mb-row-badges, .mb-block-badges) { direction: ltr; }
+.mb-editor[dir="rtl"] :is(.mb-node-toolbar, .mb-rt-toolbar, .mb-tags-menu, .mb-row-badges, .mb-block-badges) { direction: rtl; }

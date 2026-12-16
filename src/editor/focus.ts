@@ -17,6 +17,25 @@ export function focusBlock(root: ParentNode | null | undefined, id: string, trie
   if (el) {
     focusIntent.keyboard = true;
     el.focus({ preventScroll: true });
-    el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    el.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
   } else if (tries > 0) setTimeout(() => focusBlock(root, id, tries - 1), 30);
+}
+
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const scrollBehavior = (): ScrollBehavior => (reducedMotion() ? 'auto' : 'smooth');
+
+const EDITABLE = 'input:not([type=hidden]), textarea, select, [contenteditable=true], [role=combobox]';
+
+/**
+ * Focus a settings field by its label once the settings panel shows it
+ * (after a selection change or after closing Check). Works for every kind of
+ * field, merge-tag fields (contenteditable) included.
+ */
+export function focusInspectorField(label: string, tries = 20): void {
+  const field = [...document.querySelectorAll<HTMLElement>(`.mb-inspector [data-mb-field="${CSS.escape(label)}"]`)].find((f) => !f.closest('.mb-quality'));
+  const el = field?.querySelector<HTMLElement>(EDITABLE);
+  if (el) {
+    el.scrollIntoView({ block: 'center', behavior: scrollBehavior() });
+    el.focus({ preventScroll: true });
+  } else if (tries > 0) setTimeout(() => focusInspectorField(label, tries - 1), 50);
 }

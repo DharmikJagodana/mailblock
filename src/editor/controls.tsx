@@ -32,8 +32,14 @@ export function Field({ label, children, hint }: { label: string; children: Reac
       className="mb-field"
       data-mb-field={label}
       onClick={(e) => {
-        // Clicking the label text focuses the field (never a button inside it).
-        if (!(e.target as HTMLElement).closest('.mb-label, .mb-hint')) return;
+        const target = e.target as HTMLElement;
+        // A <label> forwards clicks on anything that isn't a form control to its first
+        // control, which for a merge-tag field or a number stepper is a button. A click in
+        // the text of a merge-tag field would open the tag picker and take the caret away.
+        if (!target.closest('.mb-label, .mb-hint')) {
+          if (!target.closest('input, select, textarea, button, a[href]')) e.preventDefault();
+          return;
+        }
         e.preventDefault();
         (e.currentTarget.querySelector('input:not([type=hidden]), select, textarea, [contenteditable=true], [role=combobox]') as HTMLElement | null)?.focus();
       }}
@@ -85,6 +91,8 @@ export function NumberInput({ value, onChange, min, max, step = 1, unit }: { val
  * keys step, Shift+Arrow steps by ten.
  */
 export function NumberDraft({ value, onChange, min, max, step = 1, ariaLabel }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; ariaLabel?: string }) {
+  // Named by the field's label: a <label> would otherwise name the Decrease button before it.
+  const fieldLabel = React.useContext(FieldLabelContext);
   const shown = Number.isFinite(value) ? String(value) : '0';
   const [draft, setDraft] = React.useState<string | null>(null);
   const commit = () => {
@@ -97,7 +105,9 @@ export function NumberDraft({ value, onChange, min, max, step = 1, ariaLabel }: 
     <input
       type="text"
       inputMode="decimal"
+      dir="ltr"
       aria-label={ariaLabel}
+      aria-labelledby={ariaLabel ? undefined : fieldLabel}
       value={draft ?? shown}
       onChange={(e) => {
         setDraft(e.target.value);
@@ -139,6 +149,8 @@ export function ColorInput({ value, onChange, allowEmpty = true, noTokens }: { v
   const shown = resolved && TOKEN.test(resolved) && theme ? String(theme.tokens.color[TOKEN.exec(resolved)![2]] ?? '') : resolved;
   const hex = /^#[0-9a-f]{6}$/i.test(shown || '') ? shown : '#ffffff';
   const colors = !noTokens && theme ? Object.keys(theme.tokens.color) : [];
+  const fieldLabel = React.useContext(FieldLabelContext);
+  const pickId = React.useId();
   const colorOf = (name: string) => {
     const v = String(theme?.tokens.color[name] ?? '');
     const m = TOKEN.exec(v);
@@ -147,14 +159,14 @@ export function ColorInput({ value, onChange, allowEmpty = true, noTokens }: { v
   return (
     <div className="mb-color-wrap">
       <div className="mb-color">
-        <input type="color" value={hex} onChange={(e) => onChange(e.target.value)} aria-label={t('Pick colour')} />
+        <input type="color" id={pickId} value={hex} onChange={(e) => onChange(e.target.value)} aria-label={t('Pick colour')} aria-labelledby={fieldLabel ? `${fieldLabel} ${pickId}` : undefined} />
         {tok ? (
           <span className="mb-token-chip" title={t('Theme colour: {value}', { value: shown })}>
             <span className="mb-token-dot" style={{ background: shown }} />
             {tok[2]}
           </span>
         ) : (
-          <input className="mb-input" value={value ?? ''} placeholder={allowEmpty ? (theme ? t('theme') : t('none')) : '#000000'} onChange={(e) => onChange(e.target.value)} />
+          <input className="mb-input" dir="ltr" aria-labelledby={fieldLabel} value={value ?? ''} placeholder={allowEmpty ? (theme ? t('theme') : t('none')) : '#000000'} onChange={(e) => onChange(e.target.value)} />
         )}
         {(allowEmpty || tok) && value && (
           <button type="button" className="mb-icon-btn" onClick={() => onChange(allowEmpty ? '' : shown || '#000000')} title={tok ? t('Use a fixed colour') : t('Clear')}>×</button>

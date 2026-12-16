@@ -8,6 +8,7 @@ import { useEditor } from './context';
 import { useIcon, useT, useTx } from './config';
 import { BLOCK_META } from './meta';
 import { checkClientSupport, CLIENTS } from '../compat';
+import { focusInspectorField } from './focus';
 
 /** Where an issue is, in words: "Text · Row 3", "Row 5", "Email settings". */
 export function issueLocation(design: EmailDesign, issue: Pick<Issue, 'nodeId' | 'nodeKind'>, t: (s: string, v?: Record<string, string | number>) => string): string {
@@ -41,7 +42,7 @@ export function applyIssueFix(i: Issue, update: (fn: (d: EmailDesign) => EmailDe
 /** The field in Email or block settings that fixes an issue, and the button text. */
 export const ISSUE_FIELD_LABELS: Partial<Record<Issue['code'], [field: string, button: string]>> = { 'image-alt': ['Alt text', 'Add alt text'], preheader: ['Preheader', 'Add preheader'], lang: ['Language', 'Choose language'] };
 
-export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { onClose: () => void; tokenPrefix: string; knownTags: string[]; renderers: Record<string, CustomBlockRenderer> }) {
+export function QualityPanel({ onClose, onShowSettings, tokenPrefix, knownTags, renderers }: { onClose: () => void; /** Show the settings panel in this panel's place, keeping any drawer open. */ onShowSettings?: () => void; tokenPrefix: string; knownTags: string[]; renderers: Record<string, CustomBlockRenderer> }) {
   const t = useT();
   const tx = useTx();
   const icon = useIcon();
@@ -75,7 +76,9 @@ export function QualityPanel({ onClose, tokenPrefix, knownTags, renderers }: { o
   /** Jump to the field that fixes it: alt text, preheader. */
   const focusField = (i: Issue, label: string) => {
     show(i);
-    setTimeout(() => document.querySelector<HTMLElement>(`.mb-inspector [data-mb-field="${label}"] input, .mb-inspector [data-mb-field="${label}"] textarea`)?.focus(), 120);
+    // The settings panel takes this panel's place, then the field gets focus.
+    (onShowSettings ?? onClose)();
+    focusInspectorField(label);
   };
   const FIELDS = ISSUE_FIELD_LABELS;
   const field = (i: Issue) => FIELDS[i.code]?.[0] ?? null;

@@ -71,12 +71,25 @@ export function useTypingBar(root: React.RefObject<HTMLElement>, maxWidth = 600)
       setBottom(Math.round(kb));
     };
     const later = () => setTimeout(update, 0);
-    document.addEventListener('focusin', update);
+    // A field that gets focus while the keyboard is up is scrolled into the
+    // part of the screen the keyboard and the Done bar leave free.
+    const reveal = () => {
+      update();
+      const el = document.activeElement as HTMLElement | null;
+      const r = root.current;
+      if (!el || !r || !r.contains(el) || !isTypingTarget(el) || !coarse?.matches) return;
+      setTimeout(() => {
+        const visible = vv ? vv.height + vv.offsetTop : window.innerHeight;
+        const box = el.getBoundingClientRect();
+        if (box.bottom > visible - 64 || box.top < 0) el.scrollIntoView({ block: 'center' });
+      }, 250);
+    };
+    document.addEventListener('focusin', reveal);
     document.addEventListener('focusout', later);
     vv?.addEventListener('resize', update);
     vv?.addEventListener('scroll', update);
     return () => {
-      document.removeEventListener('focusin', update);
+      document.removeEventListener('focusin', reveal);
       document.removeEventListener('focusout', later);
       vv?.removeEventListener('resize', update);
       vv?.removeEventListener('scroll', update);
