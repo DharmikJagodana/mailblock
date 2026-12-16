@@ -204,5 +204,67 @@ export function finalizeHtml(html: string, design: EmailDesign): string {
   if (design.body.direction === 'rtl') html = outlookTablesRtl(html);
   // The preheader: Outlook for Windows can show display:none text unless it is also mso-hide:all.
   html = hidePreheaderInOutlook(html);
+  // Desktop-only content: the Gmail apps with non-Google accounts drop <style>, so hide it inline there.
+  html = hideDesktopOnlyWithoutCss(html);
   return html.includes('</head>') ? html.replace('</head>', `${block}</head>`) : html;
+}
+
+const HIDDEN_INLINE = 'max-height:0;overflow:hidden;';
+
+/**
+ * Desktop-only content is hidden on phones by a media query. Apps that drop <style> (the Gmail apps with
+ * non-Google accounts) are phones, but would show it. So it is also hidden inline with max-height:0 and
+ * overflow:hidden, and the stylesheet's `.eb-dk { max-height: none !important }` shows it again wherever
+ * <style> works. Classic Outlook ignores max-height and overflow, so it keeps showing the content.
+ * Divs get the inline style; a block's cell and a full-width table get a wrapping div, since max-height
+ * does nothing on a table or cell.
+ */
+export function hideDesktopOnlyWithoutCss(html: string): string {
+  const open = /<(div|td|table)\b([^>]*?)\bclass="([^"]*)"([^>]*)>/g;
+  let out = '';
+  let last = 0;
+  let m: RegExpExecArray | null;
+  const edits: { from: number; to: number; text: string }[] = [];
+  while ((m = open.exec(html))) {
+    if (!/(^|\s)eb-dk(\s|$)/.test(m[3])) continue;
+    const tag = m[1];
+    const start = m.index;
+    const end = start + m[0].length;
+    if (tag === 'div') {
+      const withStyle = /\bstyle="/.test(m[0])
+        ? m[0].replace(/\bstyle="/, `style="${HIDDEN_INLINE}`)
+        : m[0].replace(/>$/, ` style="${HIDDEN_INLINE}">`);
+      edits.push({ from: start, to: end, text: withStyle });
+      continue;
+    }
+    const close = matchingClose(html, tag, end);
+    if (close < 0) continue;
+    const wrap = `<div class="eb-dk" style="${HIDDEN_INLINE}">`;
+    if (tag === 'td') {
+      edits.push({ from: end, to: end, text: wrap });
+      edits.push({ from: close, to: close, text: '</div>' });
+    } else {
+      edits.push({ from: start, to: start, text: wrap });
+      edits.push({ from: close + '</table>'.length, to: close + '</table>'.length, text: '</div>' });
+    }
+  }
+  edits.sort((a, b) => a.from - b.from || (a.text.startsWith('</') ? -1 : 1));
+  for (const e of edits) {
+    out += html.slice(last, e.from) + e.text;
+    last = e.to;
+  }
+  return edits.length ? out + html.slice(last) : html;
+}
+
+/** Index of the closing tag that matches an element opened just before `from`. */
+function matchingClose(html: string, tag: string, from: number): number {
+  const re = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi');
+  re.lastIndex = from;
+  let depth = 1;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html))) {
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) return m.index;
+  }
+  return -1;
 }
