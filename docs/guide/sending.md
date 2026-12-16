@@ -2,6 +2,88 @@
 
 mailblock renders the email. `@mailblock/core/send` has the pieces you need after that, when you send it yourself: tracking links, tagging them, checking them, and building the raw message for the Gmail API, Microsoft Graph, Amazon SES or any API that takes one. They work on any email HTML, not only mailblock's, are pure functions, and run in Node 18+ and browsers.
 
+## Everything in one call
+
+```ts
+import { prepareEmail, buildMime } from '@mailblock/core/send';
+
+const email = prepareEmail(rendered.html, {
+  subject: 'Your {{month}} update',
+  data: {
+    ...recipient,
+    unsubscribe: () => ({ url: unsubUrl, track: false }),
+    'manage-preference': () => ({ url: prefsUrl, track: false }),
+  },
+  utm: { utm_source: 'newsletter', utm_medium: 'email' },
+  click: (link) => `https://t.acme.com/c/${sign({ u: link.url, r: recipient.id })}`,
+  openPixel: `https://t.acme.com/o/${sign({ r: recipient.id })}.gif`,
+  unsubscribe: { url: unsubUrl, mailto: 'unsubscribe@acme.com' },
+});
+// email.html, email.text, email.subject, email.headers, email.tracked
+
+const raw = buildMime({ from, to: recipient.email, subject: email.subject!, html: email.html, text: email.text, headers: email.headers });
+```
+
+`prepareEmail` runs the steps in the order that keeps them from undoing each other: merge tags, utm parameters, click tracking, the open pixel, the text part (made from the final HTML, so it carries the tracked links) and the List-Unsubscribe headers. Each step is also a function of its own, below.
+
+## Merge tags
+
+```ts
+import { fillTags, fillSubject, findTags } from '@mailblock/core/send';
+
+fillTags(html, { first_name: 'Ann', item: { name: 'Renewal' } });
+```
+
+`{{first_name}}`, `{{item.name}}` and `{{nick | there}}` (with a fallback) are filled and escaped for where they sit: text is HTML-escaped, attribute values are attribute-escaped, and a value in a link's query string (`?email={{email}}`) is percent-encoded. Tags in Outlook-only blocks are filled too, and so are percent-encoded tags in links (`%7B%7Bunsubscribe%7D%7D`), which some editors save. A tag with no value is removed; pass `missing: 'keep'` to leave it or a function to decide. A value that would make a link run script (`javascript:`) becomes `#`. `fillSubject` does the same for a subject line without HTML escaping, and `findTags` lists the tags an email uses.
+
+### Functions as values
+
+Any value can be a function. It is called for each tag with where the tag sits, so your code handles the special cases:
+
+```ts
+fillTags(html, {
+  unsubscribe: (ctx) => {
+    const url = `https://acme.com/unsubscribe/${token}`;
+    if (ctx.where === 'url') return { url, track: false };   // href="{{unsubscribe}}"
+    if (ctx.element === 'a') return 'Unsubscribe';           // <a …>{{unsubscribe}}</a>
+    return { html: `<a href="${url}" data-notrack>Unsubscribe</a>` }; // {{unsubscribe}} in a paragraph
+  },
+  'manage-preference': () => ({ url: prefsUrl, track: false }),
+  today: () => new Date().toLocaleDateString('de-DE'),
+});
+```
+
+The context has `name`, `path`, `where` (`text`, `url`, `attribute` or `subject`), `attribute`, `element` and `fallback`. A function returns:
+
+| Return | Result |
+|---|---|
+| a string or number | escaped for where the tag sits |
+| `{ html }` | HTML put in as is, in text only (markup you built and trust) |
+| `{ url, track: false }` | a link address that click tracking leaves alone; the element gets `data-notrack` |
+| `null` or `undefined` | the tag counts as missing |
+
+## Open tracking
+
+```ts
+import { addOpenPixel } from '@mailblock/core/send';
+
+addOpenPixel(html, 'https://t.acme.com/o/abc.gif');
+```
+
+Adds a 1x1 image with empty alt text, so screen readers and the inbox preview skip it. It goes before `</body>`, unless the email is near Gmail's 102 KB clipping limit: Gmail cuts the end of a longer email, so a pixel there would never load. Then it goes at the top. Pass `position: 'top'` or `'bottom'` to choose.
+
+## Unsubscribe headers
+
+```ts
+import { unsubscribeHeaders } from '@mailblock/core/send';
+
+unsubscribeHeaders({ url: 'https://acme.com/u/abc', mailto: 'unsubscribe@acme.com' });
+// { 'List-Unsubscribe': '<https://acme.com/u/abc>, <mailto:unsubscribe@acme.com>',
+//   'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }
+```
+
+These put an Unsubscribe button in Gmail, Yahoo, Apple Mail and Outlook. Gmail and Yahoo require the one-click form (RFC 8058) from bulk senders. With it, your URL must accept a POST with the body `List-Unsubscribe=One-Click` and unsubscribe without asking anything. Pass `oneClick: false` to leave it out. The URL must be https, and anything that would break the header throws.
+
 ## Links
 
 ### Find every link
@@ -25,7 +107,7 @@ findLinks(html);
 | `outlook` | `<a>` or `<area>` inside an Outlook-only block (`<!--[if mso]>…<![endif]-->`) |
 | `text` | a URL written in the text, which mail apps turn into a link on their own |
 
-Only web links (`http`, `https`, `//`) are listed. Pass `{ allLinks: true }` to also get `mailto:`, `tel:`, `#` links and links that still hold an unfilled `{{tag}}`, and `{ textUrls: false }` to leave out URLs in the text.
+Each link also has its element's `attributes`. Only web links (`http`, `https`, `//`) are listed. Pass `{ allLinks: true }` to also get `mailto:`, `tel:`, `#` links and links that still hold an unfilled `{{tag}}`, and `{ textUrls: false }` to leave out URLs in the text.
 
 ### Track clicks
 
@@ -40,6 +122,8 @@ const tracked = rewriteLinks(html, (link) => {
 });
 const trackedText = rewriteTextLinks(text, (link) => `https://t.acme.com/c/${sign({ u: link.url, r: recipientId })}`);
 ```
+
+To choose which links are tracked, return nothing from your function for the ones to leave, for example by `link.kind`, `link.url` or `link.attributes.class`. A link marked `data-notrack` in the template is never passed to `rewriteLinks` (`findLinks` lists it with `noTrack: true`). In `prepareEmail`, `clickKinds: ['anchor', 'vml-button']` limits tracking to those kinds.
 
 This catches the links hand-written trackers miss, so clicks from classic Outlook are counted too: the VML button and the HTML button are both rewritten. Everything else in the HTML is kept byte for byte, Outlook's conditional comments included. A URL in the text becomes a link that still shows the original URL, so readers see where it goes.
 

@@ -6,7 +6,9 @@ const track = (html: string) => rewriteLinks(html, (l) => `https://t.example/c/$
 describe('findLinks', () => {
   it('finds anchors with their text and decodes entities', () => {
     const links = findLinks('<p><a class="x" href="https://a.com/?a=1&amp;b=2">Read <b>more</b></a></p>');
-    expect(links).toEqual([{ url: 'https://a.com/?a=1&b=2', kind: 'anchor', text: 'Read more', index: 0 }]);
+    expect(links).toEqual([
+      { url: 'https://a.com/?a=1&b=2', kind: 'anchor', text: 'Read more', index: 0, attributes: { class: 'x', href: 'https://a.com/?a=1&b=2' }, noTrack: false },
+    ]);
   });
 
   it('finds VML buttons and links inside Outlook-only comments', () => {
@@ -72,6 +74,14 @@ describe('rewriteLinks', () => {
     expect(rewriteLinks(html, (l) => (l.url.includes('unsubscribe') ? null : 'https://t.com'))).toBe(
       '<a href="https://a.com/unsubscribe">u</a> <a href="https://t.com">https://b.com</a>',
     );
+  });
+
+  it('skips links marked data-notrack, and lets the callback choose by attribute', () => {
+    const html = '<a href="https://a.com" data-notrack>a</a><a class="social" href="https://b.com">b</a><a href="https://c.com">c</a>';
+    expect(rewriteLinks(html, (l) => (l.attributes.class === 'social' ? undefined : `https://t/${l.index}`))).toBe(
+      '<a href="https://a.com" data-notrack>a</a><a class="social" href="https://b.com">b</a><a href="https://t/1">c</a>',
+    );
+    expect(findLinks(html).map((l) => l.noTrack)).toEqual([true, false, false]);
   });
 
   it('numbers links in document order', () => {

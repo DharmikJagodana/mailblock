@@ -13,6 +13,8 @@
  *  - entity-encoded hrefs (`?a=1&amp;b=2`) and trailing sentence punctuation.
  */
 
+import { nextToken, decodeEntities, escapeAttr, parseAttrs } from './html';
+
 /**
  * Where a link was found.
  *   anchor      <a href>
@@ -32,6 +34,13 @@ export interface FoundLink {
   text: string;
   /** Position among the links passed to the callback, in document order, from 0. */
   index: number;
+  /** The link element's attributes (names lower-cased, values decoded); empty for a URL in the text. */
+  attributes: Record<string, string>;
+  /**
+   * True when the link is marked `data-notrack` (or `notrack`). rewriteLinks
+   * skips these unless `includeNoTrack` is set; findLinks lists them.
+   */
+  noTrack: boolean;
 }
 
 /** Return the new URL, or nothing to leave the link as it is. */
@@ -46,85 +55,16 @@ export interface LinkOptions {
   allLinks?: boolean;
   /** Bare URLs in the text. Default true. */
   textUrls?: boolean;
+  /** Also pass links marked `data-notrack` or `notrack`. Default false. */
+  includeNoTrack?: boolean;
 }
 
 const URL_IN_TEXT = /https?:\/\/[^\s"'<>]+/gi;
 const TRAILING_PUNCTUATION = /[.,;:!?]+$/;
-interface Token {
-  start: number;
-  end: number;
-  text: string;
-  /** Tag name as written; absent for comments and declarations. */
-  name?: string;
-  closing?: boolean;
-  attrs?: string;
-  comment?: boolean;
-}
-
-const TAG_NAME = /<(\/?)([a-zA-Z][\w:-]*)/y;
-
-/**
- * The next comment, declaration or tag at or after `from`, in one pass with
- * no backtracking, so broken markup can't slow it down. Quotes only open
- * after "=", as in browsers. Like a browser, a tag or comment left open at
- * the end swallows the rest of the document, so the scan stops there.
- */
-function nextToken(html: string, from: number): Token | null {
-  for (let i = from; ; ) {
-    const lt = html.indexOf('<', i);
-    if (lt < 0) return null;
-    if (html.startsWith('<!--', lt)) {
-      const e = html.indexOf('-->', lt + 4);
-      if (e < 0) return null;
-      return { start: lt, end: e + 3, text: html.slice(lt, e + 3), comment: true };
-    }
-    const c = html[lt + 1];
-    if (c === '!' || c === '?') {
-      const e = html.indexOf('>', lt);
-      if (e < 0) return null;
-      return { start: lt, end: e + 1, text: html.slice(lt, e + 1) };
-    }
-    TAG_NAME.lastIndex = lt;
-    const m = TAG_NAME.exec(html);
-    if (!m) {
-      i = lt + 1;
-      continue;
-    }
-    let j = lt + m[0].length;
-    let quote = '';
-    let afterEq = false;
-    for (; j < html.length; j++) {
-      const ch = html[j];
-      if (quote) {
-        if (ch === quote) quote = '';
-      } else if (ch === '>') break;
-      else if ((ch === '"' || ch === "'") && afterEq) quote = ch;
-      if (!quote && ch !== ' ' && ch !== '\t' && ch !== '\n' && ch !== '\r') afterEq = ch === '=';
-    }
-    if (j >= html.length) return null;
-    return { start: lt, end: j + 1, text: html.slice(lt, j + 1), name: m[2], closing: m[1] === '/', attrs: html.slice(lt + m[0].length, j) };
-  }
-}
-
 const HREF = /(\shref\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
 // Elements whose content is never shown as a link.
 const RAW_TEXT = new Set(['style', 'script', 'title', 'textarea']);
 const TEXT_WINDOW = 4000;
-
-const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-
-/** Decodes the HTML entities a URL is likely to carry. */
-function decodeEntities(s: string): string {
-  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
-    if (e[0] === '#') {
-      const code = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
-    }
-    return NAMED[e.toLowerCase()] ?? m;
-  });
-}
-
-const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 /** Visible text of a piece of HTML, whitespace collapsed. */
 function plain(html: string): string {
@@ -168,9 +108,11 @@ interface Walk {
   index: number;
 }
 
-function offer(w: Walk, url: string, kind: LinkKind, text: string): string | undefined {
+function offer(w: Walk, url: string, kind: LinkKind, text: string, attributes: Record<string, string> = {}): string | undefined {
   if (!url || (!w.opts.allLinks && !isWebLink(url))) return undefined;
-  const out = w.fn({ url, kind, text: text || url, index: w.index++ });
+  const noTrack = 'data-notrack' in attributes || 'notrack' in attributes;
+  if (noTrack && !w.opts.includeNoTrack) return undefined;
+  const out = w.fn({ url, kind, text: text || url, index: w.index++, attributes, noTrack });
   return typeof out === 'string' && out !== url ? out : undefined;
 }
 
@@ -249,7 +191,7 @@ function walk(html: string, w: Walk, inOutlook: boolean): string {
       const close = lower.slice(last, last + TEXT_WINDOW).indexOf(`</${name}`);
       if (close >= 0) text = plain(html.slice(last, last + close));
     }
-    const next = offer(w, url, kind, text);
+    const next = offer(w, url, kind, text, parseAttrs(attrs));
     if (next === undefined) {
       out += token;
       continue;
@@ -279,7 +221,7 @@ export function rewriteLinks(html: string, fn: LinkRewriter, opts: LinkOptions =
 /** Every link in an email, in document order. Same rules as rewriteLinks. */
 export function findLinks(html: string, opts: LinkOptions = {}): FoundLink[] {
   const found: FoundLink[] = [];
-  rewriteLinks(html, (link) => void found.push(link), opts);
+  rewriteLinks(html, (link) => void found.push(link), { includeNoTrack: true, ...opts });
   return found;
 }
 
@@ -288,7 +230,7 @@ export function rewriteTextLinks(text: string, fn: LinkRewriter): string {
   let index = 0;
   return String(text ?? '').replace(URL_IN_TEXT, (raw) => {
     const [url, trailing] = splitTrailing(raw);
-    const out = fn({ url, kind: 'text', text: url, index: index++ });
+    const out = fn({ url, kind: 'text', text: url, index: index++, attributes: {}, noTrack: false });
     return typeof out === 'string' && out !== url ? out + trailing : raw;
   });
 }
