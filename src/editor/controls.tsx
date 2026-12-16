@@ -3,6 +3,7 @@ import type { Align, Border, Padding } from '../schema/types';
 import { FONT_STACKS } from '../schema/defaults';
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
+import { FieldOptionsContext, useFieldOptions } from './fields';
 
 export function Section({ title, children, defaultOpen = true }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
@@ -27,12 +28,17 @@ export const FieldLabelContext = React.createContext<string | undefined>(undefin
 export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   const t = useT();
   const labelId = React.useId();
+  const options = useFieldOptions(label);
+  if (options.hidden) return null;
+  const shownHint = options.hint === false ? undefined : (options.hint ?? hint);
   return (
     <label
       className="mb-field"
       data-mb-field={label}
       onClick={(e) => {
         const target = e.target as HTMLElement;
+        // Clicks inside the large field editor (rendered elsewhere, but inside this label in React) are its own.
+        if (!e.currentTarget.contains(target)) return;
         // A <label> forwards clicks on anything that isn't a form control to its first
         // control, which for a merge-tag field or a number stepper is a button. A click in
         // the text of a merge-tag field would open the tag picker and take the caret away.
@@ -44,9 +50,11 @@ export function Field({ label, children, hint }: { label: string; children: Reac
         (e.currentTarget.querySelector('input:not([type=hidden]), select, textarea, [contenteditable=true], [role=combobox]') as HTMLElement | null)?.focus();
       }}
     >
-      <span className="mb-label" id={labelId}>{t(label)}</span>
-      <FieldLabelContext.Provider value={labelId}>{children}</FieldLabelContext.Provider>
-      {hint && <span className="mb-hint">{t(hint)}</span>}
+      <span className="mb-label" id={labelId}>{t(options.label ?? label)}</span>
+      <FieldOptionsContext.Provider value={options}>
+        <FieldLabelContext.Provider value={labelId}>{children}</FieldLabelContext.Provider>
+      </FieldOptionsContext.Provider>
+      {shownHint && <span className="mb-hint">{t(shownHint)}</span>}
     </label>
   );
 }

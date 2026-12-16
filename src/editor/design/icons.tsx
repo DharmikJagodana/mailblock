@@ -75,4 +75,5 @@ export const SVG_ICONS = {
   chevronDown: svg('chevronDown', <path d="m7 10 5 5 5-5" />),
   sampleData: svg('sampleData', <><path d="M8 4H7a2 2 0 0 0-2 2v3.5L3.5 12 5 14.5V18a2 2 0 0 0 2 2h1" /><path d="M16 4h1a2 2 0 0 1 2 2v3.5l1.5 2.5-1.5 2.5V18a2 2 0 0 1-2 2h-1" /><circle cx="12" cy="12" r="1.6" /></>),
   close: svg('close', <><path d="M6 6l12 12" /><path d="M18 6 6 18" /></>),
+  fullscreen: svg('fullscreen', <><path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="m21 3-7 7" /><path d="m3 21 7-7" /></>),
 } as const;

@@ -7,6 +7,8 @@ export { useHistory } from './history';
 export * from './hooks';
 export { DEFAULT_ICONS, createTranslator, useT, useIcon, useConfig, useUiLocale, T } from './config';
 export type { EditorConfig, EditorSlots, IconName, SidebarTab, Translate } from './config';
+export { DEFAULT_FIELDS } from './fields';
+export type { FieldOptions } from './fields';
 export { EDITOR_MESSAGES } from './messages';
 export { DEFAULT_STARTERS } from './Starter';
 export type { StarterTemplate } from './Starter';

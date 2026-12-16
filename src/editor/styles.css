@@ -776,10 +776,43 @@ textarea.mb-tr-input { resize: vertical; min-height: 64px; }
 .mb-tagfield:empty::before { content: attr(data-placeholder); color: var(--mb-color-text-subtle); pointer-events: none; }
 .mb-tagchip { display: inline-block; vertical-align: 1px; margin: 0 1px; padding: 0 7px; border-radius: 999px; background: var(--mb-color-data-soft); color: var(--mb-color-data-text); border: 1px solid color-mix(in srgb, var(--mb-color-data) 30%, transparent); font-size: var(--mb-font-size-sm); font-weight: var(--mb-font-weight-semibold); line-height: 18px; white-space: nowrap; cursor: default; user-select: all; }
 .mb-tagchip.is-unknown { background: var(--mb-color-warning-soft); color: var(--mb-color-warning-text); border-color: color-mix(in srgb, var(--mb-color-warning) 35%, transparent); font-family: var(--mb-font-mono); font-weight: var(--mb-font-weight-medium); }
-.mb-tagfield-btn { position: absolute; inset-inline-end: 4px; top: 4px; height: calc(var(--mb-control-height) - 8px); min-width: 32px; padding: 0 6px; border: 0; border-radius: var(--mb-radius-sm); background: var(--mb-color-surface-raised); box-shadow: -10px 0 8px -2px var(--mb-color-surface-raised); color: var(--mb-color-data-text); font-family: var(--mb-font-mono); font-weight: var(--mb-font-weight-bold); cursor: pointer; }
+.mb-tagfield-actions { position: absolute; inset-inline-end: 4px; top: 4px; display: flex; gap: 2px; background: var(--mb-color-surface-raised); box-shadow: -10px 0 8px -2px var(--mb-color-surface-raised); border-radius: var(--mb-radius-sm); }
+.mb-tagfield-btn, .mb-tagfield-expand { height: calc(var(--mb-control-height) - 8px); min-width: 32px; padding: 0 6px; border: 0; border-radius: var(--mb-radius-sm); background: transparent; color: var(--mb-color-data-text); font-family: var(--mb-font-mono); font-weight: var(--mb-font-weight-bold); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.mb-tagfield-expand { color: var(--mb-color-text-muted); }
+.mb-tagfield-expand:hover { color: var(--mb-color-text); background: var(--mb-color-surface-sunken); }
+.mb-tagfield-expand svg { width: 16px; height: 16px; }
+.mb-tagfield-wrap.has-expand > .mb-tagfield { padding-inline-end: 80px; }
+.mb-tagfield.is-wrap { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; overflow-y: auto; max-height: calc(var(--mb-field-rows, 2) * 22px + 2 * var(--mb-control-padding-y, 6px) + 2px); }
+.mb-tagfield-count { display: block; margin-top: 4px; font-size: var(--mb-font-size-xs); color: var(--mb-color-text-muted); text-align: end; font-variant-numeric: tabular-nums; }
+.mb-tagfield-count.is-over { color: var(--mb-color-warning-text, var(--mb-color-text)); font-weight: var(--mb-font-weight-medium, 500); }
+.mb-field-dialog { width: min(980px, 100%); height: auto; max-height: 100%; }
+.mb-field-dialog-body { padding: var(--mb-space-4); overflow: auto; display: flex; flex-direction: column; gap: var(--mb-space-4); }
+.mb-field-dialog .mb-tagfield, .mb-field-dialog .mb-input { font-size: 16px; line-height: 24px; }
+.mb-field-dialog .mb-tagfield.is-wrap { max-height: calc(var(--mb-field-rows, 3) * 24px + 2 * var(--mb-control-padding-y, 6px) + 2px); min-height: calc(3 * 24px); }
+.mb-inbox-editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--mb-space-5, 20px); align-items: start; }
+.mb-inbox-fields { display: flex; flex-direction: column; gap: var(--mb-space-3); }
+.mb-inbox-preview { display: flex; flex-direction: column; gap: 8px; padding: var(--mb-space-4); border-radius: var(--mb-radius-lg); background: var(--mb-color-bg); border: 1px solid var(--mb-color-border); }
+.mb-inbox-preview h3 { margin: 4px 0 0; font-size: var(--mb-font-size-xs); font-weight: var(--mb-font-weight-bold); color: var(--mb-color-text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.mb-inbox-row { background: var(--mb-color-surface); border: 1px solid var(--mb-color-border); border-radius: var(--mb-radius-md); padding: 10px 12px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 14px; line-height: 20px; color: var(--mb-color-text); }
+.mb-inbox-row.is-desktop { display: flex; gap: 12px; align-items: baseline; }
+.mb-inbox-row.is-desktop .mb-inbox-from { flex: 0 0 120px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-inbox-row.is-desktop .mb-inbox-line { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-inbox-row.is-phone { width: min(340px, 100%); display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.mb-inbox-top { display: flex; justify-content: space-between; gap: 8px; }
+.mb-inbox-row.is-phone .mb-inbox-from { font-weight: 700; }
+.mb-inbox-row.is-phone .mb-inbox-subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-inbox-row.is-phone .mb-inbox-pre { color: var(--mb-color-text-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mb-inbox-pre { color: var(--mb-color-text-muted); }
+.mb-inbox-time { color: var(--mb-color-text-muted); font-size: 12px; flex: none; }
+.mb-inbox-empty { font-style: italic; }
+@media (max-width: 720px) {
+  .mb-inbox-editor { grid-template-columns: minmax(0, 1fr); }
+  .mb-field-modal { padding: 0; }
+  .mb-field-dialog { width: 100%; height: 100%; border-radius: 0; }
+}
 .mb-tagfield-btn:hover, .mb-tagfield-btn[aria-expanded="true"] { background: var(--mb-color-data-soft); }
-.mb-tagfield.is-readonly + .mb-tagfield-btn { display: none; }
-.mb-tagfield-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--mb-color-focus); }
+.mb-tagfield.is-readonly ~ .mb-tagfield-actions { display: none; }
+.mb-tagfield-btn:focus-visible, .mb-tagfield-expand:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--mb-color-focus); }
 .mb-tagfield-wrap > .mb-tagpick { top: calc(100% + 4px); inset-inline-end: 0; inset-inline-start: auto; width: min(300px, 100%); min-width: 240px; z-index: 41; }
 .mb-tagpick-backdrop { position: fixed; inset: 0; z-index: 40; }
 .mb-tagpick-item { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 8px; border-radius: var(--mb-radius-sm); cursor: pointer; }

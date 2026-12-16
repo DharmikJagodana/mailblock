@@ -14,6 +14,7 @@ import type { i18n as I18n } from 'i18next';
 import { baseLanguage, browserLocale, builtInFor, createEditorI18n, loadBuiltInLocale, localeDirection } from './i18n';
 import { fillTemplate, type Text } from '../text';
 import type { StarterTemplate } from './Starter';
+import type { FieldOptions } from './fields';
 
 export type IconName =
   | BlockType
@@ -21,7 +22,7 @@ export type IconName =
   | 'drag' | 'moveUp' | 'moveDown' | 'duplicate' | 'delete' | 'saveRow' | 'lock' | 'linked'
   | 'group' | 'expand' | 'collapse' | 'data'
   | 'blocks' | 'settings' | 'close' | 'error' | 'warning' | 'info'
-  | 'keyboard' | 'history' | 'search' | 'globe' | 'dataContract' | 'more' | 'chevronDown' | 'sampleData';
+  | 'keyboard' | 'history' | 'search' | 'globe' | 'dataContract' | 'more' | 'chevronDown' | 'sampleData' | 'fullscreen';
 
 export const DEFAULT_ICONS: Record<IconName, React.ReactNode> = SVG_ICONS;
 
@@ -67,8 +68,12 @@ export interface EditorConfig {
   blocks?: (BlockType | `custom:${string}`)[];
   /** Left sidebar: false hides it; tabs picks and orders the tabs. */
   sidebar?: false | { tabs?: SidebarTab[]; defaultTab?: SidebarTab };
-  /** Right inspector: false hides it; hiddenSections hides sections by their English title. */
-  inspector?: false | { hiddenSections?: string[] };
+  /**
+   * Right inspector: false hides it. hiddenSections hides sections by their English
+   * title; fields sets how each field looks, by its English label (see FieldOptions):
+   * `{ Subject: { maxChars: 50 }, Preheader: { hidden: true } }`.
+   */
+  inspector?: false | { hiddenSections?: string[]; fields?: Record<string, FieldOptions> };
   /** Your own UI in fixed places. */
   slots?: EditorSlots;
   /**

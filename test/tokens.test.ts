@@ -20,7 +20,7 @@ describe('editor design tokens', () => {
 
   it('every variable the stylesheet reads is defined', () => {
     const css = readFileSync(file, 'utf8');
-    const defined = new Set([...Object.keys(tokensToCssVars(lightTokens)), '--mb-color-scheme', '--mb-link', '--mb-link-deco', '--mb-icon-size', '--mb-dir', '--mb-keyboard-offset']);
+    const defined = new Set([...Object.keys(tokensToCssVars(lightTokens)), '--mb-color-scheme', '--mb-link', '--mb-link-deco', '--mb-icon-size', '--mb-dir', '--mb-keyboard-offset', '--mb-field-rows']);
     const used = new Set([...css.matchAll(/var\((--mb-[a-z0-9-]+)/g)].map((m) => m[1]));
     expect([...used].filter((v) => !defined.has(v))).toEqual([]);
   });

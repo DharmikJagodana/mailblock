@@ -33,6 +33,7 @@ export const TRANSLATED_PROPS: Record<string, string[]> = {
   MergeTagInput: ['placeholder'],
   ConditionEditor: ['emptyLabel'],
   DateFormatInput: ['emptyLabel'],
+  FieldDialog: ['title'],
 };
 
 /** Object properties whose string values are option labels; Select, Segmented and the shortcut list translate them. */
