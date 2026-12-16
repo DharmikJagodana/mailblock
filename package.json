@@ -161,6 +161,16 @@
         "types": "./dist/compat/index.d.cts",
         "default": "./dist/compat/index.cjs"
       }
+    },
+    "./send": {
+      "import": {
+        "types": "./dist/send/index.d.ts",
+        "default": "./dist/send/index.js"
+      },
+      "require": {
+        "types": "./dist/send/index.d.cts",
+        "default": "./dist/send/index.cjs"
+      }
     }
   },
   "files": [
