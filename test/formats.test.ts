@@ -200,3 +200,18 @@ describe('recipient locale', () => {
     expect(toTemplateData).toBeTypeOf('function');
   });
 });
+
+describe('date patterns in every calendar and script', () => {
+  const d = new Date('2026-12-15T14:30:00Z');
+  it('writes the day, month and quarter the way each locale does', async () => {
+    const { formatDateIn } = await import('../src/data/dates');
+    expect(formatDateIn(d, 'Do MMMM yyyy', { locale: 'en-US' })).toBe('15th December 2026');
+    // Polish takes the month as written in a date, also next to "Do".
+    expect(formatDateIn(d, 'Do MMMM yyyy', { locale: 'pl-PL' })).toBe('15 grudnia 2026');
+    // The day in the reader's calendar and digits, not the Gregorian 15.
+    expect(formatDateIn(d, 'Do MMMM', { locale: 'ar-SA-u-ca-islamic-umalqura' })).toBe('٦ رجب');
+    expect(formatDateIn(d, "'Q'Q", { locale: 'ar-EG-u-nu-arab' })).toBe('Q٤');
+    // Japanese month names are digits plus 月.
+    expect(formatDateIn(d, 'd MMM yyyy', { locale: 'ja-JP' })).toBe('15 12月 2026');
+  });
+});
