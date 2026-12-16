@@ -3,7 +3,8 @@ name: Docs
 on:
   push:
     branches: [main]
-    paths: ['docs/**', '.github/workflows/docs.yml']
+    # The live demo is built from the library's source, so changes there redeploy it too.
+    paths: ['docs/**', 'demo/**', 'src/**', 'playground/**', 'test/fixtures/**', 'package-lock.json', '.github/workflows/docs.yml']
   workflow_dispatch:
 
 permissions:
@@ -29,6 +30,12 @@ jobs:
         working-directory: docs
       - run: npm run build
         working-directory: docs
+      # The live demo app, served at /mailblock/demo/.
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:demo
+        env:
+          DEMO_BASE: /mailblock/demo/
+          DEMO_OUT: ../docs/.vitepress/dist/demo
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

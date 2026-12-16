@@ -15,6 +15,7 @@ export default defineConfig({
   },
   themeConfig: {
     nav: [
+      { text: 'Live demo', link: '/demo/', target: '_self' },
       { text: 'Guide', link: '/guide/getting-started' },
       { text: 'MCP server', link: '/mcp' },
       { text: 'npm', link: 'https://www.npmjs.com/package/@mailblock/core' },
@@ -35,6 +36,13 @@ export default defineConfig({
           { text: 'Themes', link: '/guide/themes' },
           { text: 'Components and versions', link: '/guide/components' },
           { text: 'Import from Unlayer', link: '/guide/unlayer' },
+        ],
+      },
+      {
+        text: 'Demo',
+        items: [
+          { text: 'Open the live demo', link: '/demo/', target: '_self' },
+          { text: 'How the demo is built', link: '/guide/demo' },
         ],
       },
       { text: 'AI', items: [{ text: 'MCP server', link: '/mcp' }] },
