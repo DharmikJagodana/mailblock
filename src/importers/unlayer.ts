@@ -95,7 +95,16 @@ const NETWORKS: Record<string, SocialNetwork> = {
   email: 'email',
 };
 
-function convertContent(c: any, warn: (m: string) => void, fallbackHtml?: (id: string) => string | undefined): Block | null {
+/** Left + right padding in px of a CSS padding shorthand. */
+function padX(p: unknown): number {
+  const v = String(p ?? '').trim().split(/\s+/).map((x) => num(x));
+  if (!v.length || !v[0]) return 0;
+  const right = v[1] ?? v[0];
+  const left = v[3] ?? right;
+  return right + left;
+}
+
+function convertContent(c: any, warn: (m: string) => void, fallbackHtml?: (id: string) => string | undefined, columnPx = 600): Block | null {
   const v = c?.values ?? {};
   const padding = v.containerPadding ?? '10px';
   const hideOn = v.hideDesktop ? 'desktop' : v.hideMobile ? 'mobile' : null;
@@ -150,8 +159,12 @@ function convertContent(c: any, warn: (m: string) => void, fallbackHtml?: (id: s
           src: src.url ?? '',
           alt: v.altText ?? '',
           href: href(v.action),
-          // Unlayer stores width as % of the column when not auto; keep the pixel width when known.
-          width: autoWidth ? 0 : maxPct && src.width ? Math.round(src.width) : num(src.width),
+          // Unlayer sizes a fixed-width image as a % of its column (maxWidth), never wider than the picture itself.
+          width: autoWidth
+            ? 0
+            : maxPct
+              ? Math.round(Math.min(src.width || Infinity, ((columnPx - padX(padding)) * maxPct) / 100))
+              : num(src.width),
           align: align(v.textAlign, 'center'),
         },
       };
@@ -308,12 +321,14 @@ export function importUnlayerDesign(
     const rv = r?.values ?? {};
     if (rv.displayCondition) warn(`Row display condition "${rv.displayCondition?.label ?? ''}" was not converted; add a condition in the new editor.`);
     const cells: number[] = Array.isArray(r?.cells) && r.cells.length ? r.cells.map((n: unknown) => num(n, 1)) : [1];
-    const columns: Column[] = cells.map((_, i) => {
+    const cellSum = cells.reduce((a, b) => a + b, 0) || 1;
+    const columns: Column[] = cells.map((cell, i) => {
       const col = r?.columns?.[i] ?? {};
       const cv = col.values ?? {};
+      const columnPx = (design.body.width * cell) / cellSum - padX(cv.padding);
       const blocks = (col.contents ?? []).flatMap((c: any) => {
         stats.blocks++;
-        const b = convertContent(c, warn, options.fallbackHtml);
+        const b = convertContent(c, warn, options.fallbackHtml, columnPx);
         if (!b) return [];
         if (b.type === 'html' && c?.type !== 'html') stats.fallback++;
         else stats.converted++;

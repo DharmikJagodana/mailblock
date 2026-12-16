@@ -21,7 +21,8 @@ export function stripDangerous(html: string): string {
 /** Keep only inline formatting tags and safe attributes. */
 export function sanitizeRichText(html: string): string {
   const cleaned = stripDangerous(html).replace(/<!--[\s\S]*?-->/g, '');
-  return cleaned.replace(/<\/?([a-zA-Z0-9]+)([^>]*)>/g, (whole, tag: string, attrs: string) => {
+  // A quoted attribute may hold ">" (a mailto like "Support <help@x.com>"), so tags are matched quote-aware.
+  return cleaned.replace(/<\/?([a-zA-Z0-9]+)((?:[^>"']|"[^"]*"|'[^']*')*)>/g, (whole, tag: string, attrs: string) => {
     const t = tag.toLowerCase();
     if (!ALLOWED_TAGS.has(t)) return '';
     if (whole.startsWith('</')) return `</${t}>`;
@@ -31,8 +32,10 @@ export function sanitizeRichText(html: string): string {
       if (!ALLOWED_ATTRS.has(n)) return '';
       let v = String(d ?? s ?? u ?? '');
       if (n === 'href' && !/^(https?:|mailto:|tel:|#|\{\{)/i.test(v.trim())) v = '#';
+      // "mailto:Support <help@x.com>?subject=…" → "mailto:help@x.com?subject=…": not every mail app reads a display name.
+      if (n === 'href') v = v.replace(/^(\s*mailto:)[^<?]*<([^>@\s]+@[^>\s]+)>/i, '$1$2');
       if (n === 'style') v = v.replace(/expression\s*\(|url\s*\(\s*['"]?\s*javascript:/gi, '');
-      kept.push(`${n}="${v.replace(/"/g, '&quot;')}"`);
+      kept.push(`${n}="${v.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}"`);
       return '';
     });
     const selfClose = /\/\s*$/.test(attrs) || t === 'br';
