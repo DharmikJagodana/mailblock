@@ -647,7 +647,8 @@ function vmlButton(p: ButtonProps, label: string, href: string, ctx: Ctx): strin
   const borderW = p.border?.width ?? 0;
   const block = padSides((p as { padding?: string }).padding ?? '10px');
   const avail = Math.max(40, Math.floor((ctx.colPx ?? ctx.body.width) - block[1] - block[3]));
-  const plain = label.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  // Unescaped only to measure it; &amp; goes last so "&amp;lt;" stays "&lt;".
+  const plain = label.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
   const width = p.fullWidth ? avail : Math.min(avail, textWidth(plain, p.fontSize, p.fontWeight, (ctx.body.fontFamily.split(',')[0] || '')) + pl + pr + 2 * borderW);
   const height = Math.round(p.fontSize * 1.2 + pt + pb + 2 * borderW);
   const arc = Math.min(50, Math.round(((p.borderRadius || 0) / height) * 100));

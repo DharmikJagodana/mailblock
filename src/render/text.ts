@@ -20,7 +20,7 @@ export function htmlToText(html: string): string {
   let s = String(html ?? '');
   s = s.replace(/<head[\s\S]*?<\/head>/i, '');
   // Content for everyone but Outlook (<!--[if !mso]><!-->…<!--<![endif]-->) stays; Outlook-only copies go.
-  s = s.replace(/<!--\[if [^\]]*\]><!-->/gi, '').replace(/<!--<!\[endif\]-->/gi, '');
+  s = s.replace(/<!--\[if [^\]<]*\]><!-->/gi, '').replace(/<!--<!\[endif\]-->/gi, '');
   s = s.replace(/<!--\[if[\s\S]*?<!\[endif\]-->/gi, '').replace(/<!--[\s\S]*?-->/g, '');
   s = s.replace(/<(style|script|title)\b[\s\S]*?<\/\1>/gi, '');
   // Hidden blocks: the preheader and mobile-only duplicates.
