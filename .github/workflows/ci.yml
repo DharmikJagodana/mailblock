@@ -41,6 +41,8 @@ jobs:
         run: npm run build:mcp
       - name: Build (playground)
         run: npm run build:playground
+      - name: Build (demo)
+        run: npm run build:demo
 
   e2e:
     name: Editor UI tests (Playwright)
