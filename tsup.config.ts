@@ -14,6 +14,7 @@ export default defineConfig({
     'library/index': 'src/library/index.ts',
     'theme/index': 'src/theme/index.ts',
     'compat/index': 'src/compat/index.ts',
+    'send/index': 'src/send/index.ts',
     'editor/index': 'src/editor/index.ts',
   },
   format: ['esm', 'cjs'],

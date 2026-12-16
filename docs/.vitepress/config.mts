@@ -30,6 +30,7 @@ export default defineConfig({
           { text: 'Styling the editor', link: '/guide/design-system' },
           { text: 'Functional API', link: '/guide/api' },
           { text: 'Rendering', link: '/guide/rendering' },
+          { text: 'Sending', link: '/guide/sending' },
           { text: 'Data', link: '/guide/data' },
           { text: 'Dates, numbers and locales', link: '/guide/formats' },
           { text: 'Languages and data contracts', link: '/guide/languages' },
