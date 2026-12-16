@@ -18,6 +18,7 @@ export const BUILT_IN_LOCALES: Record<string, () => Promise<{ default: EditorMes
   de: () => import('./locales/de'),
   es: () => import('./locales/es'),
   fr: () => import('./locales/fr'),
+  he: () => import('./locales/he'),
 };
 
 /** Languages written right to left. */
@@ -62,10 +63,15 @@ export function browserLocale(extra: string[] = [], languages?: readonly string[
 }
 
 /** The built-in translation for a locale: the exact one, else its language's. */
+/** Old codes some systems still send (older Android and Java report Hebrew as "iw"). */
+const LEGACY_CODES: Record<string, string> = { iw: 'he', in: 'id', ji: 'yi' };
+
 export function builtInFor(locale: string): string | null {
   const want = locale.toLowerCase();
+  const base = baseLanguage(locale);
+  const lang = LEGACY_CODES[base] ?? base;
   const keys = Object.keys(BUILT_IN_LOCALES);
-  return keys.find((k) => k.toLowerCase() === want) ?? keys.find((k) => k.toLowerCase() === baseLanguage(locale)) ?? null;
+  return keys.find((k) => k.toLowerCase() === want) ?? keys.find((k) => k.toLowerCase() === lang) ?? null;
 }
 
 /** Load the built-in translation for a locale (resolves to null when there is none). */

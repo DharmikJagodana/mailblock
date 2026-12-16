@@ -5,7 +5,7 @@
  */
 import React, { useContext, useMemo, useState } from 'react';
 import { EditorContext } from './context';
-import { useT } from './config';
+import { useT, type Translate } from './config';
 import { Field, Select, Segmented, TextInput } from './controls';
 import { CurrencyInput, LocaleInput, TimeZoneInput } from './inputs';
 import { CALENDARS, NUMBERINGS, formatDateIn, formatNumberIn, isDateStyle, localeTag, type NumberSpec } from '../data/dates';
@@ -121,16 +121,17 @@ const NUMBER_FILTERS = ['number', 'currency', 'percent', 'compact', 'unit', 'acc
 const CASE_FILTERS = ['upper', 'lower', 'capitalize'];
 
 /** Short text for a chip: "Long", "EUR", "2 decimals", "Fallback". */
-export function filtersLabel(filters: TagFilter[]): string {
+export function filtersLabel(filters: TagFilter[], t: Translate): string {
   const parts: string[] = [];
   for (const f of filters) {
     const [a0] = f.args;
-    if (f.name === 'date') parts.push(DATE_PRESETS.find(([v]) => v === a0)?.[1] ?? (a0 && isDateStyle(a0) ? a0 : a0 || 'date'));
-    else if (f.name === 'currency' || f.name === 'accounting') parts.push(a0 && !/^\d+$/.test(a0) ? a0.toUpperCase() : 'currency');
-    else if (f.name === 'number') parts.push(a0 ? `${a0} decimals` : 'number');
+    const preset = DATE_PRESETS.find(([v]) => v === a0)?.[1];
+    if (f.name === 'date') parts.push(preset ? t(preset) : a0 && isDateStyle(a0) ? a0 : a0 || t('date'));
+    else if (f.name === 'currency' || f.name === 'accounting') parts.push(a0 && !/^\d+$/.test(a0) ? a0.toUpperCase() : t('currency'));
+    else if (f.name === 'number') parts.push(a0 ? t('{n} decimals', { n: a0 }) : t('number'));
     else if (f.name === 'percent') parts.push('%');
-    else if (f.name === 'compact') parts.push('compact');
-    else if (f.name === 'unit') parts.push(a0 || 'unit');
+    else if (f.name === 'compact') parts.push(t('compact'));
+    else if (f.name === 'unit') parts.push(a0 || t('unit'));
     else if (f.name === 'upper') parts.push('ABC');
     else if (f.name === 'lower') parts.push('abc');
     else if (f.name === 'capitalize') parts.push('Abc');

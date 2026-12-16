@@ -47,6 +47,10 @@ type PreviewProps = {
    * preview follows the browser's language by default; inside one it uses the editor's.
    */
   config?: EditorConfig;
+  /** How it opens: desktop or phone width. Default: desktop. */
+  device?: 'desktop' | 'mobile';
+  /** How it opens: light, the email's own dark colours, or colours inverted by the mail app. Default: light. */
+  colorScheme?: Theme;
 };
 
 /** Preview of the finished email: desktop and phone, light and dark, HTML and plain text, each language version. */
@@ -71,10 +75,12 @@ function PreviewView({
   components: componentsProp,
   language: languageProp = null,
   themes = null,
+  device: deviceProp = 'desktop',
+  colorScheme = 'light',
 }: PreviewProps) {
   const t = useT();
-  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
-  const [theme, setTheme] = useState<Theme>('light');
+  const [device, setDevice] = useState<'desktop' | 'mobile'>(deviceProp);
+  const [theme, setTheme] = useState<Theme>(colorScheme);
   const components = componentsProp ?? React.useContext(EditorContext)?.components ?? null;
   data = data ?? null;
   const [withData, setWithData] = useState(!!data);

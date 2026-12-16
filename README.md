@@ -83,7 +83,7 @@ export function TemplateEditor({ design, schema, theme }) {
 | `knownTags` | Merge tags your send pipeline fills, so the quality check doesn't flag them. |
 | `components`, `onEditComponent` | Your component store, for linked rows (see Central components). |
 | `themes`, `theme` | Your theme store, or one theme object to draw and export with (see Themes). |
-| `config` | The editor's language (`locale`: Arabic, German, French and Spanish built in, right-to-left aware; add your own with `locales`), text overrides, icons, which blocks and panels show, and slots for your own UI. See [Configuring the editor](https://dharmikjagodana.github.io/mailblock/guide/config). |
+| `config` | The editor's language (`locale`: Arabic, German, French, Hebrew and Spanish built in, right-to-left aware; add your own with `locales`), text overrides, icons, which blocks and panels show, and slots for your own UI. See [Configuring the editor](https://dharmikjagodana.github.io/mailblock/guide/config). |
 | `appearance` | The editor's own look: `{ theme: 'light' \| 'dark' \| 'system' \| 'your-name', tokens, density: 'compact' }`. Everything is styled from `--mb-*` design tokens, so you can also theme it with plain CSS. See [Styling the editor](https://dharmikjagodana.github.io/mailblock/guide/design-system). |
 
 **The ref (`EmailEditorHandle`):**

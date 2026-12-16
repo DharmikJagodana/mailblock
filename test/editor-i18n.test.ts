@@ -28,6 +28,8 @@ describe('editor locale', () => {
 
   it('falls back from region to language to English', () => {
     expect(builtInFor('ar-AE')).toBe('ar');
+    expect(builtInFor('he-IL')).toBe('he');
+    expect(builtInFor('iw-IL')).toBe('he');
     expect(builtInFor('xx')).toBe(null);
     const i18n = createEditorI18n('pt-BR', { pt: { Undo: 'Desfazer' } });
     expect(i18n.t('Undo')).toBe('Desfazer');

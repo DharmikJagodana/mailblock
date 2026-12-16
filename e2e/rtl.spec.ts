@@ -27,7 +27,7 @@ test.describe('editor language and direction', () => {
     });
   }
 
-  for (const [browser, lang, dir, undo] of [['ar-AE', 'ar-AE', 'rtl', 'تراجع'], ['de-AT', 'de-AT', 'ltr', 'Rückgängig'], ['ja-JP', 'en', 'ltr', 'Undo']] as const) {
+  for (const [browser, lang, dir, undo] of [['ar-AE', 'ar-AE', 'rtl', 'تراجع'], ['he-IL', 'he-IL', 'rtl', 'ביטול'], ['de-AT', 'de-AT', 'ltr', 'Rückgängig'], ['ja-JP', 'en', 'ltr', 'Undo']] as const) {
     test(`opens in the browser's language: ${browser}`, async ({ browser: b }) => {
       const context = await b.newContext({ locale: browser });
       const page = await context.newPage();
