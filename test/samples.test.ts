@@ -15,7 +15,7 @@ const outlookTables = (html: string) => [...html.matchAll(/<!--\[if mso \| IE\]>
 
 describe('every sample renders for every language and mail app', () => {
   it.each(cases)('%s in %s', async (_name, lang, s) => {
-    const r = await renderEmail(s.design, { data: s.data, language: lang === 'en' ? null : lang, now: new Date('2026-12-15T12:00:00Z') });
+    const r = await renderEmail(s.design, { data: s.data, customBlocks: s.customBlocks, language: lang === 'en' ? null : lang, now: new Date('2026-12-15T12:00:00Z') });
     const html = r.html;
     expect(r.errors).toEqual([]);
     expect(r.language).toBe(lang === 'en' ? s.design.body.lang || 'en' : lang);
