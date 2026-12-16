@@ -67,9 +67,37 @@ describe('every block in every email client', () => {
     expect(html).not.toContain('min-width:45px');
   });
 
-  it('menu links get spaces in Outlook for Windows, which ignores their padding', async () => {
+  it('menu items sit in their own padded cells in Outlook for Windows, which ignores padding on links', async () => {
     const html = await render([SAMPLES.menu]);
-    expect(html).toContain('</a><!--[if mso]>&nbsp;&nbsp;&nbsp;<![endif]--><span');
+    expect(html).toContain('<!--[if mso]><table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center"><tr><![endif]-->');
+    expect(html).toMatch(/<!--\[if mso\]><td style="padding:[^"]+;"><!\[endif\]--><a href="https:\/\/example.com"/);
+    expect(html).toContain('<!--[if mso]></tr></table><![endif]-->');
+    // The separator is a mixed colour, not opacity, which Outlook ignores.
+    expect(html).not.toMatch(/opacity:\s*\.5/);
+  });
+
+  it('buttons are drawn again in VML for Outlook for Windows: rounded, a link edge to edge, and sized to the text', async () => {
+    const btn = createBlock('button', { text: 'Track your order', href: 'https://example.com/t?a=1&b=2', borderRadius: 24, fontSize: 15, innerPadding: '12px 24px' });
+    const html = await render([btn]);
+    const vml = /<!--\[if mso\]><tr><td align="center"[^>]*><v:roundrect [^>]*href="https:\/\/example.com\/t\?a=1&amp;b=2" style="height:(\d+)px;v-text-anchor:middle;width:(\d+)px;" arcsize="(\d+)%"/.exec(html);
+    expect(vml).toBeTruthy();
+    const [, h, w, arc] = vml!.map(Number);
+    expect(h).toBe(Math.round(15 * 1.2 + 24));
+    // About the real width: text ~120px plus 48px padding, never narrower than the text.
+    expect(w).toBeGreaterThan(160);
+    expect(w).toBeLessThan(210);
+    expect(arc).toBe(50);
+    expect(html).toContain('<w:anchorlock/><center style="color:');
+    // Everyone else gets the normal button, hidden from Outlook.
+    const at = html.indexOf('<!--[if !mso]><!-->', html.indexOf('<body'));
+    expect(html.indexOf('Track your order')).toBeGreaterThan(at);
+    expect(html.indexOf('<!--<![endif]-->', at)).toBeLessThan(html.indexOf('v:roundrect'));
+
+    const full = await render([createBlock('button', { text: 'Go', href: 'https://example.com', fullWidth: true })]);
+    // A full-width button spans the column less the block padding (600 - 2 x 10).
+    expect(full).toMatch(/v-text-anchor:middle;width:580px;/);
+    const bordered = await render([SAMPLES.button]);
+    expect(bordered).toMatch(/strokecolor="#111111" strokeweight="2px"/);
   });
 
   it('lists are indented with a margin on the start side, which Outlook keeps', async () => {
