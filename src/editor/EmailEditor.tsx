@@ -1,5 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useSensor, useSensors, KeyboardSensor, CollisionDetection } from '@dnd-kit/core';
+import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useSensor, useSensors, KeyboardSensor, CollisionDetection, Modifier } from '@dnd-kit/core';
 import { sampleData as makeSampleData } from '../data/sample';
 import type { DataSchema, RenderData } from '../data/types';
 import { renderEmailInBrowser } from '../render/browser';
@@ -33,6 +33,7 @@ import { DataPanel } from './DataPanel';
 import { defaultLanguage, editInLanguage, listLanguages, localizeDesign } from '../api/translations';
 import { ToolbarMenu, type ToolbarMenuItem } from './Menu';
 import { languageName } from './langCodes';
+import { trapTab } from './dialog';
 
 export interface EmailEditorProps {
   /** Initial design. Changing it later replaces the design and clears history. */
@@ -201,9 +202,42 @@ export interface EmailEditorHandle {
   closeData: () => void;
 }
 
+/**
+ * The drop target under the pointer, else the one nearest the pointer (within
+ * 240px), so dropping on the middle of a block lands in the gap next to it.
+ * Measured from the pointer rather than the dragged chip, which can sit away
+ * from the cursor when dragging starts from a toolbar handle.
+ */
 const collision: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
-  return hits.length ? hits : rectIntersection(args);
+  if (hits.length) return hits;
+  const p = args.pointerCoordinates;
+  if (!p) return rectIntersection(args);
+  let best: (typeof args.droppableContainers)[number] | null = null;
+  let bestDistance = Infinity;
+  for (const c of args.droppableContainers) {
+    const r = args.droppableRects.get(c.id);
+    if (!r || c.disabled) continue;
+    const dx = Math.max(r.left - p.x, 0, p.x - r.right);
+    const dy = Math.max(r.top - p.y, 0, p.y - r.bottom);
+    const d = Math.hypot(dx, dy);
+    if (d < bestDistance) [best, bestDistance] = [c, d];
+  }
+  return best && bestDistance <= 240 ? [{ id: best.id, data: { droppableContainer: best, value: bestDistance } }] : [];
+};
+
+/** Keeps the drag chip next to the cursor wherever the drag started. */
+function getEventCoordinates(e: Event): { x: number; y: number } | null {
+  const t = (e as TouchEvent).touches?.[0] ?? (e as TouchEvent).changedTouches?.[0];
+  if (t) return { x: t.clientX, y: t.clientY };
+  const m = e as MouseEvent;
+  return typeof m.clientX === 'number' ? { x: m.clientX, y: m.clientY } : null;
+}
+
+const chipAtCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
+  const at = activatorEvent ? getEventCoordinates(activatorEvent) : null;
+  if (!at || !draggingNodeRect) return transform;
+  return { ...transform, x: transform.x + at.x - draggingNodeRect.left + 12, y: transform.y + at.y - draggingNodeRect.top + 12 };
 };
 
 export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
@@ -309,12 +343,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     return () => clearTimeout(id);
   }, [drawer]);
   const trapFocus = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (e.key !== 'Tab' || !drawer) return;
-    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null);
-    if (!items.length) return;
-    const [first, last] = [items[0], items[items.length - 1]];
-    if (e.shiftKey && document.activeElement === first) (e.preventDefault(), last.focus());
-    else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first.focus());
+    if (drawer) trapTab(e, e.currentTarget);
   };
   /** Set before undo/redo so the change isn't reported as an add or delete. */
   const fromHistory = useRef(false);
@@ -807,7 +836,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
         data-mb-theme={look.theme}
         data-mb-density={look.density}
         onKeyDown={drawer ? (e) => { if (e.key === 'Escape') setDrawer(null); } : undefined}
-        style={tokenStyle ? { ...tokenStyle, ...style } : style}
+        style={{ ...tokenStyle, ...style, ...(typingBar ? ({ '--mb-keyboard-offset': `${typingBar.bottom}px` } as React.CSSProperties) : {}) }}
       >
         {toolbar !== false && (
         <div className={`mb-topbar${lang ? ' is-translating' : ''}`}>
@@ -918,7 +947,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
                   <button type="button" className="mb-icon-btn" onClick={() => setDrawer(null)} aria-label={t('Close')}>{icon('close')}</button>
                 </div>
                 {checkOpen ? (
-                  <QualityPanel tokenPrefix={tokenPrefix} knownTags={allKnownTags} renderers={renderers} onClose={() => { setPanel(null); setDrawer(null); }} />
+                  <QualityPanel tokenPrefix={tokenPrefix} knownTags={allKnownTags} renderers={renderers} onShowSettings={() => setPanel(null)} onClose={() => { setPanel(null); setDrawer(null); }} />
                 ) : panel === 'languages' ? (
                   <TranslationsPanel design={design} change={change} editing={lang} onEdit={setEditLang} readOnly={readOnly} onClose={() => { setPanel(null); setDrawer(null); }} />
                 ) : panel === 'data' ? (
@@ -942,7 +971,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               </div>
             )}
           </div>
-          <DragOverlay dropAnimation={null}>{dragLabel ? <div className="mb-drag-overlay">{dragLabel}</div> : null}</DragOverlay>
+          <DragOverlay dropAnimation={null} modifiers={[chipAtCursor]}>{dragLabel ? <div className="mb-drag-overlay">{dragLabel}</div> : null}</DragOverlay>
         </DndContext>
         {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       </div>

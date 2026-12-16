@@ -48,7 +48,7 @@ export function Canvas() {
         dir={b.direction}
         style={{ width, fontFamily: b.fontFamily, fontSize: b.fontSize, color: b.textColor, ['--mb-link' as any]: b.linkColor, ['--mb-link-deco' as any]: b.linkUnderline ? 'underline' : 'none' }}
       >
-        <RowSlot index={0} />
+        {design.rows.length > 0 && <RowSlot index={0} />}
         {rowRuns(design).map((run) =>
           run.group ? (
             <React.Fragment key={run.group + run.start}>
@@ -62,7 +62,8 @@ export function Canvas() {
             </React.Fragment>
           )
         )}
-        {!design.rows.length && (config.slots?.emptyCanvas ?? (
+        {!design.rows.length && (
+          <EmptyDrop>{config.slots?.emptyCanvas ?? (
           <StarterScreen
             onStart={(rows) => {
               update((d) => ({ ...d, rows }));
@@ -75,7 +76,8 @@ export function Canvas() {
               select({ kind: 'row', id: row.id });
             }}
           />
-        ))}
+        )}</EmptyDrop>
+        )}
       </div>
     </div>
   );
@@ -119,6 +121,16 @@ function GroupView({ run }: { run: RowRun }) {
     </div>
   );
   return group.repeat ? <WithinContext.Provider value={[...within, group.repeat]}>{inner}</WithinContext.Provider> : inner;
+}
+
+/** The empty email: the whole starter area takes drops, as its text says. */
+function EmptyDrop({ children }: { children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: 'rowslot:0' });
+  return (
+    <div ref={setNodeRef} className={`mb-empty-drop${isOver ? ' is-over' : ''}`}>
+      {children}
+    </div>
+  );
 }
 
 function RowSlot({ index }: { index: number }) {

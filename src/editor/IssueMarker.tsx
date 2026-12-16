@@ -7,6 +7,7 @@ import React from 'react';
 import { useEditor } from './context';
 import { useIcon, useT, useTx } from './config';
 import { applyIssueFix, ISSUE_FIELD_LABELS } from './QualityPanel';
+import { focusInspectorField } from './focus';
 
 export function IssueMarker({ nodeId, kind }: { nodeId: string; kind: 'row' | 'block' }) {
   const t = useT();
@@ -21,7 +22,7 @@ export function IssueMarker({ nodeId, kind }: { nodeId: string; kind: 'row' | 'b
   const focusField = (field: string) => {
     select(kind === 'row' ? { kind: 'row', id: nodeId } : { kind: 'block', id: nodeId });
     setOpenIssue(null);
-    setTimeout(() => document.querySelector<HTMLElement>(`.mb-inspector [data-mb-field="${field}"] input, .mb-inspector [data-mb-field="${field}"] textarea`)?.focus(), 120);
+    focusInspectorField(field);
   };
   return (
     <div className={`mb-issue-marker is-${level}${open ? ' is-open' : ''}`} onClick={stop} onPointerDown={stop}>

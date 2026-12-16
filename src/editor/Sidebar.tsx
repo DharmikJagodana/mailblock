@@ -174,7 +174,24 @@ const BLOCK_ALIASES: Record<string, string> = {
 function PaletteItem({ id, icon, label, onClick, wide }: { id: string; icon: React.ReactNode; label: string; onClick: () => void; wide?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id });
   return (
-    <button ref={setNodeRef} type="button" className={`mb-palette-item${wide ? ' is-wide' : ''}${isDragging ? ' is-dragging' : ''}`} onClick={onClick} {...attributes} {...listeners}>
+    <button
+      ref={setNodeRef}
+      type="button"
+      className={`mb-palette-item${wide ? ' is-wide' : ''}${isDragging ? ' is-dragging' : ''}`}
+      {...attributes}
+      {...listeners}
+      onClick={onClick}
+      onKeyDown={(e) => {
+        // Enter and Space add the block, as the hint says. Dragging stays on the pointer:
+        // dnd-kit's keyboard drag would otherwise take these keys and add nothing.
+        if ((e.key === 'Enter' || e.key === ' ') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+          e.preventDefault();
+          onClick();
+          return;
+        }
+        listeners?.onKeyDown?.(e);
+      }}
+    >
       <span className="mb-palette-icon">{icon}</span>
       <span>{label}</span>
     </button>

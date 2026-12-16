@@ -16,6 +16,7 @@ import { EditorContext } from './context';
 import type { Selection } from './context';
 import { useIcon, useT } from './config';
 import { useAsync } from './hooks';
+import { useDialogFocus } from './dialog';
 
 /** Where the History panel reads versions from. */
 export interface VersionSource {
@@ -212,9 +213,10 @@ function CompareDialog({ before, after, beforeLabel, changes, render, onClose, o
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
   const width = device === 'mobile' ? 375 : '100%';
+  const dialog = useDialogFocus<HTMLDivElement>();
   return (
     <div className="mb-modal" onClick={onClose}>
-      <div className="mb-modal-panel mb-compare" role="dialog" aria-modal="true" aria-label={t('Compare versions')} onClick={(e) => e.stopPropagation()}>
+      <div className="mb-modal-panel mb-compare" role="dialog" aria-modal="true" aria-label={t('Compare versions')} ref={dialog.ref} onKeyDown={dialog.onKeyDown} onClick={(e) => e.stopPropagation()}>
         <div className="mb-modal-head">
           <strong>{t('Compare versions')}</strong>
           <div className="mb-segmented">

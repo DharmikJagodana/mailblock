@@ -5,6 +5,35 @@ import { useEditor } from './context';
 import { useIcon, useT } from './config';
 import { MergeTagMenu } from './inputs';
 
+const coarsePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+/** Where the pointer last went down, so editing can start at the clicked spot rather than the start. */
+let lastPointer: { x: number; y: number; at: number } | null = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', (e) => (lastPointer = { x: e.clientX, y: e.clientY, at: Date.now() }), true);
+}
+
+function placeCaretAtPointer(el: HTMLElement): void {
+  const p = lastPointer;
+  if (!p || Date.now() - p.at > 800) return;
+  const r = el.getBoundingClientRect();
+  if (p.x < r.left || p.x > r.right || p.y < r.top || p.y > r.bottom) return;
+  const doc = el.ownerDocument as Document & { caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null };
+  let range: Range | null = null;
+  if (doc.caretPositionFromPoint) {
+    const pos = doc.caretPositionFromPoint(p.x, p.y);
+    if (pos) {
+      range = doc.createRange();
+      range.setStart(pos.offsetNode, pos.offset);
+    }
+  } else if (doc.caretRangeFromPoint) range = doc.caretRangeFromPoint(p.x, p.y);
+  if (!range || !el.contains(range.startContainer)) return;
+  range.collapse(true);
+  const sel = doc.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(range);
+}
+
 interface Props {
   html: string;
   onChange: (html: string) => void;
@@ -34,13 +63,30 @@ export function RichText({ html, onChange, style, tag = 'div', inline }: Props) 
     if (ref.current) ref.current.innerHTML = html;
     // Selected with the keyboard: wait for Enter before editing.
     if (focusIntent.keyboard) focusIntent.keyboard = false;
-    else ref.current?.focus();
+    // On a touch screen the first tap only selects, so the keyboard and the
+    // formatting bar don't cover the email; tapping the text again edits it.
+    else if (!coarsePointer()) {
+      ref.current?.focus();
+      if (ref.current) placeCaretAtPointer(ref.current);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // A new heading level swaps the element; give the new one its text.
+  const firstTag = useRef(true);
+  useEffect(() => {
+    if (firstTag.current) {
+      firstTag.current = false;
+      return;
+    }
+    if (ref.current) ref.current.innerHTML = last.current;
+  }, [tag]);
 
   const emit = () => {
     if (!ref.current) return;
     const clean = sanitizeRichText(ref.current.innerHTML);
+    // Leaving the text without changing it adds no undo step.
+    if (clean === last.current) return;
     last.current = clean;
     onChange(clean);
   };
@@ -118,23 +164,25 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
 
   return (
     <div className="mb-rt-toolbar" onMouseDown={saveSelection}>
-      <button type="button" title={t('Bold')} onMouseDown={cmd('bold')}><b>B</b></button>
-      <button type="button" title={t('Italic')} onMouseDown={cmd('italic')}><i>I</i></button>
-      <button type="button" title={t('Underline')} onMouseDown={cmd('underline')}><u>U</u></button>
-      <button type="button" title={t('Strikethrough')} onMouseDown={cmd('strikeThrough')}><s>S</s></button>
-      <button type="button" title={t('Link')} onMouseDown={link}>🔗</button>
-      {!inline && (
-        <>
-          <button type="button" title={t('Bulleted list')} onMouseDown={cmd('insertUnorderedList')}>•≡</button>
-          <button type="button" title={t('Numbered list')} onMouseDown={cmd('insertOrderedList')}>1≡</button>
-        </>
-      )}
-      <button type="button" title={t('Clear formatting')} onMouseDown={cmd('removeFormat')}>⌫</button>
-      {mergeTags.length > 0 && (
-        <div className="mb-tags">
+      {/* The buttons scroll sideways on narrow screens; the tag menu sits outside that scroller so it isn't cut off. */}
+      <div className="mb-rt-toolbar-scroll">
+        <button type="button" title={t('Bold')} aria-label={t('Bold')} onMouseDown={cmd('bold')}><b>B</b></button>
+        <button type="button" title={t('Italic')} aria-label={t('Italic')} onMouseDown={cmd('italic')}><i>I</i></button>
+        <button type="button" title={t('Underline')} aria-label={t('Underline')} onMouseDown={cmd('underline')}><u>U</u></button>
+        <button type="button" title={t('Strikethrough')} aria-label={t('Strikethrough')} onMouseDown={cmd('strikeThrough')}><s>S</s></button>
+        <button type="button" title={t('Link')} aria-label={t('Link')} onMouseDown={link}>🔗</button>
+        {!inline && (
+          <>
+            <button type="button" title={t('Bulleted list')} aria-label={t('Bulleted list')} onMouseDown={cmd('insertUnorderedList')}>•≡</button>
+            <button type="button" title={t('Numbered list')} aria-label={t('Numbered list')} onMouseDown={cmd('insertOrderedList')}>1≡</button>
+          </>
+        )}
+        <button type="button" title={t('Clear formatting')} aria-label={t('Clear formatting')} onMouseDown={cmd('removeFormat')}>⌫</button>
+        {mergeTags.length > 0 && (
           <button
             type="button"
             className="mb-tags-btn"
+            aria-expanded={tagsOpen}
             onMouseDown={(e) => {
               e.preventDefault();
               saveSelection();
@@ -143,17 +191,17 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
           >
             {'{{ }}'} {t('Merge tags')}
           </button>
-          {tagsOpen && (
-            <MergeTagMenu
-              tags={mergeTags}
-              onPick={insertTag}
-              onClose={() => {
-                setTagsOpen(false);
-                restoreSelection();
-              }}
-            />
-          )}
-        </div>
+        )}
+      </div>
+      {mergeTags.length > 0 && tagsOpen && (
+        <MergeTagMenu
+          tags={mergeTags}
+          onPick={insertTag}
+          onClose={() => {
+            setTagsOpen(false);
+            restoreSelection();
+          }}
+        />
       )}
     </div>
   );
