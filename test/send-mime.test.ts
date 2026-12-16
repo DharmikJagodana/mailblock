@@ -140,3 +140,10 @@ it('toBase64 and mimeDate', () => {
   expect(toBase64('ü?>', { url: true })).toBe('w7w_Pg');
   expect(mimeDate(new Date(Date.UTC(2026, 0, 5, 3, 4, 5)))).toBe('Mon, 05 Jan 2026 03:04:05 +0000');
 });
+
+it('isBlockedAttachment stays fast on long runs of spaces', () => {
+  const t = Date.now();
+  expect(isBlockedAttachment(`a${'\t'.repeat(100000)}x`)).toBe(false);
+  expect(isBlockedAttachment(`a.exe${' .'.repeat(50000)}`)).toBe(true);
+  expect(Date.now() - t).toBeLessThan(500);
+});

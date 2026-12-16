@@ -149,11 +149,13 @@ const BLOCKED_EXTENSIONS = new Set(
  * Gmail's list. Trailing dots and spaces ("invoice.exe. ") don't hide it.
  */
 export function isBlockedAttachment(filename: string, extension?: string): boolean {
-  const clean = (v: unknown) =>
-    String(v ?? '')
-      .trim()
-      .toLowerCase()
-      .replace(/[\s.]+$/, '');
+  // Trailing dots and spaces dropped with a loop, not a regex, so long runs stay fast.
+  const clean = (v: unknown) => {
+    const s = String(v ?? '').toLowerCase();
+    let end = s.length;
+    while (end > 0 && (s[end - 1] === '.' || /\s/.test(s[end - 1]))) end--;
+    return s.slice(0, end).trim();
+  };
   const parts = clean(filename).split('.');
   const fromName = parts.length > 1 ? parts.pop()! : '';
   const fromExt = clean(extension).replace(/^\./, '');

@@ -125,11 +125,11 @@ function decodeEntities(s: string): string {
 }
 
 const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-const escapeText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Visible text of a piece of HTML, whitespace collapsed. */
 function plain(html: string): string {
-  return decodeEntities(html.replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]*>/g, ' '))
+  // Comments and tags become spaces; a stray "<" left by broken markup is dropped too.
+  return decodeEntities(html.replace(/<!--[\s\S]*?-->|<[^>]*>/g, ' ').replace(/[<>]/g, ' '))
     .replace(/\s+/g, ' ')
     .trim();
 }
