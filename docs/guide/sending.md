@@ -24,7 +24,27 @@ const email = prepareEmail(rendered.html, {
 const raw = buildMime({ from, to: recipient.email, subject: email.subject!, html: email.html, text: email.text, headers: email.headers });
 ```
 
+Add `preheader: 'Your {{month}} summary'`, `lang: recipient.locale` and `addMeta: true` to set the inbox preview text, the language and the email's meta tags, which other editors often leave out (see [The document](#the-document)). The `<title>` is set from the subject when the HTML's title is empty.
+
 `prepareEmail` runs the steps in the order that keeps them from undoing each other: merge tags, utm parameters, click tracking, the open pixel, the text part (made from the final HTML, so it carries the tracked links) and the List-Unsubscribe headers. Each step is also a function of its own, below.
+
+## The document
+
+mailblock's own renders already set all of these. HTML from other editors often doesn't: an Unlayer export has an empty `<title>`, no language and no preview text.
+
+```ts
+import { setPreheader, setTitle, setLanguage, addEmailMeta } from '@mailblock/core/send';
+
+html = setPreheader(html, 'Your order has shipped'); // the grey text after the subject in the inbox
+html = setTitle(html, subject);
+html = setLanguage(html, 'ar');                       // lang="ar" dir="rtl" on <html>, dir on <body>
+html = addEmailMeta(html);
+```
+
+- `setPreheader` puts the text in a hidden block at the top of the body, with invisible filler so the preview stops there and doesn't pull in the start of the email. It replaces a preheader that's already there, so it's safe to call on a mailblock render. An empty text removes it. The plain-text part leaves it out.
+- `setTitle` fills, replaces or adds the `<title>`. Screen readers read it first, and "view in browser" pages show it.
+- `setLanguage` sets `lang` (screen readers use it to choose a voice) and `dir`. The direction comes from the language unless you pass one, so Arabic, Hebrew, Persian and Urdu read right to left. `textDirection(lang)` gives it on its own.
+- `addEmailMeta` adds what's missing: a doctype, the UTF-8 charset (without it some apps garble accented letters), the mobile viewport, Apple Mail's no-reformatting tag, and format-detection, so iOS doesn't turn dates, numbers and addresses into blue links. Tags already there are left alone.
 
 ## Merge tags
 
