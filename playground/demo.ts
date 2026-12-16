@@ -40,8 +40,8 @@ export function demoDesign(): EmailDesign {
   rep.props.columns = [
     defaultRepeaterColumn('name', 'Item'),
     { ...defaultRepeaterColumn('qty', 'Qty'), align: 'center', width: 12 },
-    { ...defaultRepeaterColumn('price', 'Unit price'), align: 'right', renderer: 'number', format: { currency: 'USD' } },
-    { ...defaultRepeaterColumn('total', 'Total'), align: 'right', renderer: 'number', format: { currency: 'USD' }, aggregate: 'sum' },
+    { ...defaultRepeaterColumn('price', 'Unit price'), align: 'right', renderer: 'number', format: { numberStyle: 'currency' } },
+    { ...defaultRepeaterColumn('total', 'Total'), align: 'right', renderer: 'number', format: { numberStyle: 'currency' }, aggregate: 'sum' },
     { ...defaultRepeaterColumn('line_status', 'Status'), hideOnMobile: true },
   ];
   rep.props.showTotals = true;
@@ -86,7 +86,7 @@ export function demoDesign(): EmailDesign {
   pDetails.props.padding = '4px 24px';
   pDetails.props.contentBackgroundColor = '#f7f9fc';
   pDetails.columns[0].blocks = [createBlock('field', { path: 'qty', label: 'Quantity', labelPosition: 'top' })];
-  pDetails.columns[1].blocks = [createBlock('field', { path: 'price', label: 'Unit price', labelPosition: 'top', renderer: 'number', format: { currency: 'USD' } })];
+  pDetails.columns[1].blocks = [createBlock('field', { path: 'price', label: 'Unit price', labelPosition: 'top', renderer: 'number', format: { numberStyle: 'currency' } })];
   pDetails.columns[2].blocks = [createBlock('field', { path: 'due', label: 'Due', labelPosition: 'top' })];
   const pStatus = createRow([1]);
   pStatus.props.padding = '4px 24px 16px';

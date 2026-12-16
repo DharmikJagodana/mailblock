@@ -12,7 +12,7 @@ const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 
 test.describe('rendered emails', () => {
   for (const s of samples()) {
-    for (const lang of SAMPLE_LANGUAGES) {
+    for (const lang of s.languages ?? SAMPLE_LANGUAGES) {
       test(`${s.name} in ${lang} fits phones and desktops`, async ({ page }) => {
         const { html } = await renderEmail(s.design, { data: s.data, language: lang === 'en' ? null : lang, now: new Date('2026-12-15T12:00:00Z') });
         // No network: images are a 1×1 picture.

@@ -1,11 +1,21 @@
 import * as api from '../src/api';
 import { createMemoryLibrary, publishTheme, saveRowsAsComponent, tagComponentVersion, tagThemeVersion } from '../src/library';
+import type { ComponentStore, TemplateStore, ThemeStore } from '../src/library';
 import type { EmailDesign } from '../src/schema/types';
 import { demoDesign } from './demo';
 
 /** A demo library with a brand header (v1 navy, v2 purple, "stable" = v1) and a footer (v1, v2). */
 export async function demoLibrary(): Promise<{ store: ReturnType<typeof createMemoryLibrary>; design: EmailDesign }> {
   const store = createMemoryLibrary();
+  return { store, design: await seedDemoLibrary(store) };
+}
+
+/**
+ * Fills any store (memory, SQLite, your API) with the demo's shared header and
+ * footer, two themes and a "welcome" template with three versions. Returns the
+ * current design, linked to them.
+ */
+export async function seedDemoLibrary(store: ComponentStore & TemplateStore & ThemeStore, templateId = 'welcome', name = 'Welcome email'): Promise<EmailDesign> {
   let design = demoDesign();
   const header = design.rows.find((r) => r.name === 'Brand header')!;
   const footer = design.rows.find((r) => r.name === 'Brand footer')!;
@@ -45,11 +55,11 @@ export async function demoLibrary(): Promise<{ store: ReturnType<typeof createMe
 
   // Template history for the History panel: a first draft, a copy edit, then the current design.
   const firstDraft = { ...design, rows: design.rows.slice(0, Math.max(2, design.rows.length - 3)) };
-  await store.createTemplateVersion('welcome', firstDraft, { name: 'Welcome email', note: 'First draft', createdBy: 'Dana' });
+  await store.createTemplateVersion(templateId, firstDraft, { name, note: 'First draft', createdBy: 'Dana' });
   const heading = design.rows.flatMap((r) => r.columns.flatMap((c) => c.blocks)).find((b) => b.type === 'heading' && b.id !== headingId);
   const copyEdit = heading ? api.updateBlock(design, { blockId: heading.id, props: { html: 'Your deal is moving' } }).design : design;
-  await store.createTemplateVersion('welcome', copyEdit, { note: 'Copy edits', createdBy: 'Sam' });
-  await store.createTemplateVersion('welcome', design, { note: 'Added the line items table', createdBy: 'Dana' });
-  await store.setTemplateTag('welcome', 'live', 2);
-  return { store, design };
+  await store.createTemplateVersion(templateId, copyEdit, { note: 'Copy edits', createdBy: 'Sam' });
+  await store.createTemplateVersion(templateId, design, { note: 'Added the line items table', createdBy: 'Dana' });
+  await store.setTemplateTag(templateId, 'live', 2);
+  return design;
 }

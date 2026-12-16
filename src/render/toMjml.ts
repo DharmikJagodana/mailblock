@@ -190,6 +190,7 @@ export function toMjml(design: EmailDesign, opts: ToMjmlOptions = {}): ToMjmlRes
         .eb-hide-desktop { display: block !important; max-height: none !important; overflow: visible !important; }
         td.eb-hide-mobile, th.eb-hide-mobile { display: none !important; }
         .eb-tbl td, .eb-tbl th { padding-left: 4px !important; padding-right: 4px !important; }
+        td.eb-tbl { padding-left: 0 !important; padding-right: 0 !important; }
       }
       ${darkCss(body)}
       ${stripDangerous(body.customCss || '').replace(/<\/?[^>]+>/g, '')}
@@ -387,7 +388,7 @@ function commonAttrs(b: Block, ctx: Ctx): string {
   // Grey text someone picked (a muted footer) turns a lighter grey in dark mode instead of staying dark on dark.
   const own = (b.props as { color?: string }).color;
   const mutedText = !usesBodyText && !!own && isDarkNeutral(own);
-  const classes = [hideClass(b.hideOn), ctx.opts.annotate ? `eb-block-${b.id}` : '', usesBodyText ? 'eb-t' : '', mutedText ? 'eb-m' : '', ctx.design.body.darkMode && (b.type === 'table' || b.type === 'repeater') ? 'eb-tbl' : ''].filter(Boolean).join(' ');
+  const classes = [hideClass(b.hideOn), ctx.opts.annotate ? `eb-block-${b.id}` : '', usesBodyText ? 'eb-t' : '', mutedText ? 'eb-m' : '', b.type === 'table' || b.type === 'repeater' ? 'eb-tbl' : ''].filter(Boolean).join(' ');
   const p = b.props as { padding?: string; backgroundColor?: string };
   return `${attr('padding', p.padding)}${attr('container-background-color', p.backgroundColor)}${attr('css-class', classes)}`;
 }

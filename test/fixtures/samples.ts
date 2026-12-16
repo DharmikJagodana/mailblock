@@ -12,14 +12,20 @@ import { createBlock, createDesign, createRow } from '../../src/schema/defaults'
 import type { BlockType, EmailDesign, Row } from '../../src/schema/types';
 import type { RenderData } from '../../src/data/types';
 import { demoDesign } from '../../playground/demo';
+import { withVersions } from '../../playground/versions';
 import { dealSchema, renderData } from './deal';
+import { renderDataHe } from './deal-he';
 
-/** One sentence per language stands in for a translator: long German words, right-to-left Arabic, Japanese without spaces. */
+/** One sentence per language stands in for a translator: long German words, right-to-left Arabic and Hebrew, Japanese without spaces. */
 export const SAMPLE_SENTENCES: Record<string, string> = {
   de: 'Ihre Bestellung wurde erfolgreich bearbeitet und wird bald versendet',
   ar: 'تمت معالجة طلبك بنجاح وسيتم شحنه قريبًا',
   ja: 'ご注文は正常に処理され、まもなく発送されます',
+  he: 'ההזמנה שלכם עובדה בהצלחה ותישלח בקרוב',
 };
+
+/** Languages written right to left, among the sample languages. */
+export const RTL_SAMPLE_LANGUAGES = ['ar', 'he'];
 export const SAMPLE_LANGUAGES = ['en', ...Object.keys(SAMPLE_SENTENCES)];
 
 function withLanguages(d: EmailDesign): EmailDesign {
@@ -55,6 +61,8 @@ export interface Sample {
   name: string;
   design: EmailDesign;
   data: RenderData | null;
+  /** The languages to check it in; all sample languages when not set. */
+  languages?: string[];
 }
 
 export function samples(): Sample[] {
@@ -75,5 +83,9 @@ export function samples(): Sample[] {
     'All block types in one email'
   );
   out.push({ name: 'every-block', design: every, data: renderData });
-  return out.map((s) => ({ ...s, design: withLanguages(s.design) }));
+  return [
+    ...out.map((s) => ({ ...s, design: withLanguages(s.design) })),
+    // The demo written in Hebrew by hand, with Hebrew data: shekels, Hebrew names and a Latin brand name inside Hebrew text.
+    { name: 'demo-hebrew', design: withVersions(demoDesign()), data: renderDataHe, languages: ['he'] },
+  ];
 }
