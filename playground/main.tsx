@@ -47,11 +47,13 @@ const CUSTOM_BLOCKS: CustomBlockDef[] = [
       { key: 'note', label: 'Note', kind: 'text', hint: 'Merge tags work here' },
       { key: 'color', label: 'Colour', kind: 'color' },
     ],
+    // A table cell, not a div: Outlook for Windows only pads and borders table cells.
     toHtml: (v, ctx) =>
-      `<div style="border:2px dashed ${ctx.resolve(v.color)};border-radius:8px;padding:16px;text-align:center;">` +
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr>` +
+      `<td align="center" style="border:2px dashed ${ctx.resolve(v.color)};border-radius:8px;padding:16px;text-align:center;">` +
       `<div style="font-size:13px;color:#6b7280;">${ctx.resolve(v.title)}</div>` +
-      `<div style="font-size:26px;font-weight:700;letter-spacing:3px;color:${ctx.resolve(v.color)};margin:6px 0;">${ctx.resolve(v.code)}</div>` +
-      `<div style="font-size:12px;color:#6b7280;">${ctx.resolve(v.note)}</div></div>`,
+      `<div style="font-size:26px;line-height:34px;font-weight:700;letter-spacing:3px;color:${ctx.resolve(v.color)};margin:6px 0;">${ctx.resolve(v.code)}</div>` +
+      `<div style="font-size:12px;color:#6b7280;">${ctx.resolve(v.note)}</div></td></tr></table>`,
   },
 ];
 

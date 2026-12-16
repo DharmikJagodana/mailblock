@@ -161,6 +161,16 @@ const RULES: Rule[] = [
     find: inStyles(/position\s*:\s*(absolute|fixed|relative)|float\s*:\s*(left|right)/gi),
   },
   {
+    feature: 'Padding on div or p (custom HTML)',
+    level: 'warning',
+    clients: OUTLOOK_WORD,
+    message: 'Outlook for Windows only pads table cells, so the box loses its inner spacing. Put the content in a table cell (<td style="padding:…">) instead.',
+    find: (h) => {
+      const outside = h.replace(/<!--\[if mso[\s\S]*?<!\[endif\]-->/gi, '');
+      return [...outside.matchAll(/<(div|p)\b[^>]*\sstyle="([^"]*)"/gi)].filter((m) => /(^|;)\s*padding(-(top|right|bottom|left))?\s*:\s*(?!0(px)?\s*(;|$))[^;]/i.test(m[2])).length;
+    },
+  },
+  {
     feature: 'Box shadows',
     level: 'info',
     clients: ['outlook-windows', 'gmail-app', 'yahoo'],

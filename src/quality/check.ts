@@ -53,6 +53,7 @@ export interface Issue {
     | 'heading-order'
     | 'timer-end'
     | 'empty-row'
+    | 'narrow-columns'
     | 'link-text'
     | 'lang'
     | 'table-header'
@@ -388,6 +389,12 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
   design.rows.forEach((row) => {
     const nested = !!row.repeat || !!(row.group && design.groups?.[row.group]?.repeat);
     const blocks = row.columns.flatMap((c) => c.blocks);
+    // Columns kept side by side on phones: on a 320px screen each one gets a share of what is left after the row's padding.
+    if (row.props.stackOnMobile === false && row.columns.length >= 3) {
+      const sum = row.cells.reduce((a, b) => a + b, 0) || 1;
+      const narrowest = Math.round((Math.min(...row.cells) / sum) * (320 - 16) - 20);
+      if (narrowest < 80) push({ level: 'warning', code: 'narrow-columns', text: tx('This row keeps {n} columns side by side on phones, so the narrowest is about {px}px wide on a small phone. Let the columns stack, or use fewer of them.', { n: row.columns.length, px: Math.max(0, narrowest) }), nodeId: row.id, nodeKind: 'row' });
+    }
     if (!blocks.length) push({ level: 'info', code: 'empty-row', text: tx('Empty row: it adds space but no content.'), nodeId: row.id, nodeKind: 'row', fix: { label: tx('Remove row'), remove: true } });
     row.columns.forEach((col) =>
       col.blocks.forEach((b) => {
@@ -479,6 +486,10 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
           case 'repeater':
             textChars += 80;
             if (b.type === 'field') checkTags({ _path: `{{${b.props.path.includes('.') ? b.props.path : `${prefix}.${b.props.path}`}}}` }, nested, id, 'block');
+            if (b.type === 'repeater' && b.props.layout !== 'list') {
+              const onPhones = b.props.columns.filter((c) => !c.hideOnMobile).length;
+              if (onPhones >= 5) push({ level: 'warning', code: 'narrow-columns', text: tx('This table shows {n} columns on phones, which is more than fit on a small phone. Hide the less important ones on mobile.', { n: onPhones }), nodeId: id, nodeKind: 'block' });
+            }
             break;
           case 'timer':
             if (!b.props.endAt) push({ level: 'error', code: 'timer-end', text: tx('Countdown timer has no end time.'), nodeId: id, nodeKind: 'block' });

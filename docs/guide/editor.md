@@ -134,8 +134,10 @@ const promo: CustomBlockDef = {
     { key: 'note', label: 'Note', kind: 'text' },
   ],
   // ctx.resolve fills merge tags and escapes the result.
-  toHtml: (v, ctx) => `<div style="border:2px dashed #3b5bdb;padding:16px;text-align:center">
-    <b>${ctx.resolve(v.code)}</b><br>${ctx.resolve(v.note)}</div>`,
+  // Pad and border a table cell, not a div: Outlook for Windows only pads table cells.
+  toHtml: (v, ctx) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate"><tr>
+    <td align="center" style="border:2px dashed #3b5bdb;padding:16px;text-align:center">
+    <b>${ctx.resolve(v.code)}</b><br>${ctx.resolve(v.note)}</td></tr></table>`,
 };
 <EmailEditor customBlocks={[promo]} … />
 ```

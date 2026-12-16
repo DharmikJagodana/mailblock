@@ -104,19 +104,19 @@ export function timerHtml(p: TimerProps, r: Remaining | null): string {
   units.push([r ? (p.showDays ? r.hours : r.days * 24 + r.hours) : null, p.labels.hours]);
   units.push([r ? r.minutes : null, p.labels.minutes]);
   if (p.showSeconds) units.push([r ? r.seconds : null, p.labels.seconds]);
+  // Every box is a table cell: Outlook for Windows (Word) only pads, sizes and colours table cells, not divs.
+  const bg = escapeHtml(p.digitBackground);
+  const labelSize = Math.max(12, Math.round(p.fontSize * 0.4));
   const cells = units
     .map(
       ([n, label]) =>
-        `<td style="padding:0 4px;text-align:center;vertical-align:top;"><div style="background:${escapeHtml(p.digitBackground)};color:${escapeHtml(
+        `<td class="eb-timer-u" style="padding:0 4px;text-align:center;vertical-align:top;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;"><tr><td align="center" bgcolor="${bg}" width="${Math.round(Math.max(1.6, pad(n).length * 0.62) * p.fontSize)}" style="background-color:${bg};color:${escapeHtml(
           p.digitColor
-        )};font-size:${p.fontSize}px;font-weight:700;line-height:1;padding:12px 10px;border-radius:6px;min-width:${Math.round(
-          p.fontSize * 1.6
-        )}px;font-variant-numeric:tabular-nums;">${pad(n)}</div><div style="color:${escapeHtml(p.labelColor)};font-size:${Math.max(
-          12,
-          Math.round(p.fontSize * 0.4)
-        )}px;padding-top:6px;text-transform:uppercase;letter-spacing:.05em;">${escapeHtml(label)}</div></td>`
+        )};font-size:${p.fontSize}px;font-weight:700;line-height:${p.fontSize}px;mso-line-height-rule:exactly;padding:12px 10px;border-radius:6px;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap;word-break:normal;">${pad(n)}</td></tr><tr><td align="center" class="eb-timer-l" style="color:${escapeHtml(p.labelColor)};font-size:${labelSize}px;line-height:${Math.round(
+          labelSize * 1.3
+        )}px;padding-top:6px;text-transform:uppercase;letter-spacing:0.5px;text-align:center;white-space:nowrap;word-break:normal;">${escapeHtml(label)}</td></tr></table></td>`
     )
     .join('');
   const margin = p.align === 'left' ? '0 auto 0 0' : p.align === 'right' ? '0 0 0 auto' : '0 auto';
-  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:${margin};border-collapse:separate;"><tr>${cells}</tr></table>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${p.align === 'left' || p.align === 'right' ? p.align : 'center'}" style="margin:${margin};border-collapse:separate;"><tr>${cells}</tr></table>`;
 }
