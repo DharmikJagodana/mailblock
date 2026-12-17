@@ -333,15 +333,17 @@ function renderRun(run: RowRun, ctx: Ctx): string {
   const { items, total } = repeatItems(scope, group.repeat);
   const gap = group.gap > 0 ? `<mj-section padding="0px"><mj-column><mj-spacer height="${group.gap}px" /></mj-column></mj-section>` : '';
   const parts = items.map((it, i) => once(childScope(scope, it, i)));
-  const more = total - items.length;
-  if (more > 0 && group.repeat.moreText) {
-    parts.push(
-      `<mj-section padding="0px"${attr('background-color', ctx.body.contentBackgroundColor)} css-class="eb-c"><mj-column><mj-text align="center" color="#6b7280" font-size="12px" css-class="eb-m">${escapeHtml(
-        group.repeat.moreText.replace(/\{\{\s*count\s*\}\}/g, String(more))
-      )}</mj-text></mj-column></mj-section>`
-    );
-  }
+  const more = moreLine(ctx, group.repeat.moreText, total - items.length);
+  if (more) parts.push(more);
   return parts.join(`\n${gap}\n`);
+}
+
+/** The "and {{count}} more" line under a cut repeat, shared by repeated rows and groups. */
+function moreLine(ctx: Ctx, text: string, more: number): string {
+  if (more <= 0 || !text) return '';
+  return `<mj-section padding="0px"${attr('background-color', ctx.body.contentBackgroundColor)} css-class="eb-c"><mj-column><mj-text align="center" color="#6b7280" font-size="12px" css-class="eb-m">${escapeHtml(
+    text.replace(/\{\{\s*count\s*\}\}/g, String(more))
+  )}</mj-text></mj-column></mj-section>`;
 }
 
 function withGroupHide(row: Row, hideOn: Row['hideOn']): Row {
@@ -363,8 +365,10 @@ function renderRow(row: Row, ctx: Ctx, scope: Scope | null): string {
   }
   if (scope && !evalCondition(scope, row.condition)) return '';
   if (row.repeat && scope) {
-    const { items } = repeatItems(scope, row.repeat);
-    return items.map((it, i) => renderRowOnce(row, ctx, childScope(scope, it, i))).join('\n');
+    const { items, total } = repeatItems(scope, row.repeat);
+    const parts = items.map((it, i) => renderRowOnce(row, ctx, childScope(scope, it, i)));
+    const more = moreLine(ctx, row.repeat.moreText, total - items.length);
+    return (more ? [...parts, more] : parts).join('\n');
   }
   return renderRowOnce(row, ctx, scope);
 }

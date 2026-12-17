@@ -89,7 +89,7 @@ const config = {
 | `sidebar: false` | Hides the left sidebar. |
 | `sidebar: { tabs, defaultTab }` | Picks and orders the tabs: `blocks`, `rows`, `layers`. |
 | `inspector: false` | Hides the right panel. Your app can still change the design through the ref and the functional API. |
-| `inspector: { hiddenSections }` | Hides inspector sections by their English title, e.g. `'Visibility'`, `'Spacing'`, `'Theme style'`. |
+| `inspector: { hiddenSections }` | Hides inspector sections by their English title, e.g. `'Visibility'`, `'Spacing'`, `'Theme style'`, `'Colours'`, `'Repeat for each…'`. Earlier titles still work: `'Theme'` hides only the theme picker, and `'Repeat row for each item'`, `'Repeating group'` and `'Repeat for each item'` hide **Repeat for each…**. |
 | `inspector: { fields }` | Sets how each field looks, by its English label. See [Field options](#field-options). |
 
 ## Field options

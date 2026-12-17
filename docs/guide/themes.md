@@ -24,4 +24,6 @@ d = setVariant(d, { id: buttonId, variant: 'outline' }).design;
 const { html, theme } = await renderEmail(d, { themes: store }); // theme = versions used
 ```
 
+In the editor, Email settings has one **Colours** section: the theme picker and version, then the email's background, content background, text and link colours, plus the theme's primary and accent colours. Each colour says whether it comes from the theme or was changed for this email, with "Use theme colour" to undo a change. A change is saved as a theme override (`design.theme.overrides.color`), so it also reaches the blocks and surfaces that use that colour. Without a theme, the same fields edit the email's own colours. Older designs load as they are: an email-level colour saved before shows as "Changed for this email" until it is changed or reset.
+
 Also: `applyTheme`, `resolveTheme`, `tokenizeDesign` ("convert to theme"), `validateTheme` and `BASE_THEME` from `@mailblock/core/theme`; `loadTheme`, `getThemeAt`, `findThemeUsages` from `@mailblock/core/library`; `useThemes`, `useThemeVersions`, `useResolvedTheme` hooks; registry operations `set_theme`, `set_theme_overrides`, `set_variant`, `set_surface`, `reset_style`, `validate_theme`. Pass `themes={store}` to `<EmailEditor>` for the theme picker, variant and surface pickers and token colour swatches.

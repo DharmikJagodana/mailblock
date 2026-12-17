@@ -29,7 +29,7 @@ export function Layers() {
       <div className={`mb-layer${sel('row', row.id) ? ' is-active' : ''}`}>
         <button type="button" className="mb-layer-name" onClick={(e) => { select({ kind: 'row', id: row.id }); revealNode(e.currentTarget, row.id); }}>
           {icon('row')} {row.name || t('Row {n}', { n: index + 1 })} <span className="mb-muted">({t('{n} col', { n: row.cells.length })})</span>
-          {row.repeat && <span className="mb-layer-tag">{t('repeats')}</span>}
+          {row.repeat && <span className="mb-layer-tag">{icon('repeat')} {t('repeats')}</span>}
           {row.condition?.rules?.length ? <span className="mb-layer-tag">{t('if')}</span> : null}
           {row.locked && ' 🔒'}
         </button>

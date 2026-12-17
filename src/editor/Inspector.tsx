@@ -1,5 +1,5 @@
 import React from 'react';
-import { findBlock, findColumn, findRow, groupRows, removeGroup, setRowCells, setRowGroup, ungroup, updateBlock, updateBlockProps, updateBody, updateColumn, updateGroup, updateRow } from '../schema/ops';
+import { canLeaveGroup, findBlock, findColumn, findRow, removeGroup, repeatOf, RepeatMode, setRepeatMode, setRowCells, setRowGroup, ungroup, updateBlock, updateBlockProps, updateBody, updateColumn, updateGroup, updateRow } from '../schema/ops';
 import { defaultProps, ROW_LAYOUTS } from '../schema/defaults';
 import type { Block, BodyProps, Device, EmailDesign, RepeatSpec, Row, RowGroup, SocialNetwork } from '../schema/types';
 import { useEditor } from './context';
@@ -15,7 +15,7 @@ import { useComponent, useComponentVersion, useComponentVersions } from './hooks
 import { setComponentOverrides, setComponentVersion, setComponentVersionEverywhere } from '../api/components';
 import { detachComponentRow, saveRowsAsComponent } from '../library/manage';
 import { useComponents } from './hooks';
-import { StyleSection, ThemeSection } from './ThemeControls';
+import { ColoursSection, StyleSection } from './ThemeControls';
 
 
 export function Inspector() {
@@ -208,7 +208,6 @@ function BodyPanel() {
           </Field>
         </Section>
       )}
-      <ThemeSection />
       <Section title="General">
         {!subject && (
           <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
@@ -228,21 +227,7 @@ function BodyPanel() {
       <Section title="Dates and numbers" defaultOpen={!!b.formats}>
         <FormatsEditor value={b.formats ?? {}} lang={b.lang} onChange={(formats, key) => set({ formats: Object.keys(formats).length ? formats : undefined }, key)} />
       </Section>
-      <Section title="Colours">
-        <Field label="Background">
-          <ColorInput value={b.backgroundColor} onChange={(backgroundColor) => set({ backgroundColor }, 'body-bg')} />
-        </Field>
-        <Field label="Content background">
-          <ColorInput value={b.contentBackgroundColor} onChange={(contentBackgroundColor) => set({ contentBackgroundColor }, 'body-cbg')} />
-        </Field>
-        <Field label="Text">
-          <ColorInput value={b.textColor} onChange={(textColor) => set({ textColor }, 'body-tc')} allowEmpty={false} />
-        </Field>
-        <Field label="Links">
-          <ColorInput value={b.linkColor} onChange={(linkColor) => set({ linkColor }, 'body-lc')} allowEmpty={false} />
-        </Field>
-        <Toggle value={b.linkUnderline} onChange={(linkUnderline) => set({ linkUnderline })} label="Underline links" />
-      </Section>
+      <ColoursSection />
       <Section title="Typography">
         <Field label="Font">
           <FontSelect value={b.fontFamily} onChange={(fontFamily) => set({ fontFamily: fontFamily || defaultFont() })} />
@@ -290,7 +275,7 @@ function GroupPanel({ group }: { group: RowGroup }) {
           <TextInput value={group.name ?? ''} onChange={(name) => set({ name }, `g-name-${group.id}`)} />
         </Field>
       </Section>
-      <Section title="Repeat for each item">
+      <Section title="Repeat for each…" aliases={['Repeat for each item']}>
         <Toggle value={!!group.repeat} onChange={(on) => set({ repeat: on ? repeat : null })} label="Repeat these rows" />
         {group.repeat && <RepeatEditor value={group.repeat} onChange={(patch) => set({ repeat: { ...repeat, ...patch } })} />}
         {group.repeat && (
@@ -312,49 +297,62 @@ function GroupPanel({ group }: { group: RowGroup }) {
   );
 }
 
-function GroupActions({ row }: { row: Row }) {
+/**
+ * The one place to repeat content per item. A row repeats on its own, or
+ * together with the rows around it (a repeating group); both share the same
+ * settings, and switching keeps them.
+ */
+function RepeatSection({ row }: { row: Row }) {
   const t = useT();
   const { design, update, select } = useEditor();
+  const { mode, spec, groupId } = repeatOf(design, row.id);
   const i = design.rows.findIndex((r) => r.id === row.id);
   const prev = design.rows[i - 1];
   const next = design.rows[i + 1];
-  const members = row.group ? design.rows.filter((r) => r.group === row.group) : [];
-  const isEdge = row.group && (prev?.group !== row.group || next?.group !== row.group);
+  const group = groupId ? design.groups?.[groupId] : null;
+  const members = groupId ? design.rows.filter((r) => r.group === groupId).length : 0;
+  const stuck = mode === 'rows' && members > 1 && !canLeaveGroup(design, row.id);
+  const setMode = (m: RepeatMode) =>
+    update((d) => {
+      const r = setRepeatMode(d, row.id, m);
+      return r.design;
+    });
+  const setSpec = (patch: Partial<RepeatSpec>) =>
+    update((d) => (mode === 'row' ? updateRow(d, row.id, { repeat: { ...spec!, ...patch } }) : updateGroup(d, groupId!, { repeat: { ...spec!, ...patch } })));
+  const options: { value: RepeatMode; label: string }[] = [
+    { value: 'off', label: 'Off' },
+    ...(stuck ? [] : [{ value: 'row' as RepeatMode, label: 'This row' }]),
+    { value: 'rows', label: 'With other rows' },
+  ];
   return (
-    <Section title="Repeating group" defaultOpen={!!row.group}>
-      {row.group ? (
-        <>
-          <p className="mb-hint">{t('This row is in “{name}”.', { name: design.groups?.[row.group]?.name || t('Repeating group') })}</p>
-          <div className="mb-inline">
-            <button type="button" className="mb-btn" onClick={() => select({ kind: 'group', id: row.group! })}>{t('Group settings')}</button>
-            {isEdge && members.length > 1 && (
-              <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, null))}>{t('Leave group')}</button>
-            )}
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="mb-hint">{t('Wrap rows in a container that repeats per item, e.g. a title row, a details row and a price row for every product.')}</p>
-          <button
-            type="button"
-            className="mb-btn"
-            onClick={() =>
-              update((d) => {
-                const r = groupRows(d, [row.id]);
-                if (r.groupId) setTimeout(() => select({ kind: 'group', id: r.groupId! }));
-                return r.design;
-              })
-            }
-          >
-            {t('Make a repeating group')}
-          </button>
-          {prev?.group && (
-            <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, prev.group!))}>{t('Join the group above')}</button>
-          )}
-          {next?.group && next.group !== prev?.group && (
-            <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, next.group!))}>{t('Join the group below')}</button>
-          )}
-        </>
+    <Section title="Repeat for each…" aliases={['Repeat row for each item', 'Repeating group']} defaultOpen={mode !== 'off' || !!row.group}>
+      <Field label="Repeat">
+        <Segmented value={mode} onChange={setMode} options={options} />
+      </Field>
+      {mode === 'off' && <p className="mb-hint">{t('Draw this row once per item, such as a card for each product. Pick “With other rows” to repeat a title row, a details row and a price row together.')}</p>}
+      {mode === 'rows' && (
+        <p className="mb-hint">
+          {members === 1
+            ? t('This row repeats as a group of 1 row. Add the row above or below to repeat them together.')
+            : t('This row repeats with the {n} rows of “{name}”.', { n: members, name: group?.name || t('Repeating group') })}
+        </p>
+      )}
+      {mode !== 'off' && spec && <RepeatEditor value={spec} onChange={setSpec} />}
+      {mode !== 'off' && <p className="mb-hint">{t("Inside, {item} reads the current item and {parent} the email's own record.", { item: '{{item.x}}', parent: '{{parent.x}}' })}</p>}
+      {(mode === 'rows' || row.group) && (
+        <div className="mb-repeat-actions">
+          {prev && prev.group !== row.group && prev.group && <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, prev.group!))}>{t('Join the group above')}</button>}
+          {next && next.group !== row.group && next.group && next.group !== prev?.group && <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, next.group!))}>{t('Join the group below')}</button>}
+          {groupId && prev && !prev.group && <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, prev.id, groupId))}>{t('Add the row above')}</button>}
+          {groupId && next && !next.group && <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, next.id, groupId))}>{t('Add the row below')}</button>}
+          {groupId && <button type="button" className="mb-btn" onClick={() => select({ kind: 'group', id: groupId })}>{t('Group settings')}</button>}
+        </div>
+      )}
+      {mode === 'off' && !row.group && (prev?.group || next?.group) && (
+        <div className="mb-repeat-actions">
+          {prev?.group && <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, prev.group!))}>{t('Join the group above')}</button>}
+          {next?.group && next.group !== prev?.group && <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, next.group!))}>{t('Join the group below')}</button>}
+        </div>
       )}
     </Section>
   );
@@ -388,7 +386,6 @@ function RowPanel({ row }: { row: Row }) {
   const p = row.props;
   const set = (patch: Partial<Row['props']>, key?: string) => update((d) => updateRow(d, row.id, { props: { ...row.props, ...patch } }), key);
   const patchRow = (patch: Partial<Row>) => update((d) => updateRow(d, row.id, patch));
-  const repeat: RepeatSpec = row.repeat ?? { source: { kind: 'children' }, filter: null, sort: null, limit: 0, moreText: '' };
   return (
     <>
       <Section title="Layout">
@@ -433,12 +430,7 @@ function RowPanel({ row }: { row: Row }) {
           <NumberInput value={p.borderRadius} min={0} max={40} unit="px" onChange={(borderRadius) => set({ borderRadius }, 'row-r')} />
         </Field>
       </Section>
-      <Section title="Repeat row for each item" defaultOpen={!!row.repeat}>
-        <Toggle value={!!row.repeat} onChange={(on) => patchRow({ repeat: on ? repeat : null })} label="Repeat this row (cards layout)" />
-        {row.repeat && <RepeatEditor value={row.repeat} onChange={(patch) => patchRow({ repeat: { ...repeat, ...patch } })} />}
-        {row.repeat && <p className="mb-hint">{t('Blocks inside this row read fields from each item. Use parent.<field> for the email\'s own item.')}</p>}
-      </Section>
-      <GroupActions row={row} />
+      <RepeatSection row={row} />
       {!row.group && <SaveAsComponent rowIds={[row.id]} defaultName={row.name || 'Row'} />}
       <VisibilitySection hideOn={row.hideOn} condition={row.condition} onChange={patchRow} options={rowOptions(design, row, schema, false)} />
     </>
@@ -864,7 +856,8 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       const itemOptions = sourcePathOptions(schema, p.source);
       return (
         <>
-          <Section title="Data">
+          <Section title="Repeat for each…" aliases={['Data']}>
+            <p className="mb-hint">{t('One table line or list item per item. To repeat whole rows instead, select a row and use Repeat for each….')}</p>
             <RepeatEditor value={p} onChange={(patch) => set(patch as Record<string, unknown>)} />
           </Section>
           <Section title="Layout">

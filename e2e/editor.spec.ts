@@ -153,4 +153,41 @@ test.describe('editing', () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('.mb-inspector-head').first()).toContainText(/^(Row|Column)/);
   });
+
+  test('email colours live in one section and show what comes from the theme', async ({ page }) => {
+    await openEditor(page);
+    await selectBody(page);
+    await expect(page.locator('.mb-inspector [data-mb-section="Theme"]')).toHaveCount(0);
+    const sec = await openSection(page, 'Colours');
+    await expect(sec.locator('[data-mb-field="Theme"] select')).toBeVisible();
+    const text = sec.locator('[data-mb-field="Text"]');
+    await expect(text).toContainText('From the theme');
+    await text.locator('input.mb-input').fill('#aa0000');
+    await expect(text).toContainText('Changed for this email');
+    await expect(page.locator('.mb-canvas .mb-block', { hasText: 'Hi there' }).locator('p').first()).toHaveCSS('color', 'rgb(170, 0, 0)');
+    await text.getByRole('button', { name: 'Use theme colour' }).click();
+    await expect(text).toContainText('From the theme');
+  });
+
+  test('a row repeats on its own or with other rows from one control', async ({ page }) => {
+    await openEditor(page);
+    await page.locator('.mb-canvas .mb-block[tabindex="0"]').focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    if (/^Column/.test(await page.locator('.mb-inspector-head').first().innerText())) await page.keyboard.press('Escape');
+    await expect(page.locator('.mb-inspector-head').first()).toContainText(/^Row/);
+    const sec = await openSection(page, 'Repeat for each…');
+    const selected = page.locator('.mb-canvas .mb-row.is-selected');
+    const groups = await page.locator('.mb-canvas .mb-group').count();
+    await sec.getByRole('radio', { name: 'This row', exact: true }).click();
+    await expect(selected.locator('.mb-badge-data')).toContainText('Repeats for each of');
+    await sec.getByRole('combobox').first().selectOption({ label: 'Contacts (linked)' });
+    await sec.getByRole('radio', { name: 'With other rows', exact: true }).click();
+    await expect(selected.locator('.mb-badge-data')).toHaveCount(0);
+    await expect(page.locator('.mb-canvas .mb-group-label').first()).toContainText('Repeats for each of Contacts');
+    await sec.getByRole('radio', { name: 'Off', exact: true }).click();
+    // Its one-row group goes away; the row is plain again.
+    await expect(page.locator('.mb-canvas .mb-group')).toHaveCount(groups);
+    await expect(selected.locator('.mb-badge-data')).toHaveCount(0);
+  });
 });

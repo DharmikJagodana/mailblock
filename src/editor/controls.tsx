@@ -5,12 +5,14 @@ import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
 import { FieldOptionsContext, useFieldOptions } from './fields';
 
-export function Section({ title, children, defaultOpen = true }: { title: string; children: React.ReactNode; defaultOpen?: boolean }) {
+/** `aliases` are earlier titles of the same section, so `hiddenSections` written for them keep working. */
+export function Section({ title, children, defaultOpen = true, aliases }: { title: string; children: React.ReactNode; defaultOpen?: boolean; aliases?: string[] }) {
   const [open, setOpen] = useState(defaultOpen);
   const t = useT();
   const icon = useIcon();
   const config = useConfig();
-  if (config.inspector && config.inspector.hiddenSections?.includes(title)) return null;
+  const hidden = config.inspector ? config.inspector.hiddenSections : undefined;
+  if (hidden && (hidden.includes(title) || aliases?.some((a) => hidden.includes(a)))) return null;
   return (
     <div className="mb-section" data-mb-section={title}>
       <button type="button" className="mb-section-head" onClick={() => setOpen(!open)} aria-expanded={open}>
@@ -239,10 +241,12 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
 
 export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: React.ReactNode; title?: string; raw?: boolean }[] }) {
   const t = useT();
+  const fieldLabel = React.useContext(FieldLabelContext);
+  // Each option names itself: inside a Field's <label>, the first button would otherwise take the field label as its name.
   return (
-    <div className="mb-segmented" role="radiogroup">
+    <div className="mb-segmented" role="radiogroup" aria-labelledby={fieldLabel}>
       {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} title={o.title ? t(o.title) : undefined} aria-label={typeof o.label !== 'string' && o.title ? t(o.title) : undefined} className={value === o.value ? 'is-active' : ''} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} title={o.title ? t(o.title) : undefined} aria-label={typeof o.label === 'string' ? optionText(t, o.label, o.raw) : o.title ? t(o.title) : undefined} className={value === o.value ? 'is-active' : ''} onClick={() => onChange(o.value)}>
           {typeof o.label === 'string' ? optionText(t, o.label, o.raw) : o.label}
         </button>
       ))}
