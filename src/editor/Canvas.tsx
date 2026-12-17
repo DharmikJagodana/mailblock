@@ -101,7 +101,7 @@ function GroupView({ run }: { run: RowRun }) {
     >
       <div className="mb-group-head">
         <span className="mb-group-label">
-          ⟳ {group.name || t('Repeating group')}
+          {icon('repeat')} {group.name || t('Repeating group')}
           {label ? ` · ${t('repeats for each of {label}', { label })}` : ` · ${t('not repeating')}`}
           {group.condition?.rules?.length ? ` · ${t('conditional')}` : ''}
         </span>
@@ -190,7 +190,7 @@ function LinkedRowView({ row, index }: { row: Row; index: number }) {
       }}
     >
       <div className="mb-row-badges">
-        <span className="mb-badge mb-badge-linked">⧉ {label}</span>
+        <span className="mb-badge mb-badge-linked">{icon('linked')} {label}</span>
         {row.locked && <span className="mb-badge mb-badge-lock">{icon('lock')} {t('Locked')}</span>}
       </div>
       {!readOnly && !locked && (

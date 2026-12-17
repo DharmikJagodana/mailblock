@@ -22,6 +22,8 @@ export interface EditorColorTokens {
   surfaceHover: string;
   border: string;
   borderStrong: string;
+  /** Edge of inputs, selects and toggles: at least 3:1 against the surface (WCAG 1.4.11). */
+  borderInput: string;
   text: string;
   textMuted: string;
   /** Labels in forms. */
@@ -104,14 +106,14 @@ const shared = {
   font: {
     family: "Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
     mono: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-    size: { xs: '11.5px', sm: '12.5px', md: '13px', base: '14px', lg: '15px', xl: '17px' },
-    weight: { regular: 400, medium: 500, semibold: 600, bold: 700 },
+    size: { xs: '11px', sm: '12px', md: '13px', base: '14px', lg: '16px', xl: '18px' },
+    weight: { regular: 400, medium: 500, semibold: 600, bold: 600 },
     lineHeight: '1.5',
   },
   radius: { xs: '4px', sm: '6px', md: '8px', lg: '10px', xl: '14px', full: '999px' },
   space: { 1: '4px', 2: '8px', 3: '12px', 4: '16px', 5: '20px', 6: '24px', 8: '32px', 10: '40px' },
   layout: { sidebarWidth: '272px', inspectorWidth: '336px', topbarHeight: '52px', drawerWidth: '340px' },
-  control: { height: '34px', paddingX: '10px', paddingY: '6px' },
+  control: { height: '36px', paddingX: '12px', paddingY: '6px' },
   motion: { fast: '.12s', base: '.18s', slow: '.26s' },
 };
 
@@ -125,8 +127,9 @@ export const lightTokens: EditorTokens = {
     surfaceHover: '#f4f5f8',
     border: '#e4e7ec',
     borderStrong: '#cfd4dc',
+    borderInput: '#8a94a6',
     text: '#111827',
-    textMuted: '#5f6b7d',
+    textMuted: '#556070',
     textLabel: '#344054',
     textSubtle: '#6b7586',
     accent: '#4f46e5',
@@ -175,6 +178,7 @@ export const darkTokens: EditorTokens = {
     surfaceHover: '#232836',
     border: '#262b37',
     borderStrong: '#363d4d',
+    borderInput: '#6b7385',
     text: '#e7e9ee',
     textMuted: '#98a0b0',
     textLabel: '#c1c7d2',

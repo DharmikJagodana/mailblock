@@ -123,6 +123,7 @@ export function RichText({ html, onChange, style, tag = 'div', inline }: Props) 
 }
 
 function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLElement>; onChange: () => void; inline?: boolean }) {
+  const icon = useIcon();
   const t = useT();
   const { mergeTags } = useEditor();
   const [tagsOpen, setTagsOpen] = useState(false);
@@ -170,14 +171,14 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
         <button type="button" title={t('Italic')} aria-label={t('Italic')} onMouseDown={cmd('italic')}><i>I</i></button>
         <button type="button" title={t('Underline')} aria-label={t('Underline')} onMouseDown={cmd('underline')}><u>U</u></button>
         <button type="button" title={t('Strikethrough')} aria-label={t('Strikethrough')} onMouseDown={cmd('strikeThrough')}><s>S</s></button>
-        <button type="button" title={t('Link')} aria-label={t('Link')} onMouseDown={link}>🔗</button>
+        <button type="button" title={t('Link')} aria-label={t('Link')} onMouseDown={link}>{icon('link')}</button>
         {!inline && (
           <>
             <button type="button" title={t('Bulleted list')} aria-label={t('Bulleted list')} onMouseDown={cmd('insertUnorderedList')}>•≡</button>
             <button type="button" title={t('Numbered list')} aria-label={t('Numbered list')} onMouseDown={cmd('insertOrderedList')}>1≡</button>
           </>
         )}
-        <button type="button" title={t('Clear formatting')} aria-label={t('Clear formatting')} onMouseDown={cmd('removeFormat')}>⌫</button>
+        <button type="button" title={t('Clear formatting')} aria-label={t('Clear formatting')} onMouseDown={cmd('removeFormat')}>{icon('clearFormat')}</button>
         {mergeTags.length > 0 && (
           <button
             type="button"

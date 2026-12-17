@@ -22,7 +22,8 @@ export type IconName =
   | 'drag' | 'moveUp' | 'moveDown' | 'duplicate' | 'delete' | 'saveRow' | 'lock' | 'linked'
   | 'group' | 'expand' | 'collapse' | 'data'
   | 'blocks' | 'settings' | 'close' | 'error' | 'warning' | 'info'
-  | 'keyboard' | 'history' | 'search' | 'globe' | 'dataContract' | 'more' | 'chevronDown' | 'sampleData' | 'fullscreen';
+  | 'keyboard' | 'history' | 'search' | 'globe' | 'dataContract' | 'more' | 'chevronDown' | 'sampleData' | 'fullscreen'
+  | 'plus' | 'minus' | 'link' | 'clearFormat' | 'repeat' | 'row' | 'alignLeft' | 'alignCenter' | 'alignRight' | 'alignJustify';
 
 export const DEFAULT_ICONS: Record<IconName, React.ReactNode> = SVG_ICONS;
 

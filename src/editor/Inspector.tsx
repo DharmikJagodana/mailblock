@@ -116,6 +116,7 @@ function LockSection({ kind, id }: { kind: 'row' | 'block'; id: string }) {
 }
 
 function WebFontsEditor() {
+  const icon = useIcon();
   const t = useT();
   const { design, update } = useEditor();
   const list = design.body.webFonts ?? [];
@@ -127,7 +128,7 @@ function WebFontsEditor() {
       {list.map((f, i) => (
         <div key={i} className="mb-list-row">
           <span className="mb-list-main" style={{ fontFamily: `'${f.name}'` }}>{f.name}</span>
-          <button type="button" className="mb-icon-btn" title={t('Remove')} onClick={() => setList(list.filter((_, k) => k !== i))}>✕</button>
+          <button type="button" className="mb-icon-btn" title={t('Remove')} aria-label={t('Remove')} onClick={() => setList(list.filter((_, k) => k !== i))}>{icon('close')}</button>
         </div>
       ))}
       <Field label="Font name" hint="As written in the font's CSS, e.g. Inter">
