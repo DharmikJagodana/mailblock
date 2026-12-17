@@ -3,7 +3,7 @@
  * tests both use these, so every edit is easy to undo (keep the old object).
  */
 import { cloneWithNewIds, createColumn, newId } from './defaults';
-import { Block, BodyProps, Column, EmailDesign, Row, RowGroup } from './types';
+import { Block, BodyProps, Column, EmailDesign, RepeatSpec, Row, RowGroup } from './types';
 
 export type NodeRef =
   | { kind: 'body' }
@@ -314,4 +314,57 @@ export function parentOf(
     return r?.row.group ? { kind: 'group', id: r.row.group } : { kind: 'body' };
   }
   return { kind: 'body' };
+}
+
+/** How a row repeats: not at all, on its own, or with the other rows of its group. */
+export type RepeatMode = 'off' | 'row' | 'rows';
+
+const NEW_REPEAT = (): RepeatSpec => ({ source: { kind: 'children' }, filter: null, sort: null, limit: 0, moreText: '' });
+
+/** The row's repeat mode and the settings that drive it (the row's own, or its group's). */
+export function repeatOf(design: EmailDesign, rowId: string): { mode: RepeatMode; spec: RepeatSpec | null; groupId: string | null } {
+  const row = design.rows.find((r) => r.id === rowId);
+  if (!row) return { mode: 'off', spec: null, groupId: null };
+  const group = row.group ? design.groups?.[row.group] : null;
+  if (row.repeat) return { mode: 'row', spec: row.repeat, groupId: row.group ?? null };
+  if (group?.repeat) return { mode: 'rows', spec: group.repeat, groupId: group.id };
+  return { mode: 'off', spec: null, groupId: row.group ?? null };
+}
+
+/**
+ * Switch one row between "don't repeat", "repeat this row" and "repeat with
+ * other rows" (a repeating group). The repeat settings carry over when the
+ * mode changes, so the source, filter and sort are not lost.
+ */
+export function setRepeatMode(design: EmailDesign, rowId: string, mode: RepeatMode): { design: EmailDesign; groupId: string | null } {
+  const cur = repeatOf(design, rowId);
+  if (cur.mode === mode) return { design, groupId: cur.groupId };
+  const spec = cur.spec ?? NEW_REPEAT();
+  const members = cur.groupId ? design.rows.filter((r) => r.group === cur.groupId).length : 0;
+  // A row in the middle of a group can't leave it without splitting the group.
+  if (cur.mode === 'rows' && mode === 'row' && members > 1 && !canLeaveGroup(design, rowId)) return { design, groupId: cur.groupId };
+  let d = design;
+  // Leave the current mode.
+  if (cur.mode === 'row') d = mapRows(d, (r) => (r.id === rowId ? { ...r, repeat: null } : r));
+  if (cur.mode === 'rows' && cur.groupId) {
+    if (members <= 1) d = ungroup(d, cur.groupId);
+    else if (mode === 'off') d = updateGroup(d, cur.groupId, { repeat: null });
+    else d = fixGroupContiguity(setRowGroup(d, rowId, null));
+  }
+  // Enter the new one.
+  if (mode === 'row') return { design: mapRows(d, (r) => (r.id === rowId ? { ...r, repeat: spec } : r)), groupId: null };
+  if (mode === 'rows') {
+    const row = d.rows.find((r) => r.id === rowId);
+    if (row?.group && d.groups?.[row.group]) return { design: updateGroup(d, row.group, { repeat: spec }), groupId: row.group };
+    return groupRows(d, [rowId], { repeat: spec, name: 'Repeating rows' });
+  }
+  return { design: d, groupId: null };
+}
+
+/** A grouped row can leave its group only from the top or bottom edge. */
+export function canLeaveGroup(design: EmailDesign, rowId: string): boolean {
+  const i = design.rows.findIndex((r) => r.id === rowId);
+  const g = design.rows[i]?.group;
+  if (!g) return false;
+  return design.rows[i - 1]?.group !== g || design.rows[i + 1]?.group !== g;
 }

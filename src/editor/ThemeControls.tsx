@@ -1,58 +1,128 @@
 import React from 'react';
 import { setSurface, setTheme, setThemeOverrides, setVariant, resetStyle } from '../api/theme';
 import { tokenizeDesign } from '../theme/tokenize';
+import { defaultBody } from '../schema/defaults';
+import { updateBody } from '../schema/ops';
 import type { Block, Column, EmailDesign, Row, RowGroup } from '../schema/types';
 import { useEditor } from './context';
-import { useIcon, useT } from './config';
-import { ColorInput, Field, Section, Select } from './controls';
+import { useConfig, useIcon, useT } from './config';
+import { ColorInput, Field, Section, Select, Toggle } from './controls';
 import { useThemes, useThemeVersions } from './hooks';
 
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
 
-/** Theme picker, version, and this template's own token changes. Shown in Email settings. */
-export function ThemeSection() {
+type ColourKey = 'backgroundColor' | 'contentBackgroundColor' | 'textColor' | 'linkColor';
+/** The email's colours and the theme token each one follows. */
+const BODY_COLOURS: { key: ColourKey; token: string; label: string }[] = [
+  { key: 'backgroundColor', token: 'background', label: 'Background' },
+  { key: 'contentBackgroundColor', token: 'surface', label: 'Content background' },
+  { key: 'textColor', token: 'text', label: 'Text' },
+  { key: 'linkColor', token: 'link', label: 'Links' },
+];
+/** Brand colours that only a theme has. */
+const BRAND_COLOURS: { token: string; label: string }[] = [
+  { token: 'primary', label: 'Primary' },
+  { token: 'accent', label: 'Accent' },
+];
+
+/**
+ * One place for the email's colours. Without a theme, they are the email's own
+ * values. With one, each colour shows the theme's value until it is changed for
+ * this email; a change is stored as a theme override, so it also reaches the
+ * blocks that use that colour, and "Use theme colour" takes it back.
+ */
+export function ColoursSection() {
   const t = useT();
+  const config = useConfig();
   const { design, update, themes, theme } = useEditor();
   const list = useThemes(themes);
   const ref = design.theme ?? null;
   const versions = useThemeVersions(themes, ref?.themeId);
-  const info = list.data?.find((t) => t.id === ref?.themeId);
+  const info = list.data?.find((x) => x.id === ref?.themeId);
   const [note, setNote] = React.useState('');
-  if (!themes && !theme) return null;
+  const b = design.body;
+  const defaults = defaultBody();
+  const themed = !!(ref && theme);
+  const overrides = (ref?.overrides?.color ?? {}) as Record<string, string | number>;
+  const showPicker = !!themes && !(config.inspector && config.inspector.hiddenSections?.includes('Theme'));
   const versionOptions = [
     { value: 'latest', label: info ? t('Latest (v{v})', { v: info.latestVersion }) : t('Latest'), raw: true },
-    ...Object.entries(info?.tags ?? {}).map(([t, n]) => ({ value: t, label: `${t} (v${n})`, raw: true })),
+    ...Object.entries(info?.tags ?? {}).map(([tag, n]) => ({ value: tag, label: `${tag} (v${n})`, raw: true })),
     ...(versions.data ?? []).map((v) => ({ value: `v${v.version}`, label: `v${v.version}${v.note ? ` · ${v.note}` : ''}`, raw: true })),
   ];
-  const overrides = ref?.overrides?.color ?? {};
-  const tokenColor = (name: string) => (theme ? String(theme.tokens.color[name] ?? '') : '');
-  const setColor = (name: string, value: string) => update((d) => setThemeOverrides(d, { overrides: { color: { [name]: value || null } } }).design, `theme-${name}`);
+  const tokenColor = (name: string) => {
+    const v = theme ? String(theme.tokens.color[name] ?? '') : '';
+    const m = /^\{color\.([\w-]+)\}$/.exec(v);
+    return m && theme ? String(theme.tokens.color[m[1]] ?? '') : v;
+  };
+  const ownBody = (key: ColourKey) => !!b[key] && b[key] !== defaults[key];
+  const setToken = (d: EmailDesign, token: string, value: string | null) => setThemeOverrides(d, { overrides: { color: { [token]: value } } }).design;
+
+  const rows = [
+    ...BODY_COLOURS.map(({ key, token, label: name }) => {
+      const own = ownBody(key);
+      const changed = themed ? own || token in overrides : theme ? own : false;
+      const value = own ? b[key] : themed && token in overrides ? String(overrides[token]) : theme ? tokenColor(token) : b[key];
+      const set = (v: string) =>
+        update((d) => {
+          if (!themed) return updateBody(d, { [key]: v || defaults[key] });
+          // The theme override carries the colour; the email's own value steps aside so it does not shadow it.
+          const next = setToken(d, token, v || null);
+          return own ? updateBody(next, { [key]: defaults[key] }) : next;
+        }, `colour-${key}`);
+      const reset = () => update((d) => updateBody(themed ? setToken(d, token, null) : d, { [key]: defaults[key] }));
+      return { id: key, name, value, changed, set, reset, tokens: !themed };
+    }),
+    ...(themed
+      ? BRAND_COLOURS.map(({ token, label: name }) => ({
+          id: token,
+          name,
+          value: token in overrides ? String(overrides[token]) : tokenColor(token),
+          changed: token in overrides,
+          set: (v: string) => update((d) => setToken(d, token, v || null), `colour-${token}`),
+          reset: () => update((d) => setToken(d, token, null)),
+          tokens: false,
+        }))
+      : []),
+  ];
+
   return (
-    <Section title="Theme">
-      {themes && (
+    <Section title="Colours" aliases={['Theme']}>
+      {showPicker && (
         <Field label="Theme" hint="Colours, fonts and spacing come from the theme unless a part sets its own.">
           <Select
             value={ref?.themeId ?? ''}
             onChange={(id) => update((d) => setTheme(d, id ? { themeId: id, version: 'latest' } : null).design)}
-            options={[{ value: '', label: 'No theme' }, ...(list.data ?? []).map((t) => ({ value: t.id, label: t.name, raw: true }))]}
+            options={[{ value: '', label: 'No theme' }, ...(list.data ?? []).map((x) => ({ value: x.id, label: x.name, raw: true }))]}
           />
         </Field>
       )}
-      {ref && themes && (
+      {showPicker && ref && (
         <Field label="Version" hint="A tag such as stable moves with the theme owner; a number stays fixed.">
           <Select value={String(ref.version)} onChange={(v) => update((d) => setTheme(d, { themeId: ref.themeId, version: v }).design)} options={versionOptions} />
         </Field>
       )}
-      {ref && theme && (
-        <>
-          <p className="mb-hint">{t('Change brand colours for this email only:')}</p>
-          {['primary', 'accent', 'text', 'link', 'background'].map((name) => (
-            <Field key={name} label={`${label(name)}${overrides[name] ? ' (changed here)' : ''}`}>
-              <ColorInput value={String(overrides[name] ?? tokenColor(name))} onChange={(v) => setColor(name, v)} allowEmpty={!!overrides[name]} noTokens />
-            </Field>
-          ))}
-        </>
-      )}
+      {themed && <p className="mb-hint">{t('Colours follow the theme. A colour you change here applies to this email only.')}</p>}
+      {rows.map((r) => (
+        <Field key={r.id} label={r.name}>
+          <div className="mb-colour-row" data-changed={r.changed || undefined}>
+            <ColorInput value={r.value} onChange={r.set} allowEmpty={false} noTokens={!r.tokens} />
+            {theme && (
+              <span className="mb-colour-source">
+                {r.changed ? (
+                  <>
+                    <span className="mb-colour-tag is-changed">{t('Changed for this email')}</span>
+                    <button type="button" className="mb-link-btn" onClick={r.reset}>{t('Use theme colour')}</button>
+                  </>
+                ) : (
+                  <span className="mb-colour-tag">{t('From the theme')}</span>
+                )}
+              </span>
+            )}
+          </div>
+        </Field>
+      ))}
+      <Toggle value={b.linkUnderline} onChange={(linkUnderline) => update((d) => updateBody(d, { linkUnderline }))} label="Underline links" />
       {theme && (
         <>
           <button
@@ -61,7 +131,7 @@ export function ThemeSection() {
             onClick={() => {
               const r = tokenizeDesign(design, theme);
               update(() => r.design);
-              setNote(r.replaced ? `${r.replaced} fixed values now follow the theme.` : 'No fixed values match the theme.');
+              setNote(r.replaced ? t('{n} fixed values now follow the theme.', { n: r.replaced }) : t('No fixed values match the theme.'));
             }}
           >
             {t('Convert colours and fonts to theme tokens')}

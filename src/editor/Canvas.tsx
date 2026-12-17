@@ -102,7 +102,7 @@ function GroupView({ run }: { run: RowRun }) {
       <div className="mb-group-head">
         <span className="mb-group-label">
           {icon('repeat')} {group.name || t('Repeating group')}
-          {label ? ` · ${t('repeats for each of {label}', { label })}` : ` · ${t('not repeating')}`}
+          {label ? ` · ${t('Repeats for each of {label}', { label })}` : ` · ${t('not repeating')}`}
           {group.condition?.rules?.length ? ` · ${t('conditional')}` : ''}
         </span>
         {!readOnly && selected && (
@@ -223,7 +223,7 @@ function LinkedRowView({ row, index }: { row: Row; index: number }) {
 function PlainRowView({ row, index }: { row: Row; index: number }) {
   const t = useT();
   const icon = useIcon();
-  const { design, selection, select, update, device, onSaveRow, readOnly: ro, isLocked, theme } = useEditor();
+  const { design, selection, select, update, device, onSaveRow, readOnly: ro, isLocked, theme, schema } = useEditor();
   const surfaceLink = row.surface ? theme?.surfaces[row.surface]?.link : undefined;
   const locked = isLocked(row.id);
   const readOnly = ro || locked;
@@ -247,7 +247,7 @@ function PlainRowView({ row, index }: { row: Row; index: number }) {
     >
       <IssueMarker nodeId={row.id} kind="row" />
       <div className="mb-row-badges">
-        {row.repeat && <span className="mb-badge mb-badge-data">{t('Repeats per item')}</span>}
+        {row.repeat && <span className="mb-badge mb-badge-data">{icon('repeat')} {t('Repeats for each of {label}', { label: sourceOptions(schema, t).find((o) => o.value === sourceKey(row.repeat!.source))?.label ?? t('items') })}</span>}
         {row.condition?.rules?.length ? <span className="mb-badge">{t('Conditional')}</span> : null}
         {row.hideOn && <span className="mb-badge">{row.hideOn === 'mobile' ? t('Hidden on mobile') : t('Hidden on desktop')}</span>}
         {row.locked && <span className="mb-badge mb-badge-lock">{icon('lock')} {t('Locked')}</span>}
