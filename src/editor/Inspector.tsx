@@ -4,7 +4,8 @@ import { defaultProps, ROW_LAYOUTS } from '../schema/defaults';
 import type { Block, BodyProps, Device, EmailDesign, RepeatSpec, Row, RowGroup, SocialNetwork } from '../schema/types';
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
-import { LanguageInput, MergeTagInput } from './inputs';
+import { DateTimeInput, LanguageInput, MergeTagInput, TimeZoneInput } from './inputs';
+import { FieldDialog } from './FieldDialog';
 import { FormatsEditor } from './formats';
 import { AlignInput, BorderInput, ColorInput, Field, FontSelect, ImageInput, NumberInput, PaddingInput, Section, Segmented, Select, TextInput, Toggle } from './controls';
 import { ConditionEditor, FormatFields, PathPicker, RENDERERS, RepeatEditor, RepeaterColumnsEditor } from './DataControls';
@@ -657,13 +658,17 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       return (
         <Section title="Social links">
           {icons.map((ic, i) => (
-            <div className="mb-rule" key={i}>
-              <Select value={ic.network} onChange={(network) => set({ icons: icons.map((x, j) => (j === i ? { ...x, network } : x)) })} options={NETWORKS.map((n) => ({ value: n, label: NETWORK_LABELS[n] ?? n }))} />
-              <MergeTagInput value={ic.href} onChange={(href) => set({ icons: icons.map((x, j) => (j === i ? { ...x, href } : x)) }, `icon-${i}`)} placeholder="https://" />
-              <button type="button" className="mb-icon-btn" title={t('Remove')} onClick={() => set({ icons: icons.filter((_, j) => j !== i) })}>
-                ×
-              </button>
-            </div>
+            <ItemCard
+              key={i}
+              title={NETWORK_LABELS[ic.network] ?? ic.network}
+              head={<Select ariaLabel={t('Network')} value={ic.network} onChange={(network) => set({ icons: icons.map((x, j) => (j === i ? { ...x, network } : x)) })} options={NETWORKS.map((n) => ({ value: n, label: NETWORK_LABELS[n] ?? n }))} />}
+              index={i}
+              count={icons.length}
+              onMove={(to) => set({ icons: moveItem(icons, i, to) })}
+              onRemove={() => set({ icons: icons.filter((_, j) => j !== i) })}
+            >
+              <MergeTagInput value={ic.href} ariaLabel={t('Link')} onChange={(href) => set({ icons: icons.map((x, j) => (j === i ? { ...x, href } : x)) }, `icon-${i}`)} placeholder="https://" />
+            </ItemCard>
           ))}
           <button type="button" className="mb-btn" onClick={() => set({ icons: [...icons, { network: 'web', href: 'https://' }] })}>
             + {t('Add link')}
@@ -690,13 +695,14 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       return (
         <Section title="Menu">
           {items.map((it, i) => (
-            <div className="mb-rule" key={i}>
-              <MergeTagInput value={it.text} onChange={(text) => set({ items: items.map((x, j) => (j === i ? { ...x, text } : x)) }, `mt-${i}`)} placeholder="Label" />
-              <MergeTagInput value={it.href} onChange={(href) => set({ items: items.map((x, j) => (j === i ? { ...x, href } : x)) }, `mh-${i}`)} placeholder="https://" />
-              <button type="button" className="mb-icon-btn" title={t('Remove')} onClick={() => set({ items: items.filter((_, j) => j !== i) })}>
-                ×
-              </button>
-            </div>
+            <ItemCard key={i} title={it.text || t('Item {n}', { n: i + 1 })} raw index={i} count={items.length} onMove={(to) => set({ items: moveItem(items, i, to) })} onRemove={() => set({ items: items.filter((_, j) => j !== i) })}>
+              <Field label="Label">
+                <MergeTagInput value={it.text} onChange={(text) => set({ items: items.map((x, j) => (j === i ? { ...x, text } : x)) }, `mt-${i}`)} placeholder="Label" />
+              </Field>
+              <Field label="Link">
+                <MergeTagInput value={it.href} onChange={(href) => set({ items: items.map((x, j) => (j === i ? { ...x, href } : x)) }, `mh-${i}`)} placeholder="https://" />
+              </Field>
+            </ItemCard>
           ))}
           <button type="button" className="mb-btn" onClick={() => set({ items: [...items, { text: 'Link', href: 'https://' }] })}>
             + {t('Add item')}
@@ -748,8 +754,8 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
       return (
         <>
           <Section title="Countdown">
-            <Field label="Ends at" hint="Date and time, e.g. 2026-12-31T18:00, or a date field such as {{item.due_date}}">
-              <TextInput value={p.endAt} onChange={(endAt) => set({ endAt }, 'end')} placeholder="2026-12-31T18:00" example />
+            <Field label="Ends at" hint="Pick a date and time, or use a date field below.">
+              <DateTimeInput value={p.endAt} onChange={(endAt) => set({ endAt }, 'end')} />
             </Field>
             <Field label="Or use a date field">
               <Select
@@ -758,8 +764,8 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
                 options={[{ value: '', label: 'Choose a field…' }, ...options.filter((o) => !o.type || /date|time/.test(o.type)).map((o) => ({ value: o.value, label: o.label, raw: true }))]}
               />
             </Field>
-            <Field label="Time zone" hint="IANA name such as Asia/Dubai. Empty means UTC.">
-              <TextInput value={p.timezone} onChange={(timezone) => set({ timezone }, 'tz')} placeholder="UTC" example />
+            <Field label="Time zone" hint="Empty means UTC.">
+              <TimeZoneInput value={p.timezone} onChange={(timezone) => set({ timezone }, 'tz')} placeholder="UTC" />
             </Field>
             <Toggle value={p.showDays} onChange={(showDays) => set({ showDays })} label="Show days" />
             <Toggle value={p.showSeconds} onChange={(showSeconds) => set({ showSeconds })} label="Show seconds" />
@@ -929,8 +935,35 @@ function TableStyleSection({ p, set }: { p: any; set: (patch: Record<string, unk
   );
 }
 
+function TableCells({ p, cols, set, large }: { p: Extract<Block, { type: 'table' }>['props']; cols: number; set: (patch: Record<string, unknown>, key?: string) => void; large?: boolean }) {
+  const t = useT();
+  return (
+    <div className="mb-table-scroll" role="group" aria-label={t('Table cells')}>
+        <div className={`mb-table-grid${large ? ' is-large' : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(${large ? 160 : 112}px, 1fr))` }}>
+          {p.showHeader &&
+            p.headers.map((h, i) => (
+              <MergeTagInput key={`h${i}`} value={h} ariaLabel={t('Header {n}', { n: i + 1 })} onChange={(v) => set({ headers: p.headers.map((x, j) => (j === i ? v : x)) }, `h${i}`)} />
+            ))}
+          {p.rows.map((r, ri) =>
+            r.map((cell, ci) => (
+              <MergeTagInput
+                key={`${ri}-${ci}`}
+                value={cell}
+                ariaLabel={t('Row {r}, column {c}', { r: ri + 1, c: ci + 1 })}
+                onChange={(v) => set({ rows: p.rows.map((row, a) => (a === ri ? row.map((x, b) => (b === ci ? v : x)) : row)) }, `c${ri}-${ci}`)}
+              />
+            ))
+          )}
+        </div>
+    </div>
+  );
+}
+
 function TableFields({ block, set }: { block: Extract<Block, { type: 'table' }>; set: (patch: Record<string, unknown>, key?: string) => void }) {
   const t = useT();
+  const icon = useIcon();
+  const [large, setLarge] = React.useState(false);
+  const opener = React.useRef<HTMLButtonElement>(null);
   const p = block.props;
   const cols = Math.max(p.headers.length, ...p.rows.map((r) => r.length), 1);
   const setCols = (n: number) => {
@@ -954,22 +987,15 @@ function TableFields({ block, set }: { block: Extract<Block, { type: 'table' }>;
           </Field>
         </div>
         <Toggle value={p.showHeader} onChange={(showHeader) => set({ showHeader })} label="Header row" />
-        <div className="mb-table-grid" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
-          {p.showHeader &&
-            p.headers.map((h, i) => (
-              <MergeTagInput key={`h${i}`} value={h} ariaLabel={t('Header {n}', { n: i + 1 })} onChange={(v) => set({ headers: p.headers.map((x, j) => (j === i ? v : x)) }, `h${i}`)} />
-            ))}
-          {p.rows.map((r, ri) =>
-            r.map((cell, ci) => (
-              <MergeTagInput
-                key={`${ri}-${ci}`}
-                value={cell}
-                ariaLabel={t('Row {r}, column {c}', { r: ri + 1, c: ci + 1 })}
-                onChange={(v) => set({ rows: p.rows.map((row, a) => (a === ri ? row.map((x, b) => (b === ci ? v : x)) : row)) }, `c${ri}-${ci}`)}
-              />
-            ))
-          )}
-        </div>
+        <TableCells p={p} cols={cols} set={set} />
+        <button type="button" className="mb-btn" ref={opener} aria-haspopup="dialog" onClick={() => setLarge(true)}>
+          {icon('fullscreen')} {t('Edit cells in a large view')}
+        </button>
+        {large && (
+          <FieldDialog title="Table cells" anchor={opener.current} className="is-wide" onClose={() => setLarge(false)}>
+            <TableCells p={p} cols={cols} set={set} large />
+          </FieldDialog>
+        )}
         <p className="mb-hint">{t('Cells accept merge tags. For rows that come from data, use the Repeating table block.')}</p>
       </Section>
       <TableStyleSection p={p} set={set} />
@@ -1168,3 +1194,34 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
   );
 }
 
+
+function moveItem<T>(list: T[], from: number, to: number): T[] {
+  const next = list.slice();
+  const [item] = next.splice(from, 1);
+  next.splice(Math.max(0, Math.min(list.length - 1, to)), 0, item);
+  return next;
+}
+
+/** One entry of a list (a social link, a menu item): its own fields, stacked, with move and remove. */
+function ItemCard({ title, raw, head, index, count, onMove, onRemove, children }: { title: string; raw?: boolean; head?: React.ReactNode; index: number; count: number; onMove: (to: number) => void; onRemove: () => void; children: React.ReactNode }) {
+  const t = useT();
+  const icon = useIcon();
+  const name = raw ? title : t(title);
+  return (
+    <div className="mb-item-card" role="group" aria-label={name}>
+      <div className="mb-item-card-head">
+        {head ? <div className="mb-item-card-pick">{head}</div> : <span className="mb-item-card-title" dir="auto">{name}</span>}
+        <button type="button" className="mb-icon-btn" title={t('Move up')} aria-label={t('Move up')} disabled={index === 0} onClick={() => onMove(index - 1)}>
+          {icon('moveUp')}
+        </button>
+        <button type="button" className="mb-icon-btn" title={t('Move down')} aria-label={t('Move down')} disabled={index === count - 1} onClick={() => onMove(index + 1)}>
+          {icon('moveDown')}
+        </button>
+        <button type="button" className="mb-icon-btn" title={t('Remove')} aria-label={t('Remove')} onClick={onRemove}>
+          {icon('delete')}
+        </button>
+      </div>
+      {children}
+    </div>
+  );
+}

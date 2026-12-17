@@ -478,8 +478,19 @@ select.mb-input { appearance: none; padding-inline-end: 28px; cursor: pointer; b
 .mb-col-card > summary::-webkit-details-marker { display: none; }
 .mb-col-card > .mb-field, .mb-col-card > .mb-inline, .mb-col-card > .mb-toggle { margin-top: 8px; }
 .mb-col-actions { display: flex; }
-.mb-table-grid { display: grid; gap: 3px; }
-.mb-table-grid .mb-input { padding: 4px 6px; font-size: var(--mb-font-size-md); }
+.mb-table-scroll { overflow-x: auto; margin-bottom: var(--mb-space-2); padding-bottom: 2px; scrollbar-width: thin; }
+.mb-table-grid { display: grid; gap: 4px; }
+.mb-table-grid .mb-input { padding: 4px 8px; font-size: var(--mb-font-size-md); }
+.mb-table-grid.is-large .mb-input { padding: 6px 10px; font-size: 15px; }
+.mb-stack { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+.mb-btn-start { align-self: flex-start; }
+.mb-item-card { border: 1px solid var(--mb-color-border); border-radius: var(--mb-radius-md); padding: 6px var(--mb-space-3) var(--mb-space-3); margin-bottom: var(--mb-space-2); background: var(--mb-color-surface); display: flex; flex-direction: column; gap: var(--mb-space-2); }
+.mb-item-card-head { display: flex; align-items: center; gap: 2px; min-height: 32px; }
+.mb-item-card-title { flex: 1; min-width: 0; font-weight: var(--mb-font-weight-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-item-card .mb-field { margin: 0; }
+.mb-item-card-pick { flex: 1; min-width: 0; margin-inline-end: 4px; }
+.mb-item-card:has(.mb-item-card-pick) { padding-top: var(--mb-space-2); }
+.mb-field-dialog.is-wide { width: min(1200px, 100%); }
 .mb-th { font-weight: var(--mb-font-weight-bold); background: var(--mb-color-surface-sunken); }
 
 /* Preview modal */
@@ -821,7 +832,10 @@ textarea.mb-tr-input { resize: vertical; min-height: 64px; }
 .mb-tagpick-empty { padding: 8px; }
 .mb-tagpick > .mb-tags-list:first-child { margin-top: 0; }
 .mb-tagpick > .mb-tags-list:first-child .mb-tags-group:first-child { padding-top: 2px; }
-.mb-table-grid .mb-tagfield { padding-inline-end: 34px; }
+.mb-table-grid .mb-tagfield { padding-inline-end: 8px; }
+.mb-table-grid .mb-tagfield-actions { display: none; }
+.mb-table-grid .mb-tagfield-wrap:focus-within .mb-tagfield { padding-inline-end: 34px; }
+.mb-table-grid .mb-tagfield-wrap:focus-within .mb-tagfield-actions { display: flex; }
 .mb-table-grid .mb-tagfield-btn { min-width: 26px; padding: 0 2px; font-size: var(--mb-font-size-xs); }
 
 /* Searchable picker (languages) */

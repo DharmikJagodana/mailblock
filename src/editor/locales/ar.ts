@@ -197,7 +197,6 @@ const ar: Record<string, string> = {
   "Data this email needs": "البيانات التي يحتاجها هذا البريد",
   Date: "التاريخ",
   "Date and time": "التاريخ والوقت",
-  "Date and time, e.g. 2026-12-31T18:00, or a date field such as {{item.due_date}}": "تاريخ ووقت، مثل 2026-12-31T18:00، أو حقل تاريخ مثل {{item.due_date}}",
   "Date format": "صيغة التاريخ",
   "Date range": "نطاق تاريخ",
   "Dates and numbers": "التواريخ والأرقام",
@@ -313,7 +312,6 @@ const ar: Record<string, string> = {
   Horizontal: "أفقي",
   "Horizontal position": "الموضع الأفقي",
   "Hover effects": "تأثيرات التمرير",
-  "IANA name such as Asia/Dubai. Empty means UTC.": "اسم IANA مثل Asia/Dubai. الفارغ يعني UTC.",
   ID: "المعرّف",
   "ISO (year-month-day)": "ISO (سنة-شهر-يوم)",
   "Icon size": "حجم الأيقونة",
@@ -915,6 +913,13 @@ const ar: Record<string, string> = {
   "The first text of the email": "أول نص في الرسالة",
   "Type {{ or use the merge tag button to add one.": "اكتب {{ أو استخدم زر وسوم الدمج لإضافة وسم.",
   "{n} over the {max} that most inboxes show": "{n} أكثر من الـ{max} التي تعرضها معظم صناديق الوارد",
+  "Edit cells in a large view": "تحرير الخلايا في عرض كبير",
+  "Empty means UTC.": "الفراغ يعني UTC.",
+  "Item {n}": "العنصر {n}",
+  "Network": "الشبكة",
+  "Pick a date and time, or use a date field below.": "اختر تاريخًا ووقتًا، أو استخدم حقل تاريخ أدناه.",
+  "Pick a date instead": "اختيار تاريخ بدلًا من ذلك",
+  "Table cells": "خلايا الجدول",
 };
 
 export default ar;

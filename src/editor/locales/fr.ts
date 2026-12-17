@@ -197,7 +197,6 @@ const fr: Record<string, string> = {
   "Data this email needs": "Données nécessaires à cet e-mail",
   Date: "Date",
   "Date and time": "Date et heure",
-  "Date and time, e.g. 2026-12-31T18:00, or a date field such as {{item.due_date}}": "Date et heure, p. ex. 2026-12-31T18:00, ou un champ de date comme {{item.due_date}}",
   "Date format": "Format de date",
   "Date range": "Plage de dates",
   "Dates and numbers": "Dates et nombres",
@@ -313,7 +312,6 @@ const fr: Record<string, string> = {
   Horizontal: "Horizontal",
   "Horizontal position": "Position horizontale",
   "Hover effects": "Effets au survol",
-  "IANA name such as Asia/Dubai. Empty means UTC.": "Nom IANA comme Asia/Dubai. Vide signifie UTC.",
   ID: "ID",
   "ISO (year-month-day)": "ISO (année-mois-jour)",
   "Icon size": "Taille des icônes",
@@ -915,6 +913,13 @@ const fr: Record<string, string> = {
   "The first text of the email": "Le premier texte de l’e-mail",
   "Type {{ or use the merge tag button to add one.": "Tapez {{ ou utilisez le bouton des balises de fusion pour en ajouter une.",
   "{n} over the {max} that most inboxes show": "{n} de plus que les {max} affichés par la plupart des boîtes",
+  "Edit cells in a large view": "Modifier les cellules en grand",
+  "Empty means UTC.": "Vide signifie UTC.",
+  "Item {n}": "Élément {n}",
+  "Network": "Réseau",
+  "Pick a date and time, or use a date field below.": "Choisissez une date et une heure, ou un champ de date ci-dessous.",
+  "Pick a date instead": "Choisir plutôt une date",
+  "Table cells": "Cellules du tableau",
 };
 
 export default fr;
