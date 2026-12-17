@@ -731,3 +731,38 @@ function currencyCodes(uiLocale: string): [string, string][] {
   currencyLists.set(uiLocale, list);
   return list;
 }
+
+const LOCAL_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+
+/**
+ * A date and time: the browser's picker for plain values (2026-12-31T18:00),
+ * a merge tag field when the value is a tag, and a text field for anything
+ * else (an offset or seconds the picker can't show), each with a way back.
+ */
+export function DateTimeInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const t = useT();
+  const fieldLabel = React.useContext(FieldLabelContext);
+  const v = value ?? '';
+  const back = (
+    <button type="button" className="mb-btn mb-btn-ghost mb-btn-start" onClick={() => onChange('')}>
+      {t('Pick a date instead')}
+    </button>
+  );
+  if (v.includes('{{')) {
+    return (
+      <div className="mb-stack">
+        <MergeTagInput value={v} onChange={onChange} expandable={false} />
+        {back}
+      </div>
+    );
+  }
+  if (v && !LOCAL_DATE_TIME.test(v)) {
+    return (
+      <div className="mb-stack">
+        <input className="mb-input" dir="ltr" value={v} aria-labelledby={fieldLabel} onChange={(e) => onChange(e.target.value)} />
+        {back}
+      </div>
+    );
+  }
+  return <input type="datetime-local" className="mb-input" dir="ltr" value={v} aria-labelledby={fieldLabel} onChange={(e) => onChange(e.target.value)} />;
+}

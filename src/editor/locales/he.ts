@@ -197,7 +197,6 @@ const he: Record<string, string> = {
   "Data this email needs": "הנתונים שההודעה הזו צריכה",
   Date: "תאריך",
   "Date and time": "תאריך ושעה",
-  "Date and time, e.g. 2026-12-31T18:00, or a date field such as {{item.due_date}}": "תאריך ושעה, למשל 2026-12-31T18:00, או שדה תאריך כמו {{item.due_date}}",
   "Date format": "תבנית תאריך",
   "Date range": "טווח תאריכים",
   "Dates and numbers": "תאריכים ומספרים",
@@ -313,7 +312,6 @@ const he: Record<string, string> = {
   Horizontal: "אופקי",
   "Horizontal position": "מיקום אופקי",
   "Hover effects": "אפקטי ריחוף",
-  "IANA name such as Asia/Dubai. Empty means UTC.": "שם IANA כמו Asia/Jerusalem. ריק פירושו UTC.",
   ID: "מזהה",
   "ISO (year-month-day)": "ISO (שנה־חודש־יום)",
   "Icon size": "גודל סמל",
@@ -915,6 +913,13 @@ const he: Record<string, string> = {
   "The first text of the email": "הטקסט הראשון במייל",
   "Type {{ or use the merge tag button to add one.": "הקלידו {{ או השתמשו בכפתור תגי המיזוג כדי להוסיף אחד.",
   "{n} over the {max} that most inboxes show": "{n} מעבר ל-{max} שרוב תיבות הדואר מציגות",
+  "Edit cells in a large view": "עריכת התאים בתצוגה גדולה",
+  "Empty means UTC.": "ריק פירושו UTC.",
+  "Item {n}": "פריט {n}",
+  "Network": "רשת",
+  "Pick a date and time, or use a date field below.": "בחרו תאריך ושעה, או השתמשו בשדה תאריך למטה.",
+  "Pick a date instead": "לבחור תאריך במקום",
+  "Table cells": "תאי הטבלה",
 };
 
 export default he;

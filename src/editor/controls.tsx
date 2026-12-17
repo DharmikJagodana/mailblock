@@ -203,11 +203,12 @@ export function ColorInput({ value, onChange, allowEmpty = true, noTokens }: { v
 /** Option labels are translated unless the option is data (raw: names, fonts, versions) or has no words (400, H1, ⟸). */
 const optionText = (t: (s: string) => string, label: string, raw?: boolean) => (raw || !/\p{L}{2}/u.test(label) ? label : t(label));
 
-export function Select<T extends string | number>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; raw?: boolean }[] }) {
+export function Select<T extends string | number>({ value, onChange, options, ariaLabel }: { value: T; onChange: (v: T) => void; options: { value: T; label: string; raw?: boolean }[]; ariaLabel?: string }) {
   const t = useT();
   return (
     <select
       className="mb-input"
+      aria-label={ariaLabel}
       value={String(value)}
       onChange={(e) => {
         const o = options.find((x) => String(x.value) === e.target.value);

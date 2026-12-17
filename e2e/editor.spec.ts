@@ -103,4 +103,27 @@ test.describe('editing', () => {
     await dialog.getByRole('button', { name: 'Done' }).click();
     await expect(dialog).toBeHidden();
   });
+  test('list items, table cells and the countdown date get controls that fit', async ({ page }) => {
+    await openEditor(page);
+    const add = async (name: string) => {
+      await page.locator('.mb-palette-item', { hasText: new RegExp(`^\\s*${name}`) }).first().focus();
+      await page.keyboard.press('Enter');
+    };
+    await add('Menu');
+    const cards = page.locator('.mb-inspector .mb-item-card');
+    await expect(cards).toHaveCount(3);
+    const first = await cards.first().getAttribute('aria-label');
+    await cards.first().getByRole('button', { name: 'Move down' }).click();
+    await expect(cards.nth(1)).toHaveAttribute('aria-label', first!);
+    await add('Table');
+    await page.getByRole('button', { name: 'Edit cells in a large view' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Table cells' });
+    await expect(dialog.locator('.mb-table-grid.is-large')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await add('Countdown');
+    const when = page.locator('.mb-inspector [data-mb-field="Ends at"] input[type="datetime-local"]');
+    await when.fill('2027-01-15T09:30');
+    await expect(when).toHaveValue('2027-01-15T09:30');
+  });
 });
