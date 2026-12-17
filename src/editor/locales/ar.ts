@@ -132,7 +132,6 @@ const ar: Record<string, string> = {
   "Clear this part's own colours, fonts and sizes so the theme decides": "امسح ألوان هذا الجزء وخطوطه وأحجامه الخاصة لتقرّرها السمة",
   "Click the text on the canvas to edit it. Use the merge tag button to insert fields.": "انقر النص في مساحة العمل لتعديله. استخدم زر وسوم الدمج لإدراج الحقول.",
   Close: "إغلاق",
-  "Close a panel, or clear the selection": "إغلاق لوحة أو إلغاء التحديد",
   Code: "رمز",
   Colour: "اللون",
   "Colour swatch": "عيّنة لون",
@@ -920,6 +919,17 @@ const ar: Record<string, string> = {
   "Pick a date instead": "اختيار تاريخ بدلًا من ذلك",
   "Table cells": "خلايا الجدول",
   "Editor appearance": "مظهر المحرر",
+  "Moving {item} was cancelled.": "تم إلغاء نقل {item}.",
+  "Picked up {item}.": "تم التقاط {item}.",
+  "To pick it up, press Space or Enter. Move it with the arrow keys, then press Space or Enter to drop it, or Escape to cancel.": "لالتقاطه اضغط مسافة أو Enter. حرّكه بمفاتيح الأسهم، ثم اضغط مسافة أو Enter لإفلاته، أو Escape للإلغاء.",
+  "position {n} in row {row}": "الموضع {n} في الصف {row}",
+  "row position {n}": "موضع الصف {n}",
+  "the email": "الرسالة",
+  "{item} dropped at {place}.": "تم إفلات {item} في {place}.",
+  "{item} dropped where it was.": "بقي {item} في مكانه.",
+  "{item} is not over a place to drop.": "{item} ليس فوق مكان للإفلات.",
+  "{item} is over {place}.": "{item} فوق {place}.",
+  "Close a panel, or select the next level up": "إغلاق لوحة أو تحديد المستوى الأعلى",
 };
 
 export default ar;

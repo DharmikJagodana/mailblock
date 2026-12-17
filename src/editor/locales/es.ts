@@ -132,7 +132,6 @@ const es: Record<string, string> = {
   "Clear this part's own colours, fonts and sizes so the theme decides": "Quitar los colores, fuentes y tamaños propios de esta parte para que decida el tema",
   "Click the text on the canvas to edit it. Use the merge tag button to insert fields.": "Haz clic en el texto del lienzo para editarlo. Usa el botón de etiquetas de combinación para insertar campos.",
   Close: "Cerrar",
-  "Close a panel, or clear the selection": "Cerrar un panel o quitar la selección",
   Code: "Código",
   Colour: "Color",
   "Colour swatch": "Muestra de color",
@@ -920,6 +919,17 @@ const es: Record<string, string> = {
   "Pick a date instead": "Elegir una fecha en su lugar",
   "Table cells": "Celdas de la tabla",
   "Editor appearance": "Apariencia del editor",
+  "Moving {item} was cancelled.": "Se canceló mover {item}.",
+  "Picked up {item}.": "{item} recogido.",
+  "To pick it up, press Space or Enter. Move it with the arrow keys, then press Space or Enter to drop it, or Escape to cancel.": "Para recogerlo, pulsa Espacio o Intro. Muévelo con las flechas y pulsa Espacio o Intro para soltarlo, o Escape para cancelar.",
+  "position {n} in row {row}": "posición {n} de la fila {row}",
+  "row position {n}": "posición de fila {n}",
+  "the email": "el correo",
+  "{item} dropped at {place}.": "{item} soltado en {place}.",
+  "{item} dropped where it was.": "{item} se queda donde estaba.",
+  "{item} is not over a place to drop.": "{item} no está sobre un lugar donde soltar.",
+  "{item} is over {place}.": "{item} está sobre {place}.",
+  "Close a panel, or select the next level up": "Cerrar un panel o seleccionar el nivel superior",
 };
 
 export default es;

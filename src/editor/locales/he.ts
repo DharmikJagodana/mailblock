@@ -132,7 +132,6 @@ const he: Record<string, string> = {
   "Clear this part's own colours, fonts and sizes so the theme decides": "ניקוי הצבעים, הגופנים והגדלים של החלק הזה כדי שערכת העיצוב תקבע",
   "Click the text on the canvas to edit it. Use the merge tag button to insert fields.": "לחצו על הטקסט במשטח העבודה כדי לערוך אותו. השתמשו בכפתור תגית המיזוג כדי להוסיף שדות.",
   Close: "סגירה",
-  "Close a panel, or clear the selection": "סגירת חלונית, או ניקוי הבחירה",
   Code: "קוד",
   Colour: "צבע",
   "Colour swatch": "דוגמית צבע",
@@ -920,6 +919,17 @@ const he: Record<string, string> = {
   "Pick a date instead": "לבחור תאריך במקום",
   "Table cells": "תאי הטבלה",
   "Editor appearance": "מראה העורך",
+  "Moving {item} was cancelled.": "העברת {item} בוטלה.",
+  "Picked up {item}.": "{item} נבחר להזזה.",
+  "To pick it up, press Space or Enter. Move it with the arrow keys, then press Space or Enter to drop it, or Escape to cancel.": "כדי להרים, הקישו רווח או Enter. הזיזו בחצים, ואז הקישו רווח או Enter כדי לשחרר, או Escape כדי לבטל.",
+  "position {n} in row {row}": "מיקום {n} בשורה {row}",
+  "row position {n}": "מיקום שורה {n}",
+  "the email": "המייל",
+  "{item} dropped at {place}.": "{item} שוחרר ב{place}.",
+  "{item} dropped where it was.": "{item} נשאר במקומו.",
+  "{item} is not over a place to drop.": "{item} לא נמצא מעל מקום לשחרור.",
+  "{item} is over {place}.": "{item} מעל {place}.",
+  "Close a panel, or select the next level up": "סגירת חלונית, או בחירת הרמה שמעל",
 };
 
 export default he;

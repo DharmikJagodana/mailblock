@@ -132,7 +132,6 @@ const de: Record<string, string> = {
   "Clear this part's own colours, fonts and sizes so the theme decides": "Eigene Farben, Schriften und Größen dieses Teils entfernen, damit das Theme entscheidet",
   "Click the text on the canvas to edit it. Use the merge tag button to insert fields.": "Klicke auf den Text in der Arbeitsfläche, um ihn zu bearbeiten. Mit der Merge-Tag-Schaltfläche fügst du Felder ein.",
   Close: "Schließen",
-  "Close a panel, or clear the selection": "Bereich schließen oder Auswahl aufheben",
   Code: "Code",
   Colour: "Farbe",
   "Colour swatch": "Farbfeld",
@@ -920,6 +919,17 @@ const de: Record<string, string> = {
   "Pick a date instead": "Stattdessen ein Datum wählen",
   "Table cells": "Tabellenzellen",
   "Editor appearance": "Darstellung des Editors",
+  "Moving {item} was cancelled.": "Verschieben von {item} abgebrochen.",
+  "Picked up {item}.": "{item} aufgenommen.",
+  "To pick it up, press Space or Enter. Move it with the arrow keys, then press Space or Enter to drop it, or Escape to cancel.": "Zum Aufnehmen Leertaste oder Enter drücken. Mit den Pfeiltasten verschieben, dann mit Leertaste oder Enter ablegen oder mit Escape abbrechen.",
+  "position {n} in row {row}": "Position {n} in Zeile {row}",
+  "row position {n}": "Zeilenposition {n}",
+  "the email": "die E-Mail",
+  "{item} dropped at {place}.": "{item} abgelegt an {place}.",
+  "{item} dropped where it was.": "{item} bleibt, wo es war.",
+  "{item} is not over a place to drop.": "{item} ist über keiner Ablagestelle.",
+  "{item} is over {place}.": "{item} ist über {place}.",
+  "Close a panel, or select the next level up": "Ein Panel schließen oder die nächsthöhere Ebene auswählen",
 };
 
 export default de;

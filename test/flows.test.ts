@@ -18,3 +18,23 @@ describe('where new content goes with nothing selected', () => {
     expect(endOfContent(design([]))).toBe(0);
   });
 });
+
+import { parentOf } from '../src/schema/ops';
+
+describe('Esc selects one level up', () => {
+  const d = {
+    rows: [
+      { id: 'r1', cells: [1], columns: [{ id: 'c1', blocks: [{ id: 'b1', type: 'text', props: {} }] }] },
+      { id: 'r2', cells: [1, 1], group: 'g1', columns: [{ id: 'c2', blocks: [{ id: 'b2', type: 'text', props: {} }] }, { id: 'c3', blocks: [] }] },
+    ],
+    groups: { g1: { id: 'g1' } },
+  } as unknown as EmailDesign;
+  it('walks block, column, row, group, email', () => {
+    expect(parentOf(d, { kind: 'block', id: 'b1' })).toEqual({ kind: 'row', id: 'r1' });
+    expect(parentOf(d, { kind: 'block', id: 'b2' })).toEqual({ kind: 'column', id: 'c2' });
+    expect(parentOf(d, { kind: 'column', id: 'c2' })).toEqual({ kind: 'row', id: 'r2' });
+    expect(parentOf(d, { kind: 'row', id: 'r2' })).toEqual({ kind: 'group', id: 'g1' });
+    expect(parentOf(d, { kind: 'row', id: 'r1' })).toEqual({ kind: 'body' });
+    expect(parentOf(d, { kind: 'group', id: 'g1' })).toEqual({ kind: 'body' });
+  });
+});

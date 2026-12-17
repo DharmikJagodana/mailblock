@@ -353,6 +353,14 @@ function BlockWrapper({ block }: { block: Block }) {
   const readOnly = ro || locked;
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `block:${block.id}`, disabled: readOnly });
   const selected = selection.kind === 'block' && selection.id === block.id;
+  // One tab stop for the whole canvas: the selected block, or the first block when none is.
+  // The arrow keys move between blocks from there.
+  const entry = React.useMemo(() => {
+    if (selection.kind === 'block') return null;
+    for (const r of design.rows) if (!r.component) for (const c of r.columns) if (c.blocks[0]) return c.blocks[0].id;
+    return null;
+  }, [design.rows, selection.kind]);
+  const tabStop = selected || entry === block.id;
   const hidden = block.hideOn === device;
   const conditional = !!block.condition?.rules?.length;
   const label = t(block.type === 'custom' ? customBlocks[block.props.kind]?.label ?? 'Custom' : BLOCK_META[block.type]?.label ?? block.type);
@@ -413,7 +421,7 @@ function BlockWrapper({ block }: { block: Block }) {
       className={`mb-block${selected ? ' is-selected' : ''}${isDragging ? ' is-dragging' : ''}${hidden ? ' is-hidden-device' : ''}`}
       data-block-id={block.id}
       data-node-id={block.id}
-      tabIndex={linked ? -1 : 0}
+      tabIndex={linked || !tabStop ? -1 : 0}
       role={linked ? undefined : 'group'}
       aria-roledescription={linked ? undefined : t('block')}
       aria-label={selected ? t('{label}, selected', { label }) : label}

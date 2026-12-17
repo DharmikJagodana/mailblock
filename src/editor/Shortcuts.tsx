@@ -24,7 +24,7 @@ export function editorShortcuts(mac = isMac()): ShortcutGroup[] {
         { keys: [[mod, 'Shift', 'Z'], [mod, 'Y']], label: 'Redo' },
         { keys: [['/']], label: 'Search blocks' },
         { keys: [['?']], label: 'Show keyboard shortcuts' },
-        { keys: [['Esc']], label: 'Close a panel, or clear the selection' },
+        { keys: [['Esc']], label: 'Close a panel, or select the next level up' },
       ],
     },
     {
