@@ -27,7 +27,7 @@ export function Layers() {
     <li key={row.id}>
       <div className={`mb-layer${sel('row', row.id) ? ' is-active' : ''}`}>
         <button type="button" className="mb-layer-name" onClick={() => select({ kind: 'row', id: row.id })}>
-          ▤ {row.name || t('Row {n}', { n: index + 1 })} <span className="mb-muted">({t('{n} col', { n: row.cells.length })})</span>
+          {icon('row')} {row.name || t('Row {n}', { n: index + 1 })} <span className="mb-muted">({t('{n} col', { n: row.cells.length })})</span>
           {row.repeat && <span className="mb-layer-tag">{t('repeats')}</span>}
           {row.condition?.rules?.length ? <span className="mb-layer-tag">{t('if')}</span> : null}
           {row.locked && ' 🔒'}
@@ -84,7 +84,7 @@ export function Layers() {
             <li key={run.group + run.start}>
               <div className={`mb-layer mb-layer-group${sel('group', g.id) ? ' is-active' : ''}`}>
                 <button type="button" className="mb-layer-name" onClick={() => select({ kind: 'group', id: g.id })}>
-                  ⟳ {g.name || t('Repeating group')}
+                  {icon('repeat')} {g.name || t('Repeating group')}
                 </button>
               </div>
               <ul>{run.rows.map((r, i) => rowItem(r, run.start + i))}</ul>

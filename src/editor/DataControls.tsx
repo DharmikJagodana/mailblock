@@ -59,6 +59,7 @@ const OPS: { value: ConditionOp; label: string; noValue?: boolean }[] = [
 ];
 
 export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always show' }: { value: Condition | null | undefined; onChange: (c: Condition | null) => void; options: PathOption[]; emptyLabel?: string }) {
+  const icon = useIcon();
   const t = useT();
   const cond = value ?? { match: 'all' as const, rules: [] };
   const set = (c: Condition) => onChange(c.rules.length ? c : null);
@@ -83,8 +84,8 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
             <PathPicker value={r.path} onChange={(path) => patch({ path })} options={options} />
             <Select value={r.op} onChange={(o) => patch({ op: o })} options={OPS} />
             {!op?.noValue && <TextInput value={String(r.value ?? '')} onChange={(v) => patch({ value: v })} placeholder="value" />}
-            <button type="button" className="mb-icon-btn" title={t('Remove rule')} onClick={() => set({ ...cond, rules: cond.rules.filter((_, j) => j !== i) })}>
-              ×
+            <button type="button" className="mb-icon-btn" title={t('Remove rule')} aria-label={t('Remove rule')} onClick={() => set({ ...cond, rules: cond.rules.filter((_, j) => j !== i) })}>
+              {icon('close')}
             </button>
           </div>
         );
@@ -166,7 +167,7 @@ export function RepeaterColumnsEditor({ columns, onChange, options }: { columns:
             <span className="mb-col-actions">
               <button type="button" className="mb-icon-btn" title={t('Move up')} aria-label={t('Move up')} onClick={(e) => (e.preventDefault(), move(i, -1))}>{icon('moveUp')}</button>
               <button type="button" className="mb-icon-btn" title={t('Move down')} aria-label={t('Move down')} onClick={(e) => (e.preventDefault(), move(i, 1))}>{icon('moveDown')}</button>
-              <button type="button" className="mb-icon-btn" title={t('Remove column')} onClick={(e) => (e.preventDefault(), onChange(columns.filter((_, j) => j !== i)))}>×</button>
+              <button type="button" className="mb-icon-btn" title={t('Remove column')} aria-label={t('Remove column')} onClick={(e) => (e.preventDefault(), onChange(columns.filter((_, j) => j !== i)))}>{icon('close')}</button>
             </span>
           </summary>
           <Field label="Header">

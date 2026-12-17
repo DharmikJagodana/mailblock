@@ -54,18 +54,19 @@ const css = tokensToCss(acme, '.mb-editor[data-mb-theme="acme"]');
 
 | Group | Tokens | Variable example |
 | --- | --- | --- |
-| `color` | `bg`, `surface`, `surfaceRaised`, `surfaceSunken`, `surfaceHover`, `border`, `borderStrong`, `text`, `textMuted`, `textLabel`, `textSubtle`, `accent`, `accentHover`, `accentSoft`, `accentText`, `onAccent`, `onAccentHover`, `focus`, `data`, `dataSoft`, `dataText`, `danger`, `dangerSoft`, `dangerText`, `warning`, `warningSoft`, `warningText`, `component`, `componentSoft`, `componentText`, `outlineHover`, `outlineColumn`, `outlineColumnSelected`, `outlineBody`, `inverse`, `badge`, `overlay`, `checker` | `--mb-color-accent-soft` |
-| `font` | `family`, `mono`, `size.xs…xl`, `weight.regular…bold`, `lineHeight` | `--mb-font-size-md` |
+| `color` | `bg`, `surface`, `surfaceRaised`, `surfaceSunken`, `surfaceHover`, `border`, `borderStrong`, `borderInput`, `text`, `textMuted`, `textLabel`, `textSubtle`, `accent`, `accentHover`, `accentSoft`, `accentText`, `onAccent`, `onAccentHover`, `focus`, `data`, `dataSoft`, `dataText`, `danger`, `dangerSoft`, `dangerText`, `warning`, `warningSoft`, `warningText`, `component`, `componentSoft`, `componentText`, `outlineHover`, `outlineColumn`, `outlineColumnSelected`, `outlineBody`, `inverse`, `badge`, `overlay`, `checker` | `--mb-color-accent-soft` |
+| `font` | `family`, `mono`, `size.xs…xl` (11, 12, 13, 14, 16, 18px), `weight.regular…bold` (400, 500, 600, 600), `lineHeight` | `--mb-font-size-md` |
 | `radius` | `xs`, `sm`, `md`, `lg`, `xl`, `full` | `--mb-radius-md` |
 | `space` | `1` (4px) to `10` (40px) | `--mb-space-4` |
 | `shadow` | `sm`, `md`, `lg`, `xl` | `--mb-shadow-lg` |
 | `layout` | `sidebarWidth`, `inspectorWidth`, `topbarHeight`, `drawerWidth` | `--mb-layout-sidebar-width` |
-| `control` | `height`, `paddingX`, `paddingY` | `--mb-control-height` |
+| `control` | `height` (36px), `paddingX`, `paddingY` | `--mb-control-height` |
 | `motion` | `fast`, `base`, `slow` | `--mb-motion-base` |
 
 What some colours mean:
 - `data` is used for data-bound blocks, repeating groups and merge tags.
 - `accentText` and `dataText` are the accent and data colours used as text on panels. In light they follow `accent` and `data`; in dark they are lighter, so text stays at WCAG AA contrast while filled buttons keep white text.
+- `borderInput` is the edge of inputs, selects and toggles. Keep it at 3:1 or more against `surfaceRaised` so fields stay visible (WCAG 1.4.11); `border` is for dividers and can be lighter.
 - `component` is used for linked central components.
 - The `outline*` colours are the canvas selection and hover outlines.
 
@@ -86,7 +87,7 @@ The editor adapts to its own width, not the window's, so it works inside any hos
 | 960px or less | The sidebar and inspector slide over the canvas. **Add** and **Settings** buttons open them; the backdrop or Escape closes them. Sample data, Languages, Data and History move into the **More** menu, and Preview shows its icon only |
 | 600px or less | Panels open as bottom sheets, and the custom width button is hidden |
 
-On touch screens controls grow to 38px so they are easier to tap. Animations are turned off when the system asks for reduced motion.
+On touch screens controls grow to 44px so they are easier to tap. Animations are turned off when the system asks for reduced motion.
 
 ## Your own UI in the same style
 

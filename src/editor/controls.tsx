@@ -71,6 +71,7 @@ export function TextInput({ value, onChange, placeholder: rawPlaceholder, exampl
 }
 
 export function NumberInput({ value, onChange, min, max, step = 1, unit }: { value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; unit?: string }) {
+  const icon = useIcon();
   const { theme } = useEditor();
   const t = useT();
   const tok = typeof value === 'string' ? TOKEN.exec(value) : null;
@@ -79,16 +80,16 @@ export function NumberInput({ value, onChange, min, max, step = 1, unit }: { val
     return (
       <div className="mb-color">
         <span className="mb-token-chip" title={t('Follows the theme')}>{tok[1]}.{tok[2]}{Number.isFinite(n) ? ` · ${n}${unit ?? ''}` : ''}</span>
-        <button type="button" className="mb-icon-btn" title={t('Use a fixed value')} onClick={() => onChange(Number.isFinite(n) ? n : 0)}>×</button>
+        <button type="button" className="mb-icon-btn" title={t('Use a fixed value')} aria-label={t('Use a fixed value')} onClick={() => onChange(Number.isFinite(n) ? n : 0)}>{icon('close')}</button>
       </div>
     );
   }
   return (
     <div className="mb-number">
-      <button type="button" onClick={() => onChange(clamp((value || 0) - step, min, max))} aria-label={t('Decrease')}>−</button>
+      <button type="button" onClick={() => onChange(clamp((value || 0) - step, min, max))} aria-label={t('Decrease')}>{icon('minus')}</button>
       <NumberDraft value={value} min={min} max={max} step={step} onChange={onChange} />
       {unit && <span className="mb-unit">{unit}</span>}
-      <button type="button" onClick={() => onChange(clamp((value || 0) + step, min, max))} aria-label={t('Increase')}>+</button>
+      <button type="button" onClick={() => onChange(clamp((value || 0) + step, min, max))} aria-label={t('Increase')}>{icon('plus')}</button>
     </div>
   );
 }
@@ -150,6 +151,7 @@ const TOKEN = /^\{([a-zA-Z][\w-]*)\.([\w-]+)\}$/;
  * picking one stores "{color.primary}", so the value follows the theme.
  */
 export function ColorInput({ value, onChange, allowEmpty = true, noTokens }: { value: string; onChange: (v: string) => void; allowEmpty?: boolean; noTokens?: boolean }) {
+  const icon = useIcon();
   const { theme } = useEditor();
   const t = useT();
   const tok = TOKEN.exec(value || '');
@@ -177,7 +179,7 @@ export function ColorInput({ value, onChange, allowEmpty = true, noTokens }: { v
           <input className="mb-input" dir="ltr" aria-labelledby={fieldLabel} value={value ?? ''} placeholder={allowEmpty ? (theme ? t('theme') : t('none')) : '#000000'} onChange={(e) => onChange(e.target.value)} />
         )}
         {(allowEmpty || tok) && value && (
-          <button type="button" className="mb-icon-btn" onClick={() => onChange(allowEmpty ? '' : shown || '#000000')} title={tok ? t('Use a fixed colour') : t('Clear')}>×</button>
+          <button type="button" className="mb-icon-btn" onClick={() => onChange(allowEmpty ? '' : shown || '#000000')} title={tok ? t('Use a fixed colour') : t('Clear')} aria-label={tok ? t('Use a fixed colour') : t('Clear')}>{icon('close')}</button>
         )}
       </div>
       {colors.length > 0 && (
@@ -240,7 +242,7 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
   return (
     <div className="mb-segmented" role="radiogroup">
       {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} title={o.title ? t(o.title) : undefined} className={value === o.value ? 'is-active' : ''} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} title={o.title ? t(o.title) : undefined} aria-label={typeof o.label !== 'string' && o.title ? t(o.title) : undefined} className={value === o.value ? 'is-active' : ''} onClick={() => onChange(o.value)}>
           {typeof o.label === 'string' ? optionText(t, o.label, o.raw) : o.label}
         </button>
       ))}
@@ -249,12 +251,13 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
 }
 
 export function AlignInput({ value, onChange, justify }: { value: string; onChange: (v: Align) => void; justify?: boolean }) {
-  const opts: { value: Align; label: string; title: string }[] = [
-    { value: 'left', label: '⟸', title: 'Left' },
-    { value: 'center', label: '⟺', title: 'Center' },
-    { value: 'right', label: '⟹', title: 'Right' },
+  const icon = useIcon();
+  const opts: { value: Align; label: React.ReactNode; title: string }[] = [
+    { value: 'left', label: icon('alignLeft'), title: 'Left' },
+    { value: 'center', label: icon('alignCenter'), title: 'Center' },
+    { value: 'right', label: icon('alignRight'), title: 'Right' },
   ];
-  if (justify) opts.push({ value: 'justify' as Align, label: '☰', title: 'Justify' });
+  if (justify) opts.push({ value: 'justify' as Align, label: icon('alignJustify'), title: 'Justify' });
   return <Segmented value={value as Align} onChange={onChange} options={opts} />;
 }
 
