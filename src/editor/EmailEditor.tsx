@@ -10,7 +10,7 @@ import { exportJson, type ExportJsonOptions } from '../schema/json';
 import { tokensToCssVars, type EditorTokenOverrides } from './design/tokens';
 import { ConfigContext, useResolvedConfig, type EditorConfig } from './config';
 import { NumberDraft } from './controls';
-import { allBlocks, findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
+import { allBlocks, endOfContent, findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
 import type { BlockType, EmailDesign } from '../schema/types';
 import { Canvas } from './Canvas';
 import { CustomBlockDef, EditorContext, EditorCtx, FontOption, MergeTag, SavedRow, Selection } from './context';
@@ -505,7 +505,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
       const loc = findBlock(design, selection.id);
       if (loc) return design.rows.indexOf(loc.row) + 1;
     }
-    return design.rows.length;
+    return endOfContent(design);
   };
 
   const addBlock = (type: BlockType | `custom:${string}`, at?: { columnId: string; index: number } | null) => {
@@ -774,6 +774,13 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const typingBar = useTypingBar(rootRef);
   const slots = config?.slots ?? {};
   const panelTitle = checkOpen ? t('Check') : panel === 'languages' ? t('Languages') : panel === 'data' ? t('Data this email needs') : t('Settings');
+  /** The right panel's tabs: settings, then each tool panel the toolbar offers. */
+  const panelTabs: { id: typeof panel; label: string }[] = [
+    { id: null, label: t('Settings') },
+    ...(show('check') ? [{ id: 'check' as const, label: t('Check') }] : []),
+    ...(show('data') ? [{ id: 'data' as const, label: t('Data') }] : []),
+    ...(show('languages') ? [{ id: 'languages' as const, label: t('Languages') }] : []),
+  ];
   const togglePanel = (p: 'languages' | 'data' | 'check') => {
     const open = panel !== p;
     setPanel(open ? p : null);
@@ -810,7 +817,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
       : []),
     ...(show('appearance')
       ? [
-          { kind: 'heading' as const, label: t('Appearance') },
+          { kind: 'heading' as const, label: t('Editor appearance') },
           ...(['light', 'dark', 'system'] as const).map((v) => ({ kind: 'radio' as const, label: t(v === 'light' ? 'Light' : v === 'dark' ? 'Dark' : 'System'), checked: look.theme === v, onSelect: () => setLook({ theme: v }) })),
           { kind: 'check' as const, label: t('Compact'), checked: look.density === 'compact', onChange: (c: boolean) => setLook({ density: c ? 'compact' : 'comfortable' }) },
           { kind: 'separator' as const },
@@ -904,11 +911,13 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               {show('data') && (
                 <button type="button" className={`mb-btn mb-btn-ghost mb-wide-only${panel === 'data' ? ' is-active' : ''}`} onClick={() => togglePanel('data')} title={t('Data this email needs')} aria-label={t('Data this email needs')} aria-pressed={panel === 'data'}>
                   {icon('dataContract')}
+                  <span className="mb-tool-label">{t('Data')}</span>
                 </button>
               )}
               {show('check') && (
                 <button type="button" className={`mb-btn mb-btn-ghost${checkOpen ? ' is-active' : ''}`} onClick={() => togglePanel('check')} title={t('Accessibility and quality check')} aria-label={problemCount.length ? `${t('Check')}: ${t(problemCount.length === 1 ? '1 problem' : '{n} problems', { n: problemCount.length })}` : t('Check')} aria-pressed={checkOpen}>
                   {icon('check')}
+                  <span className="mb-tool-label">{t('Check')}</span>
                   {problemCount.length > 0 && <span className={`mb-count${errorCount ? ' is-error' : ''}`} data-count={problemCount.length} aria-hidden="true" />}
                 </button>
               )}
@@ -946,6 +955,17 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
                   <span>{panelTitle}</span>
                   <button type="button" className="mb-icon-btn" onClick={() => setDrawer(null)} aria-label={t('Close')}>{icon('close')}</button>
                 </div>
+                <div className="mb-panel">
+                {panelTabs.length > 1 && (
+                  <div className="mb-tabs mb-panel-tabs" role="tablist">
+                    {panelTabs.map((tab) => (
+                      <button key={tab.id ?? 'settings'} type="button" role="tab" aria-selected={panel === tab.id} className={panel === tab.id ? 'is-active' : ''} onClick={() => setPanel(tab.id)}>
+                        {tab.label}
+                        {tab.id === 'check' && problemCount.length > 0 && <span className={`mb-count${errorCount ? ' is-error' : ''}`} data-count={problemCount.length} aria-hidden="true" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {checkOpen ? (
                   <QualityPanel tokenPrefix={tokenPrefix} knownTags={allKnownTags} renderers={renderers} onShowSettings={() => setPanel(null)} onClose={() => { setPanel(null); setDrawer(null); }} />
                 ) : panel === 'languages' ? (
@@ -955,6 +975,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
                 ) : (
                   <Inspector />
                 )}
+                </div>
               </div>
             )}
             {drawer && <div className="mb-drawer-backdrop" onClick={() => setDrawer(null)} aria-hidden="true" />}

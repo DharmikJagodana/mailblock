@@ -22,6 +22,12 @@ export function Inspector() {
   const t = useT();
   const icon = useIcon();
   const { selection, design, select, isLocked, customBlocks } = useEditor();
+  const body = React.useRef<HTMLDivElement>(null);
+  const selectedId = selection.kind === 'body' ? 'body' : `${selection.kind}:${selection.id}`;
+  // A new selection starts at the top of its settings, where its main field is.
+  React.useLayoutEffect(() => {
+    if (body.current) body.current.scrollTop = 0;
+  }, [selectedId]);
   let content: React.ReactNode = <BodyPanel />;
   let title = 'Email settings';
   let style: React.ReactNode = null;
@@ -87,7 +93,7 @@ export function Inspector() {
           </button>
         )}
       </div>
-      <div className="mb-inspector-body">
+      <div className="mb-inspector-body" ref={body}>
         {config.slots?.inspectorTop}
         {content}
         {config.slots?.inspectorBottom}

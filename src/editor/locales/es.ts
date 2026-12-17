@@ -60,7 +60,6 @@ const es: Record<string, string> = {
   "Animated GIFs": "GIF animados",
   Announcement: "Anuncio",
   "Any rule matches": "Se cumple alguna regla",
-  Appearance: "Apariencia",
   "Apple Mail": "Apple Mail",
   "Apple Mail and Outlook apps use these. Gmail apps invert colours on their own; check both in Preview.": "Apple Mail y las apps de Outlook los usan. Las apps de Gmail invierten los colores por su cuenta; revisa ambos en la vista previa.",
   "Apple Mail, iOS and some Android apps show web fonts. Gmail and Outlook fall back to the next font in the stack.": "Apple Mail, iOS y algunas apps de Android muestran fuentes web. Gmail y Outlook pasan a la siguiente fuente de la pila.",
@@ -920,6 +919,7 @@ const es: Record<string, string> = {
   "Pick a date and time, or use a date field below.": "Elige una fecha y hora, o usa un campo de fecha abajo.",
   "Pick a date instead": "Elegir una fecha en su lugar",
   "Table cells": "Celdas de la tabla",
+  "Editor appearance": "Apariencia del editor",
 };
 
 export default es;

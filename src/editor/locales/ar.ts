@@ -60,7 +60,6 @@ const ar: Record<string, string> = {
   "Animated GIFs": "صور GIF متحركة",
   Announcement: "إعلان",
   "Any rule matches": "تنطبق أي قاعدة",
-  Appearance: "المظهر",
   "Apple Mail": "Apple Mail",
   "Apple Mail and Outlook apps use these. Gmail apps invert colours on their own; check both in Preview.": "تستخدمها تطبيقات Apple Mail وOutlook. تطبيقات Gmail تعكس الألوان بنفسها؛ تحقّق من الحالتين في المعاينة.",
   "Apple Mail, iOS and some Android apps show web fonts. Gmail and Outlook fall back to the next font in the stack.": "يعرض Apple Mail وiOS وبعض تطبيقات Android خطوط الويب. أما Gmail وOutlook فيستخدمان الخط التالي في القائمة.",
@@ -920,6 +919,7 @@ const ar: Record<string, string> = {
   "Pick a date and time, or use a date field below.": "اختر تاريخًا ووقتًا، أو استخدم حقل تاريخ أدناه.",
   "Pick a date instead": "اختيار تاريخ بدلًا من ذلك",
   "Table cells": "خلايا الجدول",
+  "Editor appearance": "مظهر المحرر",
 };
 
 export default ar;
