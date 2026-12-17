@@ -10,7 +10,7 @@ import { exportJson, type ExportJsonOptions } from '../schema/json';
 import { tokensToCssVars, type EditorTokenOverrides } from './design/tokens';
 import { ConfigContext, useResolvedConfig, type EditorConfig } from './config';
 import { NumberDraft } from './controls';
-import { allBlocks, endOfContent, findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
+import { allBlocks, endOfContent, parentOf, findBlock, findColumn, findRow, groupRows, insertBlock, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow } from '../schema/ops';
 import type { BlockType, EmailDesign } from '../schema/types';
 import { Canvas } from './Canvas';
 import { CustomBlockDef, EditorContext, EditorCtx, FontOption, MergeTag, SavedRow, Selection } from './context';
@@ -566,6 +566,46 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     else setDragLabel('Block');
   };
 
+  /** What a screen reader hears while dragging: block names and places, in the editor's language. */
+  const dragName = (id: string): string => {
+    const tr = cfg.t;
+    if (id.startsWith('palette-block:custom:')) return tr(customBlocks[id.slice(21)]?.label ?? 'Block');
+    if (id.startsWith('palette-block:')) return tr(BLOCK_META[id.slice(14) as BlockType]?.label ?? 'Block');
+    if (id === 'palette-group') return tr('Repeating group');
+    if (id.startsWith('palette-')) return tr('Row');
+    if (id.startsWith('row:')) {
+      const i = design.rows.findIndex((r) => r.id === id.slice(4));
+      return i >= 0 ? tr('Row {n}', { n: i + 1 }) : tr('Row');
+    }
+    if (id.startsWith('block:')) {
+      const loc = findBlock(design, id.slice(6));
+      return loc ? tr(BLOCK_META[loc.block.type as BlockType]?.label ?? 'Block') : tr('Block');
+    }
+    return tr('Block');
+  };
+  const dropPlace = (id: string): string => {
+    const tr = cfg.t;
+    if (id.startsWith('rowslot:')) return tr('row position {n}', { n: Number(id.slice(8)) + 1 });
+    if (id.startsWith('blockslot:')) {
+      const [, columnId, idx] = id.split(':');
+      const c = findColumn(design, columnId);
+      const row = c ? design.rows.findIndex((r) => r.id === c.row.id) + 1 : 0;
+      return tr('position {n} in row {row}', { n: Number(idx) + 1, row });
+    }
+    return tr('the email');
+  };
+  const dragAccessibility = {
+    screenReaderInstructions: { draggable: cfg.t('To pick it up, press Space or Enter. Move it with the arrow keys, then press Space or Enter to drop it, or Escape to cancel.') },
+    announcements: {
+      onDragStart: ({ active }: { active: { id: string | number } }) => cfg.t('Picked up {item}.', { item: dragName(String(active.id)) }),
+      onDragOver: ({ active, over }: { active: { id: string | number }; over: { id: string | number } | null }) =>
+        over ? cfg.t('{item} is over {place}.', { item: dragName(String(active.id)), place: dropPlace(String(over.id)) }) : cfg.t('{item} is not over a place to drop.', { item: dragName(String(active.id)) }),
+      onDragEnd: ({ active, over }: { active: { id: string | number }; over: { id: string | number } | null }) =>
+        over ? cfg.t('{item} dropped at {place}.', { item: dragName(String(active.id)), place: dropPlace(String(over.id)) }) : cfg.t('{item} dropped where it was.', { item: dragName(String(active.id)) }),
+      onDragCancel: ({ active }: { active: { id: string | number } }) => cfg.t('Moving {item} was cancelled.', { item: dragName(String(active.id)) }),
+    },
+  };
+
   const onDragEnd = (e: DragEndEvent) => {
     setDragLabel(null);
     const active = String(e.active.id);
@@ -704,7 +744,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
         e.preventDefault();
         if (rootRef.current && rootRef.current.offsetWidth <= 960) setDrawer('sidebar');
         setSearchTick((n) => n + 1);
-      } else if (e.key === 'Escape' && !typing) setSelection({ kind: 'body' });
+      } else if (e.key === 'Escape' && !typing) setSelection(parentOf(design, selection));
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -931,7 +971,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
           </div>
         </div>
         )}
-        <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragLabel(null)}>
+        <DndContext accessibility={dragAccessibility} sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragLabel(null)}>
           <div className={`mb-main${drawer ? ` has-drawer is-${drawer}-open` : ''}`}>
             {hasSidebar && (
               <div className={`mb-drawer mb-drawer-start${drawer === 'sidebar' ? ' is-open' : ''}`} {...swipe} {...(drawer === 'sidebar' ? { role: 'dialog', 'aria-modal': true, 'aria-label': t('Add content'), onKeyDown: trapFocus } : {})}>

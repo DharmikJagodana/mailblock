@@ -290,3 +290,28 @@ export function endOfContent(design: EmailDesign): number {
   }
   return i === 0 ? design.rows.length : i;
 }
+
+/**
+ * The selection one level up, for Esc: a block goes to its column when the
+ * row has several, otherwise to its row; a column to its row; a row to its
+ * repeating group if it has one; everything else to the email.
+ */
+export function parentOf(
+  design: EmailDesign,
+  sel: { kind: 'body' } | { kind: 'block' | 'column' | 'row' | 'group'; id: string },
+): { kind: 'body' } | { kind: 'column' | 'row' | 'group'; id: string } {
+  if (sel.kind === 'block') {
+    const loc = findBlock(design, sel.id);
+    if (!loc) return { kind: 'body' };
+    return loc.row.columns.length > 1 ? { kind: 'column', id: loc.column.id } : { kind: 'row', id: loc.row.id };
+  }
+  if (sel.kind === 'column') {
+    const c = findColumn(design, sel.id);
+    return c ? { kind: 'row', id: c.row.id } : { kind: 'body' };
+  }
+  if (sel.kind === 'row') {
+    const r = findRow(design, sel.id);
+    return r?.row.group ? { kind: 'group', id: r.row.group } : { kind: 'body' };
+  }
+  return { kind: 'body' };
+}

@@ -39,3 +39,11 @@ export function focusInspectorField(label: string, tries = 20): void {
     el.focus({ preventScroll: true });
   } else if (tries > 0) setTimeout(() => focusInspectorField(label, tries - 1), 50);
 }
+
+/** Scroll the canvas to a row, column, group or block, by its node id, once it is there. */
+export function revealNode(from: Element | null | undefined, id: string, tries = 5): void {
+  const root = from?.closest('.mb-editor') ?? document;
+  const el = root.querySelector<HTMLElement>(`.mb-canvas [data-node-id="${CSS.escape(id)}"]`);
+  if (el) el.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+  else if (tries > 0) setTimeout(() => revealNode(from, id, tries - 1), 30);
+}

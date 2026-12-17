@@ -132,7 +132,6 @@ const fr: Record<string, string> = {
   "Clear this part's own colours, fonts and sizes so the theme decides": "Effacer les couleurs, polices et tailles propres à cette partie pour que le thème décide",
   "Click the text on the canvas to edit it. Use the merge tag button to insert fields.": "Cliquez sur le texte du canevas pour le modifier. Utilisez le bouton des balises de fusion pour insérer des champs.",
   Close: "Fermer",
-  "Close a panel, or clear the selection": "Fermer un panneau ou effacer la sélection",
   Code: "Code",
   Colour: "Couleur",
   "Colour swatch": "Échantillon de couleur",
@@ -920,6 +919,17 @@ const fr: Record<string, string> = {
   "Pick a date instead": "Choisir plutôt une date",
   "Table cells": "Cellules du tableau",
   "Editor appearance": "Apparence de l’éditeur",
+  "Moving {item} was cancelled.": "Déplacement de {item} annulé.",
+  "Picked up {item}.": "{item} saisi.",
+  "To pick it up, press Space or Enter. Move it with the arrow keys, then press Space or Enter to drop it, or Escape to cancel.": "Pour le saisir, appuyez sur Espace ou Entrée. Déplacez-le avec les flèches, puis appuyez sur Espace ou Entrée pour le déposer, ou Échap pour annuler.",
+  "position {n} in row {row}": "position {n} de la ligne {row}",
+  "row position {n}": "position de ligne {n}",
+  "the email": "l’e-mail",
+  "{item} dropped at {place}.": "{item} déposé à {place}.",
+  "{item} dropped where it was.": "{item} reste à sa place.",
+  "{item} is not over a place to drop.": "{item} n’est au-dessus d’aucun emplacement.",
+  "{item} is over {place}.": "{item} est au-dessus de {place}.",
+  "Close a panel, or select the next level up": "Fermer un panneau, ou sélectionner le niveau supérieur",
 };
 
 export default fr;

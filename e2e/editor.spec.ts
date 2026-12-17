@@ -141,4 +141,16 @@ test.describe('editing', () => {
     const footer = labels.findIndex((l) => /footer/i.test(l));
     if (footer >= 0) expect(added).toBeLessThan(footer);
   });
+  test('the canvas is one tab stop; arrows move between blocks and Esc goes up a level', async ({ page }) => {
+    await openEditor(page);
+    const stops = await page.locator('.mb-canvas .mb-block[tabindex="0"]').count();
+    expect(stops).toBe(1);
+    await page.locator('.mb-canvas .mb-block[tabindex="0"]').focus();
+    const first = await page.evaluate(() => document.activeElement?.getAttribute('data-block-id'));
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-block-id'))).not.toBe(first);
+    await expect(page.locator('.mb-canvas .mb-block[tabindex="0"]')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.mb-inspector-head').first()).toContainText(/^(Row|Column)/);
+  });
 });
