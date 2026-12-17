@@ -31,6 +31,7 @@ const { locale: _l, timezone: _z, ...editorSample } = renderData;
 import { demoDesign } from './demo';
 import { demoLibrary } from './library';
 import { withVersions } from './versions';
+import { SendPreview } from './SendPreview';
 
 const KEY = 'mailblocks-playground-design-v6';
 
@@ -99,7 +100,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
   // The app owns the subject, saving, preview and history; the editor only edits.
   const [subject, setSubject] = useState(() => localStorage.getItem(SUBJECT_KEY) ?? (START_LANG === 'he' ? 'הצעת המחיר עבור {{item.name}}' : 'Your quote for {{item.name}}'));
   const [status, setStatus] = useState('All changes saved');
-  const [panel, setPanel] = useState<'history' | 'preview' | null>(null);
+  const [panel, setPanel] = useState<'history' | 'preview' | 'send' | null>(null);
   // Until someone picks a language, the editor follows the browser's ("auto").
   const [uiLocale, setUiLocale] = useState(() => localStorage.getItem('mb-ui-locale') || 'auto');
   useEffect(() => localStorage.setItem('mb-ui-locale', uiLocale), [uiLocale]);
@@ -155,6 +156,9 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
           ]}
         />
         <button type="button" className="pg-btn" onClick={() => setPanel('preview')}>Preview</button>
+        <button type="button" className="pg-btn" onClick={() => setPanel('send')} title="The message your app would send: tracked links, headers, plain text and the raw message">
+          Send<span className="pg-long"> preview</span>
+        </button>
         <button
           type="button"
           className="pg-btn pg-primary"
@@ -233,6 +237,11 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
       {panel === 'preview' && (
         <div data-mb-theme={hostTheme}>
           <EmailPreview design={current} data={renderData} language={START_LANG ?? undefined} components={store} themes={store} config={editorConfig} onClose={() => setPanel(null)} />
+        </div>
+      )}
+      {panel === 'send' && (
+        <div data-mb-theme={hostTheme}>
+          <SendPreview design={current} subject={subject} data={renderData} components={store} themes={store} onClose={() => setPanel(null)} />
         </div>
       )}
       {json !== null && (
