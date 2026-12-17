@@ -335,6 +335,11 @@ select.mb-input { appearance: none; padding-inline-end: 28px; cursor: pointer; b
 .mb-tabs { display: flex; gap: 2px; margin: var(--mb-space-3) var(--mb-space-3) 0; padding: 2px; background: var(--mb-color-surface-sunken); border: 1px solid var(--mb-color-border); border-radius: var(--mb-radius-md); flex: none; }
 .mb-tabs button { flex: 1; border: 0; background: none; padding: 4px 0; min-height: calc(var(--mb-control-height) - 6px); cursor: pointer; color: var(--mb-color-text-muted); font-weight: var(--mb-font-weight-semibold); border-radius: var(--mb-radius-sm); transition: background var(--mb-motion-fast), color var(--mb-motion-fast); }
 .mb-tabs button:hover:not(.is-active) { color: var(--mb-color-text); }
+.mb-panel-tabs { margin: var(--mb-space-3) var(--mb-space-4) 0; flex: none; }
+.mb-panel-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 2px; min-width: 0; flex: 1 1 auto; font-size: var(--mb-font-size-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mb-panel-tabs .mb-count { min-width: 16px; height: 16px; font-size: var(--mb-font-size-xs); }
+.mb-tool-label { display: none; }
+@media (min-width: 1280px) { .mb-tools .mb-tool-label { display: inline; } .mb-tools .mb-btn:has(.mb-tool-label) { gap: 6px; } }
 .mb-tabs button.is-active { color: var(--mb-color-text); background: var(--mb-color-surface-raised); box-shadow: var(--mb-shadow-sm), 0 0 0 1px var(--mb-color-border); }
 .mb-palette { padding: var(--mb-space-3); overflow-y: auto; display: flex; flex-direction: column; gap: var(--mb-space-2); flex: 1; min-height: 0; }
 .mb-palette-title { font-size: var(--mb-font-size-xs); text-transform: uppercase; letter-spacing: .07em; color: var(--mb-color-text-subtle); font-weight: var(--mb-font-weight-bold); margin-top: var(--mb-space-2); }
@@ -450,6 +455,8 @@ select.mb-input { appearance: none; padding-inline-end: 28px; cursor: pointer; b
 .mb-tags-list code { font-size: var(--mb-font-size-xs); color: var(--mb-color-text-muted); overflow: hidden; text-overflow: ellipsis; }
 
 /* Right inspector */
+.mb-panel { width: var(--mb-layout-inspector-width); flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--mb-color-surface); border-inline-start: 1px solid var(--mb-color-border); }
+.mb-panel > .mb-inspector { width: auto; flex: 1; border: 0; }
 .mb-inspector { width: var(--mb-layout-inspector-width); flex: none; background: var(--mb-color-surface); border-inline-start: 1px solid var(--mb-color-border); display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
 .mb-inspector-head { display: flex; justify-content: space-between; align-items: center; gap: var(--mb-space-2); min-height: 48px; padding: 10px var(--mb-space-4); border-bottom: 1px solid var(--mb-color-border); font-weight: var(--mb-font-weight-semibold); font-size: var(--mb-font-size-lg); flex: none; }
 .mb-inspector-body { overflow-y: auto; flex: 1; }
@@ -650,7 +657,7 @@ select.mb-input { appearance: none; padding-inline-end: 28px; cursor: pointer; b
 
 @container mb-editor (max-width: 1240px) {
   .mb-sidebar { width: min(var(--mb-layout-sidebar-width), 232px); }
-  .mb-inspector { width: min(var(--mb-layout-inspector-width), 288px); }
+  .mb-inspector, .mb-panel { width: min(var(--mb-layout-inspector-width), 288px); }
   .mb-canvas { padding: 32px 44px 88px; }
 }
 
@@ -887,7 +894,7 @@ textarea.mb-tr-input { resize: vertical; min-height: 64px; }
   .mb-drawer-start { inset-inline-start: 0; transform: translateX(calc(-102% * var(--mb-dir, 1))); }
   .mb-drawer-end { inset-inline-end: 0; transform: translateX(calc(102% * var(--mb-dir, 1))); }
   .mb-drawer.is-open { transform: none; visibility: visible; transition: transform var(--mb-motion-slow) cubic-bezier(.2, .8, .2, 1), visibility 0s; }
-  .mb-drawer > .mb-sidebar, .mb-drawer > .mb-inspector { width: auto; flex: 1; border: 0; }
+  .mb-drawer > .mb-sidebar, .mb-drawer > .mb-inspector, .mb-drawer > .mb-panel { width: auto; flex: 1; border: 0; }
   .mb-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--mb-space-2); min-height: 48px; padding-block: 8px; padding-inline: var(--mb-space-4) 10px; border-bottom: 1px solid var(--mb-color-border); font-weight: var(--mb-font-weight-semibold); font-size: var(--mb-font-size-lg); flex: none; }
   .mb-drawer-end > .mb-drawer-head { position: absolute; top: 0; inset-inline-end: 0; z-index: 1; min-height: 48px; padding: 0 10px; border: 0; background: transparent; }
   .mb-drawer-end > .mb-drawer-head > span { display: none; }

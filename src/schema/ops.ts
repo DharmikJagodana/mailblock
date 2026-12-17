@@ -275,3 +275,18 @@ function placeInGroup(design: EmailDesign, at: number): EmailDesign {
   rows[at] = { ...row, group: group ?? null };
   return { ...design, rows };
 }
+
+/**
+ * Where new content goes when nothing is selected: before the footer, not
+ * under it. The footer is the run of rows at the end that are locked, linked
+ * to a central component, or carry the unsubscribe link.
+ */
+export function endOfContent(design: EmailDesign): number {
+  let i = design.rows.length;
+  while (i > 0) {
+    const r = design.rows[i - 1];
+    if (r.locked || r.component || /unsubscribe/i.test(JSON.stringify(r.columns ?? r))) i--;
+    else break;
+  }
+  return i === 0 ? design.rows.length : i;
+}

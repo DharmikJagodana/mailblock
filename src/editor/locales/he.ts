@@ -60,7 +60,6 @@ const he: Record<string, string> = {
   "Animated GIFs": "קובצי GIF מונפשים",
   Announcement: "הודעה",
   "Any rule matches": "כלל כלשהו מתקיים",
-  Appearance: "מראה",
   "Apple Mail": "Apple Mail",
   "Apple Mail and Outlook apps use these. Gmail apps invert colours on their own; check both in Preview.": "Apple Mail והאפליקציות של Outlook משתמשים בהם. אפליקציות Gmail הופכות צבעים בעצמן; בדקו את שניהם בתצוגה המקדימה.",
   "Apple Mail, iOS and some Android apps show web fonts. Gmail and Outlook fall back to the next font in the stack.": "Apple Mail, iOS וחלק מאפליקציות Android מציגים גופני רשת. Gmail ו־Outlook עוברים לגופן הבא ברשימה.",
@@ -920,6 +919,7 @@ const he: Record<string, string> = {
   "Pick a date and time, or use a date field below.": "בחרו תאריך ושעה, או השתמשו בשדה תאריך למטה.",
   "Pick a date instead": "לבחור תאריך במקום",
   "Table cells": "תאי הטבלה",
+  "Editor appearance": "מראה העורך",
 };
 
 export default he;

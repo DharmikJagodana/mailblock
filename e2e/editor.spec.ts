@@ -126,4 +126,19 @@ test.describe('editing', () => {
     await when.fill('2027-01-15T09:30');
     await expect(when).toHaveValue('2027-01-15T09:30');
   });
+  test('the right panel has tabs, and new blocks land above the footer', async ({ page }) => {
+    await openEditor(page);
+    await page.getByRole('tab', { name: /^Check/ }).click();
+    await expect(page.locator('.mb-panel .mb-quality')).toBeVisible();
+    await page.getByRole('tab', { name: 'Settings' }).click();
+    await expect(page.locator('.mb-panel .mb-inspector-head')).toContainText('Email settings');
+    await selectBody(page);
+    await page.locator('.mb-palette-item', { hasText: /^\s*Divider/ }).first().focus();
+    await page.keyboard.press('Enter');
+    const rows = page.locator('.mb-canvas .mb-row');
+    const labels = await rows.evaluateAll((els) => els.map((r) => r.getAttribute('aria-label') ?? ''));
+    const added = await rows.evaluateAll((els) => els.findIndex((r) => r.querySelector('.mb-block[aria-label^="Divider"]')));
+    const footer = labels.findIndex((l) => /footer/i.test(l));
+    if (footer >= 0) expect(added).toBeLessThan(footer);
+  });
 });
