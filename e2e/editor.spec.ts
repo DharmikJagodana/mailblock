@@ -64,14 +64,14 @@ test.describe('editing', () => {
 
   test('preview renders the email', async ({ page }) => {
     await openEditor(page);
-    await page.locator('.pg-bar').getByRole('button', { name: 'Preview' }).click();
+    await page.locator('.pg-bar').getByRole('button', { name: 'Preview', exact: true }).click();
     const frame = page.frameLocator('iframe').first();
     await expect(frame.locator('body')).toContainText('Your quote is ready', { timeout: 15_000 });
   });
 
   test('preview switches between language versions', async ({ page }) => {
     await openEditor(page);
-    await page.locator('.pg-bar').getByRole('button', { name: 'Preview' }).click();
+    await page.locator('.pg-bar').getByRole('button', { name: 'Preview', exact: true }).click();
     const frame = page.frameLocator('iframe').first();
     await expect(frame.locator('body')).toContainText('Your quote is ready', { timeout: 15_000 });
     await page.getByRole('combobox', { name: 'Language version' }).selectOption('de');
@@ -189,5 +189,30 @@ test.describe('editing', () => {
     // Its one-row group goes away; the row is plain again.
     await expect(page.locator('.mb-canvas .mb-group')).toHaveCount(groups);
     await expect(selected.locator('.mb-badge-data')).toHaveCount(0);
+  });
+
+  test('the send preview shows tracked links, headers and the raw message', async ({ page }) => {
+    await openEditor(page);
+    await page.locator('.pg-bar').getByRole('button', { name: /^Send/ }).click();
+    const dlg = page.getByRole('dialog', { name: 'Send preview' });
+    await expect(dlg.locator('.sp-summary')).toContainText('Your quote for Acme <Corp> renewal');
+    await expect(dlg.locator('.sp-ok')).toBeVisible();
+    await dlg.getByRole('tab', { name: /^Links/ }).click();
+    const review = dlg.locator('tr', { hasText: 'Review and sign' }).first();
+    await expect(review).toContainText('Tracked');
+    await expect(review).toContainText('https://t.example.com/c/');
+    await expect(review).toContainText('utm_source=easymails');
+    // The unsubscribe link is filled but never tracked.
+    await expect(dlg.locator('tr', { hasText: 'Unsubscribe' })).toContainText('Kept out of tracking');
+    await dlg.getByRole('tab', { name: 'Headers' }).click();
+    await expect(dlg.locator('.sp-table')).toContainText('List-Unsubscribe-Post');
+    // Turning click tracking off leaves the links untracked.
+    await dlg.getByText('Click tracking').click();
+    await dlg.getByRole('tab', { name: /^Links/ }).click();
+    await expect(dlg.locator('tr', { hasText: 'Review and sign' }).first()).toContainText('Tagged, not tracked');
+    await dlg.getByRole('tab', { name: 'Raw message' }).click();
+    await expect(dlg.locator('.sp-pre')).toContainText('MIME-Version: 1.0');
+    await page.keyboard.press('Escape');
+    await expect(dlg).toHaveCount(0);
   });
 });

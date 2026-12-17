@@ -26,6 +26,46 @@
       .pg-menu .mb-menu-btn { color: #d1d5db; }
       .pg-side { width: 340px; flex: none; display: flex; border-left: 1px solid #e4e7ec; background: var(--mb-color-surface); }
       .pg-side > .mb-inspector { flex: 1; width: auto; border: 0; }
+      /* Send preview */
+      .sp-panel { width: min(1180px, 100%); }
+      .sp-title { margin: 0; font-size: var(--mb-font-size-lg); font-weight: var(--mb-font-weight-semibold); }
+      .sp-body { flex: 1; min-height: 0; display: flex; }
+      .sp-settings { width: 280px; flex: none; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; border-inline-end: 1px solid var(--mb-color-border); }
+      .sp-settings > .mb-btn { align-self: flex-start; }
+      .sp-check { display: flex; flex-direction: column; gap: 4px; }
+      .sp-utm { display: flex; flex-direction: column; gap: 12px; padding-inline-start: 12px; border-inline-start: 2px solid var(--mb-color-border); }
+      .sp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      .sp-tabs { display: flex; gap: 4px; padding: 8px 16px 0; border-bottom: 1px solid var(--mb-color-border); overflow-x: auto; }
+      .sp-tabs button { border: 0; background: none; padding: 8px 12px; border-bottom: 2px solid transparent; cursor: pointer; color: var(--mb-color-text-muted); font-weight: var(--mb-font-weight-medium); white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+      .sp-tabs button.is-active { color: var(--mb-color-text); border-bottom-color: var(--mb-color-accent); }
+      .sp-count { font-size: var(--mb-font-size-xs); background: var(--mb-color-surface-sunken); border-radius: 999px; padding: 0 6px; }
+      .sp-tabpanel { flex: 1; overflow: auto; padding: 16px; }
+      .sp-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--mb-font-size-sm); }
+      .sp-wrap { word-break: break-all; }
+      .sp-pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: var(--mb-font-size-sm); background: var(--mb-color-surface-sunken); border-radius: var(--mb-radius-md); padding: 12px; }
+      .sp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+      .sp-table { width: 100%; border-collapse: collapse; }
+      .sp-table th, .sp-table td { text-align: start; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--mb-color-border); }
+      .sp-table thead th { font-size: var(--mb-font-size-sm); color: var(--mb-color-text-muted); font-weight: var(--mb-font-weight-semibold); }
+      .sp-table tbody th { font-weight: var(--mb-font-weight-semibold); white-space: nowrap; }
+      .sp-table td:first-child { width: 30%; }
+      .sp-link-text { font-weight: var(--mb-font-weight-medium); }
+      .sp-status.is-tracked { color: var(--mb-color-data-text); }
+      .sp-summary { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0 0 16px; }
+      .sp-summary dt { color: var(--mb-color-text-muted); font-weight: var(--mb-font-weight-medium); }
+      .sp-summary dd { margin: 0; overflow-wrap: anywhere; }
+      .sp-warnings { margin: 0 0 16px; padding: 12px 12px 12px 32px; background: var(--mb-color-warning-soft); color: var(--mb-color-warning-text); border-radius: var(--mb-radius-md); }
+      .sp-ok { margin: 0 0 16px; padding: 12px; background: var(--mb-color-data-soft); color: var(--mb-color-data-text); border-radius: var(--mb-radius-md); }
+      .sp-error { color: var(--mb-color-danger-text); }
+      .sp-gauge { height: 8px; border-radius: 4px; background: var(--mb-color-surface-sunken); overflow: hidden; max-width: 420px; }
+      .sp-gauge span { display: block; height: 100%; background: var(--mb-color-data); }
+      .sp-gauge span.is-high { background: var(--mb-color-warning); }
+      @media (max-width: 760px) {
+        .sp-body { flex-direction: column; overflow: auto; }
+        .sp-settings { width: auto; border-inline-end: 0; border-bottom: 1px solid var(--mb-color-border); overflow: visible; }
+        .sp-main { min-height: 70vh; order: -1; }
+        .sp-settings { border-bottom: 0; border-top: 1px solid var(--mb-color-border); }
+      }
       @media (max-width: 640px) {
         .pg-bar { padding: 0 8px; gap: 4px; }
         .pg-btn { padding: 0 9px; }

@@ -26,6 +26,8 @@ const raw = buildMime({ from, to: recipient.email, subject: email.subject!, html
 
 Add `preheader: 'Your {{month}} summary'`, `lang: recipient.locale` and `addMeta: true` to set the inbox preview text, the language and the email's meta tags, which other editors often leave out (see [The document](#the-document)). The `<title>` is set from the subject when the HTML's title is empty.
 
+To see the result for a design, open the playground (`npm run dev`) and press **Send preview**. It runs `prepareEmail` and `buildMime` on the current design for a sample recipient and shows each link before and after tracking, the headers, the plain-text part and the raw message, which you can download as an `.eml` file. The tracker and unsubscribe addresses there are examples, and nothing is sent.
+
 `prepareEmail` runs the steps in the order that keeps them from undoing each other: merge tags, utm parameters, click tracking, the open pixel, the text part (made from the final HTML, so it carries the tracked links) and the List-Unsubscribe headers. Each step is also a function of its own, below.
 
 ## The document
