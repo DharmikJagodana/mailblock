@@ -8,7 +8,7 @@ import { useDialogFocus } from './dialog';
 import { Field } from './controls';
 import { MergeTagInput } from './inputs';
 import { InFieldDialogContext } from './fields';
-import { updateBody } from '../schema/ops';
+import { setSubject, updateBody } from '../schema/ops';
 import { rootScope, replaceTokensText } from '../data/scope';
 import { EditorIcon } from '../types/enums';
 
@@ -94,21 +94,20 @@ export function FieldDialog({ title, anchor, onClose, initial, children, classNa
 export function InboxEditor() {
   const ctx = useContext(EditorContext);
   if (!ctx) return null;
-  const { design, update, subject } = ctx;
+  const { design, update } = ctx;
   const preheader = design.body.preheader ?? '';
+  const subject = design.meta?.subject ?? '';
   return (
     <div className="mb-inbox-editor">
       <div className="mb-inbox-fields">
-        {subject && (
-          <Field label="Subject" hint={subject.onChange ? 'Type {{ or use the merge tag button to add one.' : 'Set by your app.'}>
-            <MergeTagInput value={subject.value} onChange={subject.onChange} placeholder="What the inbox shows first" />
-          </Field>
-        )}
+        <Field label="Subject" hint="Type {{ or use the merge tag button to add one.">
+          <MergeTagInput value={subject} readOnly={ctx.readOnly} onChange={ctx.readOnly ? undefined : (v) => update((d) => setSubject(d, v), 'subject')} placeholder="What the inbox shows first" />
+        </Field>
         <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
           <MergeTagInput value={preheader} readOnly={ctx.readOnly} onChange={ctx.readOnly ? undefined : (v) => update((d) => updateBody(d, { preheader: v }), 'body-pre')} />
         </Field>
       </div>
-      <InboxPreview subject={subject?.value ?? ''} preheader={preheader} />
+      <InboxPreview subject={subject} preheader={preheader} />
     </div>
   );
 }

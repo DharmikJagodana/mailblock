@@ -57,8 +57,6 @@ export interface EditorCtx {
   /** The marker whose details are open. */
   openIssue?: string | null;
   setOpenIssue?: (id: string | null) => void;
-  /** The subject line when your app passes one (the editor never stores it). */
-  subject?: { value: string; onChange?: (subject: string) => void };
   /** Pass a caught error to the host's onError. The caller still shows its own message. */
   reportError?: (source: EditorErrorSource, error: unknown) => void;
 }

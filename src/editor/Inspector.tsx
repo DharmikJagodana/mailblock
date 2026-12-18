@@ -1,7 +1,7 @@
 import type { Block, BodyProps, EmailDesign, RepeatSpec, Row, RowGroup } from "../types/design";
 import type { PathOption } from '../types/internal';
 import React from 'react';
-import { canLeaveGroup, findBlock, findColumn, findRow, removeGroup, repeatOf, setRepeatMode, setRowCells, setRowGroup, ungroup, updateBlock, updateBlockProps, updateBody, updateColumn, updateGroup, updateRow } from '../schema/ops';
+import { canLeaveGroup, findBlock, findColumn, findRow, removeGroup, repeatOf, setRepeatMode, setRowCells, setRowGroup, ungroup, updateBlock, updateBlockProps, updateBody, setSubject, updateColumn, updateGroup, updateRow } from '../schema/ops';
 import { defaultProps, ROW_LAYOUTS } from '../schema/defaults';
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
@@ -194,27 +194,20 @@ function DarkModeEditor() {
 
 function BodyPanel() {
   const t = useT();
-  const { design, update, subject } = useEditor();
+  const { design, update } = useEditor();
   const b = design.body;
   const set = (patch: Partial<BodyProps>, key?: string) => update((d) => updateBody(d, patch), key);
   return (
     <>
-      {subject && (
-        <Section title="Inbox">
-          <Field label="Subject" hint={subject.onChange ? 'Saved by your app. Type {{ or use the merge tag button to add one.' : 'Set by your app.'}>
-            <MergeTagInput value={subject.value} onChange={subject.onChange} placeholder="What the inbox shows first" />
-          </Field>
-          <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
-            <MergeTagInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
-          </Field>
-        </Section>
-      )}
+      <Section title="Inbox">
+        <Field label="Subject" hint="Type {{ or use the merge tag button to add one.">
+          <MergeTagInput value={design.meta?.subject ?? ''} onChange={(subject) => update((d) => setSubject(d, subject), 'subject')} placeholder="What the inbox shows first" />
+        </Field>
+        <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
+          <MergeTagInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
+        </Field>
+      </Section>
       <Section title="General">
-        {!subject && (
-          <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
-            <MergeTagInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
-          </Field>
-        )}
         <Field label="Content width">
           <NumberInput value={b.width} min={320} max={900} step={10} unit="px" onChange={(width) => set({ width }, 'body-w')} />
         </Field>

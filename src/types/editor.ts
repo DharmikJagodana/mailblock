@@ -212,12 +212,10 @@ export interface EmailEditorProps {
    */
   onSaveComponent?: (request: SaveComponentRequest) => Promise<{ componentId: string; version: number }>;
   /**
-   * The subject line, owned by your app. When given, Email settings shows it
-   * with merge tag help and reports edits through onSubjectChange; the editor
-   * never stores it in the design.
+   * Called when the canvas switches to another language version (its code), or
+   * back to the main language (null). Edits to words, links and images go to it.
    */
-  subject?: string;
-  onSubjectChange?: (subject: string) => void;
+  onLanguageChange?: (language: string | null) => void;
   /** Called when someone switches Light/Dark/System or density in the More menu, so your app can remember it. */
   onAppearanceChange?: (appearance: { theme: string; density: Density }) => void;
   /**
@@ -403,10 +401,33 @@ export interface StarterTemplate {
   needsData?: boolean;
 }
 
-/** Where the History panel reads versions from. */
+/** What the History panel asks for: a page of versions, newest first. */
+export interface VersionPageRequest {
+  /** The `next` cursor of the page before; absent for the first page. */
+  cursor?: string;
+  /** How many versions to return at most (the panel's pageSize). */
+  limit: number;
+}
+
+/** One page of versions. */
+export interface VersionPage {
+  /** Newest first. */
+  items: VersionInfo[];
+  /** Pass back as `cursor` for the next, older page; absent or null on the last page. */
+  next?: string | null;
+}
+
+/**
+ * Where the History panel reads versions from. Your app keeps the versions;
+ * the panel only reads them.
+ */
 export interface VersionSource {
-  /** Versions, any order (the panel shows newest first). */
-  list(): Promise<VersionInfo[]>;
+  /**
+   * Versions. Return a page ({ items, next }) to load them a page at a time,
+   * newest first; "Load older versions" asks for the next page. Or return
+   * every version as an array, in any order, and ignore the request.
+   */
+  list(page: VersionPageRequest): Promise<VersionInfo[] | VersionPage>;
   /** The design saved as that version. */
   get(version: number): Promise<EmailDesign | null>;
 }

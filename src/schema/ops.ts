@@ -44,6 +44,12 @@ export function updateBody(design: EmailDesign, patch: Partial<BodyProps>): Emai
   return { ...design, body: { ...design.body, ...patch } };
 }
 
+/** Set the subject line (design.meta.subject). An empty one is removed. */
+export function setSubject(design: EmailDesign, subject: string): EmailDesign {
+  const { subject: _old, ...rest } = design.meta ?? {};
+  return { ...design, meta: subject ? { ...rest, subject } : rest };
+}
+
 export function insertRow(design: EmailDesign, row: Row, index: number): EmailDesign {
   const rows = [...design.rows];
   const at = clamp(index, 0, rows.length);

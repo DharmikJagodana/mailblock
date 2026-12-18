@@ -31,14 +31,10 @@ function savedRowsStore(lib: Library) {
 
 function Shell({ lib, design, setup, config, onChange, bar, side, panel, setPanel, editor, history }: ShellProps) {
   const [current, setCurrent] = useState(design);
-  // The subject belongs to the app, not the editor: kept here and saved with the design.
-  const subject = useRef(String(design.meta?.subject ?? ''));
-  const now = useRef(design);
+  // The subject lives in the design (meta.subject), so it is saved, versioned and translated with it.
   const update = (d: EmailDesign) => {
-    const next = { ...d, meta: { ...(d.meta ?? {}), subject: subject.current } };
-    now.current = next;
-    setCurrent(next);
-    onChange?.(next);
+    setCurrent(d);
+    onChange?.(d);
   };
   const rows = useMemo(() => savedRowsStore(lib), [lib]);
   const [saved, setSaved] = useState<SavedRow[]>(rows.read);
@@ -67,11 +63,6 @@ function Shell({ lib, design, setup, config, onChange, bar, side, panel, setPane
           ref={editor}
           value={design}
           onChange={update}
-          subject={subject.current}
-          onSubjectChange={(s) => {
-            subject.current = s;
-            update(now.current);
-          }}
           dataSchema={schema}
           sampleData={sample ?? editorSample}
           mergeTags={extraTags}

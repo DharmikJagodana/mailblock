@@ -7,7 +7,7 @@ export function demoDesign(): EmailDesign {
   const d = createDesign();
   d.body.backgroundColor = '#eef1f6';
   d.body.preheader = 'Your quote for {{item.name}} is ready';
-  d.meta = { ...(d.meta ?? {}), subject: 'Your quote is ready' };
+  d.meta = { ...(d.meta ?? {}), subject: 'Your quote for {{item.name}}' };
 
   const header = createRow([1]);
   header.props.contentBackgroundColor = '#1e2a4a';

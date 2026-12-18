@@ -89,7 +89,7 @@ const chipAtCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform })
 };
 
 export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
-  const { value, onChange, onSave, onDirtyChange, onError, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = Device.Desktop, onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, onSaveComponent, subject, onSubjectChange, onAppearanceChange, themes = null, theme: themeProp = null } = props;
+  const { value, onChange, onSave, onDirtyChange, onError, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = Device.Desktop, onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, onSaveComponent, onLanguageChange, onAppearanceChange, themes = null, theme: themeProp = null } = props;
   const cfg = useResolvedConfig(config);
   const uiLocale = cfg.locale;
   const customBlocks = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, d])), [customList]);
@@ -137,6 +137,17 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     }
     dirtyCb.current?.(dirty);
   }, [dirty]);
+  // Tell the app when the canvas switches to another language version, or back to the main one.
+  const languageCb = useRef(onLanguageChange);
+  languageCb.current = onLanguageChange;
+  const firstLang = useRef(true);
+  useEffect(() => {
+    if (firstLang.current) {
+      firstLang.current = false;
+      return;
+    }
+    languageCb.current?.(lang);
+  }, [lang]);
   const errorCb = useRef(onError);
   errorCb.current = onError;
   const reportError = useCallback((source: EditorErrorSource, error: unknown) => {
@@ -724,7 +735,6 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     issues: show('problems') ? issuesByNode : undefined,
     openIssue,
     setOpenIssue,
-    subject: subject !== undefined ? { value: subject, onChange: onSubjectChange } : undefined,
     reportError,
   };
 
