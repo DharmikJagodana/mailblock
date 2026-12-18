@@ -1,13 +1,7 @@
-/**
- * "Convert to theme": swap fixed values in a design for the theme tokens that
- * hold the same value, so the design follows the theme from then on. Useful
- * for older designs and Unlayer imports.
- */
-import type { EmailDesign } from '../schema/types';
+import type { EmailDesign } from "../types/design";
+import type { ResolvedTheme, TokenizeOptions } from "../types/theme";
 import { BODY_STYLE_KEYS_PUBLIC, isContentKey } from './keys';
 import { tokenRef, tokenResolver } from './tokens';
-import type { ResolvedTheme } from './types';
-
 /** Preferred colour token per prop name, when several tokens hold the same value. */
 const PREFER: Record<string, string[]> = {
   linkColor: ['link', 'primary'],
@@ -30,11 +24,6 @@ const GROUP_FOR: Record<string, string> = {
   fontWeight: 'weight',
   lineHeight: 'lineHeight',
 };
-
-export interface TokenizeOptions {
-  /** Which kinds of values to convert. Default colours and fonts. */
-  include?: ('color' | 'font' | 'size' | 'radius' | 'weight' | 'lineHeight')[];
-}
 
 export function tokenizeDesign(design: EmailDesign, theme: ResolvedTheme, opts: TokenizeOptions = {}): { design: EmailDesign; replaced: number } {
   const include = new Set(opts.include ?? ['color', 'font']);

@@ -13,6 +13,8 @@ export async function openEditor(page: Page, settings: Record<string, string> = 
   }, settings);
   await page.goto(`/${query}`);
   await expect(page.locator('.mb-canvas .mb-row').first()).toBeVisible();
+  // Linked components load after the first paint; wait for them so block counts are final.
+  await expect(page.locator('.mb-canvas .mb-placeholder', { hasText: 'Loading' })).toHaveCount(0);
   return errors;
 }
 

@@ -1,16 +1,6 @@
-/**
- * The editor's own language: which translation its buttons, panels and hints
- * use, and which way it reads (left to right or right to left).
- *
- * Translations are plain objects keyed by the English text, one per language:
- *   { "Undo": "تراجع", "{n} columns": "{n} أعمدة" }
- * Built-in ones load on demand; pass your own with config.locales, or
- * override single strings with config.messages. Lookups fall back from the
- * full locale to its language to English (de-CH → de → en), using i18next.
- */
+import type { EditorMessages } from "../types/editor";
 import i18next, { type i18n as I18n } from 'i18next';
-
-export type EditorMessages = Record<string, string>;
+import { Direction } from '../types/enums';
 
 /** Translations that ship with the editor, loaded only when used. */
 export const BUILT_IN_LOCALES: Record<string, () => Promise<{ default: EditorMessages }>> = {
@@ -27,8 +17,8 @@ const RTL = new Set(['ar', 'arc', 'ckb', 'dv', 'fa', 'he', 'iw', 'ks', 'ku', 'ps
 export const baseLanguage = (locale: string) => locale.split(/[-_]/)[0].toLowerCase();
 
 /** "ar-AE" → "rtl". Uses Intl.Locale text info where the runtime has it. */
-export function localeDirection(locale: string | undefined | null): 'ltr' | 'rtl' {
-  if (!locale) return 'ltr';
+export function localeDirection(locale: string | undefined | null): Direction {
+  if (!locale) return Direction.Ltr;
   try {
     const L = new Intl.Locale(locale) as Intl.Locale & { textInfo?: { direction?: string }; getTextInfo?: () => { direction?: string } };
     const dir = L.getTextInfo?.().direction ?? L.textInfo?.direction;
@@ -36,7 +26,7 @@ export function localeDirection(locale: string | undefined | null): 'ltr' | 'rtl
   } catch {
     /* not a valid tag: fall through */
   }
-  return RTL.has(baseLanguage(locale)) ? 'rtl' : 'ltr';
+  return RTL.has(baseLanguage(locale)) ? Direction.Rtl : Direction.Ltr;
 }
 
 /**

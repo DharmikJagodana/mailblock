@@ -1,13 +1,14 @@
+import type { Block, EmailDesign } from "../types/design";
+import type { CustomBlockDef } from "../types/editor";
 import React, { useEffect, useMemo, useState } from 'react';
 import { safeUrl } from '../data/format';
 import { blockPreviewHtml, videoThumbnail } from '../render/toMjml';
 import { parseEnd, timerImageUrl } from '../render/timer';
 import { updateBlockProps } from '../schema/ops';
-import type { Block, EmailDesign } from '../schema/types';
 import { useEditor, useWithin } from './context';
 import { useIcon, useT } from './config';
-import type { CustomBlockDef as CustomBlockDefLike } from './context';
 import { RichText } from './RichText';
+import { Align, BlockType, SocialShape } from '../types/enums';
 
 const pad = (p?: string) => p || '0px';
 /** Inner HTML of a preview wrapper div (text blocks style themselves). */
@@ -38,25 +39,25 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
   // Countdowns tick once a second on the canvas.
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    if (block.type !== 'timer') return;
+    if (block.type !== BlockType.Timer) return;
     const t = setInterval(() => setTick((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, [block.type]);
   // The canvas draws custom blocks with toHtml only (toMjml output is not HTML).
   const canvasRenderers = useMemo(() => {
-    const out: Record<string, { toHtml: CustomBlockDefLike['toHtml'] }> = {};
+    const out: Record<string, { toHtml: CustomBlockDef['toHtml'] }> = {};
     for (const [k, d] of Object.entries(customBlocks)) out[k] = { toHtml: d.toHtml };
     return out;
   }, [customBlocks]);
   const html = useMemo(
     () => blockPreviewHtml(block, design as EmailDesign, data, within, { customBlocks: canvasRenderers, now: new Date() }),
-    [block, design.body, data, within, canvasRenderers, block.type === 'timer' ? tick : 0]
+    [block, design.body, data, within, canvasRenderers, block.type === BlockType.Timer ? tick : 0]
   );
 
   const setHtml = (v: string) => update((d) => updateBlockProps(d, block.id, { html: v }), `text-${block.id}`);
 
   switch (block.type) {
-    case 'text': {
+    case BlockType.Text: {
       const p = block.props;
       const style: React.CSSProperties = {
         fontFamily: p.fontFamily || body.fontFamily,
@@ -76,7 +77,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
         </div>
       );
     }
-    case 'heading': {
+    case BlockType.Heading: {
       const p = block.props;
       const style: React.CSSProperties = {
         fontFamily: p.fontFamily || body.fontFamily,
@@ -99,7 +100,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
         </div>
       );
     }
-    case 'image': {
+    case BlockType.Image: {
       const p = block.props;
       const src = safeUrl(p.src);
       return (
@@ -117,7 +118,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
         </div>
       );
     }
-    case 'button': {
+    case BlockType.Button: {
       const p = block.props;
       return (
         <div style={{ ...wrap, textAlign: p.align as any }}>
@@ -141,20 +142,20 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
         </div>
       );
     }
-    case 'divider': {
+    case BlockType.Divider: {
       const p = block.props;
-      const margin = p.align === 'left' ? '0 auto 0 0' : p.align === 'right' ? '0 0 0 auto' : '0 auto';
+      const margin = p.align === Align.Left ? '0 auto 0 0' : p.align === Align.Right ? '0 0 0 auto' : '0 auto';
       return (
         <div style={wrap}>
           <div style={{ borderTop: `${p.thickness}px ${p.style} ${p.color}`, width: `${p.widthPercent}%`, margin }} />
         </div>
       );
     }
-    case 'spacer':
+    case BlockType.Spacer:
       return <div style={{ height: block.props.height, backgroundColor: block.props.backgroundColor || undefined }} className="mb-spacer" />;
-    case 'social': {
+    case BlockType.Social: {
       const p = block.props;
-      const radius = p.shape === 'circle' ? '50%' : p.shape === 'rounded' ? 6 : 0;
+      const radius = p.shape === SocialShape.Circle ? '50%' : p.shape === SocialShape.Rounded ? 6 : 0;
       return (
         <div style={{ ...wrap, textAlign: p.align as any }}>
           {p.icons.map((i, k) => (
@@ -164,7 +165,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                justifyContent: 'center',
+                justifyContent: Align.Center,
                 width: p.iconSize,
                 height: p.iconSize,
                 borderRadius: radius,
@@ -182,7 +183,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
         </div>
       );
     }
-    case 'video': {
+    case BlockType.Video: {
       const p = block.props;
       const thumb = safeUrl(p.thumbnail) || videoThumbnail(p.url);
       return (
@@ -201,7 +202,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
         </div>
       );
     }
-    case 'timer': {
+    case BlockType.Timer: {
       const p = block.props;
       if (p.imageUrl && !/\{\{/.test(p.endAt)) {
         const src = safeUrl(timerImageUrl(p, parseEnd(p.endAt, p.timezone)));
@@ -213,12 +214,12 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
       }
       return <div className="mb-preview-html" style={{ fontFamily: body.fontFamily }} dangerouslySetInnerHTML={{ __html: html ?? '' }} />;
     }
-    case 'custom': {
+    case BlockType.Custom: {
       if (!customBlocks[block.props.kind]) return <div className="mb-placeholder">{t('Unknown block “{kind}”. Register it with the customBlocks prop.', { kind: block.props.kind })}</div>;
       return <div className="mb-preview-html" style={{ fontFamily: body.fontFamily, color: body.textColor, fontSize: body.fontSize, lineHeight: 1.5 }} dangerouslySetInnerHTML={{ __html: html ?? '' }} />;
     }
-    case 'repeater':
-    case 'field':
+    case BlockType.Repeater:
+    case BlockType.Field:
       return (
         <div className="mb-data-block" data-kind={block.type}>
           <span className="mb-data-badge">{block.type === 'repeater' ? t('Repeats') : t('Field')}</span>

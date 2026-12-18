@@ -1,25 +1,11 @@
-/**
- * Template-language output: instead of resolving data, the renderer writes
- * Liquid or Handlebars tags (loops, conditions, variables) so an email
- * platform can fill the email at send time. Pair it with toTemplateData(),
- * which flattens RenderData into the shape these tags expect.
- */
+import type { DataItem, FieldValue, RenderData, TagFilter } from "../types/data";
+import type { Condition, ConditionRule, DataSource, RepeatSpec } from "../types/design";
+import type { TemplateState } from '../types/internal';
 import { escapeHtml, formatValue } from '../data/format';
 import { listItems } from '../data/scope';
-import { mergeTagRe, parseFilters, type TagFilter } from '../data/filters';
-import type { DataItem, RenderData } from '../data/types';
-import type { Condition, ConditionRule, DataSource, RepeatSpec } from '../schema/types';
-
-export type TemplateLanguage = 'liquid' | 'handlebars';
-
-export interface TemplateState {
-  lang: TemplateLanguage;
-  /** Loop variable names, outermost first; [0] is the email's own item. */
-  vars: string[];
-  prefixes: string[];
-  globals: string[];
-  warnings: string[];
-}
+import { mergeTagRe, parseFilters } from '../data/filters';
+import { WarningText } from '../catalog';
+import { ConditionMatch, ConditionOp, FieldRenderer, KnownFieldType, SortDirection, TemplateLanguage } from "../types/enums";
 
 export function newTemplateState(lang: TemplateLanguage, prefixes: string[] = ['item'], globals: string[] = []): TemplateState {
   return { lang, vars: ['item'], prefixes, globals, warnings: [] };
@@ -43,7 +29,7 @@ export function tplVar(t: TemplateState, path: string): string {
 }
 
 export function out(t: TemplateState, v: string, raw = false): string {
-  if (t.lang === 'liquid') return `{{ ${v} }}`;
+  if (t.lang === TemplateLanguage.Liquid) return `{{ ${v} }}`;
   return raw ? `{{{${v}}}}` : `{{${v}}}`;
 }
 
@@ -82,8 +68,8 @@ function liquidFilters(t: TemplateState, path: string, filters: TagFilter[]): { 
         if (s) {
           out += ` | date: ${lq(s)}`;
           raw = true;
-        } else t.warnings.push(`Liquid output: the "relative" date format on {{${path}}} has no Liquid version, so the date shows as it is.`);
-        if (a1) t.warnings.push(`Liquid output: the time zone on {{${path}}} is left out; Liquid formats dates in the platform's time zone.`);
+        } else t.warnings.push(WarningText.liquidRelativeDate(path));
+        if (a1) t.warnings.push(WarningText.liquidTimeZone(path));
         break;
       }
       case 'number':
@@ -103,7 +89,7 @@ function liquidFilters(t: TemplateState, path: string, filters: TagFilter[]): { 
         out += ' | capitalize';
         break;
       default:
-        t.warnings.push(`Liquid output: the ${f.name} format on {{${path}}} has no standard Liquid filter, so the value shows as it is.`);
+        t.warnings.push(WarningText.liquidNoFilter(f.name, path));
     }
   }
   return { expr: out, raw };
@@ -118,11 +104,11 @@ export function tplTokens(t: TemplateState, s: string): string {
     const filters = parseFilters(filterPart?.replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
     if (!filters.length) return out(t, tplVar(t, path));
     const v = tplVar(t, path);
-    if (t.lang === 'liquid') {
+    if (t.lang === TemplateLanguage.Liquid) {
       const f = liquidFilters(t, path, filters);
       return `{{ ${f.raw ? `${v}_raw` : v}${f.expr} }}`;
     }
-    t.warnings.push(`Handlebars output: formats on {{${path}}} (${filters.map((f) => f.name).join(', ')}) are left out; the value shows with its default format.`);
+    t.warnings.push(WarningText.handlebarsFormats(path, filters.map((f) => f.name)));
     return out(t, v);
   });
 }
@@ -133,35 +119,35 @@ function ruleExpr(t: TemplateState, r: ConditionRule): string | null {
   const base = tplVar(t, r.path);
   const v = `${base}_raw`;
   const num = `${base}_number`;
-  if (t.lang === 'liquid') {
+  if (t.lang === TemplateLanguage.Liquid) {
     switch (r.op) {
-      case 'eq': return `${v} == ${q(r.value)}`;
-      case 'neq': return `${v} != ${q(r.value)}`;
-      case 'contains': return `${v} contains ${q(r.value)}`;
-      case 'empty': return `${v} == blank`;
-      case 'notEmpty': return `${v} != blank`;
-      case 'gt': return `${num} > ${Number(r.value) || 0}`;
-      case 'gte': return `${num} >= ${Number(r.value) || 0}`;
-      case 'lt': return `${num} < ${Number(r.value) || 0}`;
-      case 'lte': return `${num} <= ${Number(r.value) || 0}`;
-      case 'isDone': return `${base}_done`;
-      case 'isNotDone': return `${base}_done != true`;
+      case ConditionOp.Eq: return `${v} == ${q(r.value)}`;
+      case ConditionOp.Neq: return `${v} != ${q(r.value)}`;
+      case ConditionOp.Contains: return `${v} contains ${q(r.value)}`;
+      case ConditionOp.Empty: return `${v} == blank`;
+      case ConditionOp.NotEmpty: return `${v} != blank`;
+      case ConditionOp.Gt: return `${num} > ${Number(r.value) || 0}`;
+      case ConditionOp.Gte: return `${num} >= ${Number(r.value) || 0}`;
+      case ConditionOp.Lt: return `${num} < ${Number(r.value) || 0}`;
+      case ConditionOp.Lte: return `${num} <= ${Number(r.value) || 0}`;
+      case ConditionOp.IsDone: return `${base}_done`;
+      case ConditionOp.IsNotDone: return `${base}_done != true`;
       default: return null;
     }
   }
   switch (r.op) {
-    case 'eq': return `(eq ${v} ${q(r.value)})`;
-    case 'neq': return `(ne ${v} ${q(r.value)})`;
-    case 'contains': return `(contains ${v} ${q(r.value)})`;
-    case 'notContains': return `(not (contains ${v} ${q(r.value)}))`;
-    case 'empty': return `(not ${v})`;
-    case 'notEmpty': return v;
-    case 'gt': return `(gt ${num} ${Number(r.value) || 0})`;
-    case 'gte': return `(gte ${num} ${Number(r.value) || 0})`;
-    case 'lt': return `(lt ${num} ${Number(r.value) || 0})`;
-    case 'lte': return `(lte ${num} ${Number(r.value) || 0})`;
-    case 'isDone': return `${base}_done`;
-    case 'isNotDone': return `(not ${base}_done)`;
+    case ConditionOp.Eq: return `(eq ${v} ${q(r.value)})`;
+    case ConditionOp.Neq: return `(ne ${v} ${q(r.value)})`;
+    case ConditionOp.Contains: return `(contains ${v} ${q(r.value)})`;
+    case ConditionOp.NotContains: return `(not (contains ${v} ${q(r.value)}))`;
+    case ConditionOp.Empty: return `(not ${v})`;
+    case ConditionOp.NotEmpty: return v;
+    case ConditionOp.Gt: return `(gt ${num} ${Number(r.value) || 0})`;
+    case ConditionOp.Gte: return `(gte ${num} ${Number(r.value) || 0})`;
+    case ConditionOp.Lt: return `(lt ${num} ${Number(r.value) || 0})`;
+    case ConditionOp.Lte: return `(lte ${num} ${Number(r.value) || 0})`;
+    case ConditionOp.IsDone: return `${base}_done`;
+    case ConditionOp.IsNotDone: return `(not ${base}_done)`;
     default: return null;
   }
 }
@@ -169,23 +155,23 @@ function ruleExpr(t: TemplateState, r: ConditionRule): string | null {
 /** Opening and closing tags for a display condition; null when there is none. */
 export function conditionTags(t: TemplateState, cond: Condition | null | undefined): [string, string] | null {
   if (!cond?.rules?.length) return null;
-  if (t.lang === 'liquid') {
+  if (t.lang === TemplateLanguage.Liquid) {
     // Liquid has no "not contains": a single such rule becomes {% unless %}.
-    if (cond.rules.length === 1 && cond.rules[0].op === 'notContains') {
+    if (cond.rules.length === 1 && cond.rules[0].op === ConditionOp.NotContains) {
       const r = cond.rules[0];
       return [`{% unless ${tplVar(t, r.path)}_raw contains ${q(r.value)} %}`, '{% endunless %}'];
     }
     const parts = cond.rules.map((r) => {
-      if (r.op === 'notContains') t.warnings.push('Liquid output: "does not contain" only works as the only rule of a condition; it was left out.');
+      if (r.op === ConditionOp.NotContains) t.warnings.push(WarningText.liquidNotContains());
       return ruleExpr(t, r);
     }).filter(Boolean);
     if (!parts.length) return null;
-    return [`{% if ${parts.join(cond.match === 'any' ? ' or ' : ' and ')} %}`, '{% endif %}'];
+    return [`{% if ${parts.join(cond.match === ConditionMatch.Any ? ' or ' : ' and ')} %}`, '{% endif %}'];
   }
   const parts = cond.rules.map((r) => ruleExpr(t, r)).filter(Boolean) as string[];
   if (!parts.length) return null;
-  const expr = parts.length === 1 ? parts[0] : `(${cond.match === 'any' ? 'or' : 'and'} ${parts.join(' ')})`;
-  t.warnings.push('Handlebars output uses the helpers eq, ne, contains, gt, gte, lt, lte, and, or and not. Register them, or use an email platform that provides them.');
+  const expr = parts.length === 1 ? parts[0] : `(${cond.match === ConditionMatch.Any ? 'or' : 'and'} ${parts.join(' ')})`;
+  t.warnings.push(WarningText.handlebarsHelpers());
   return [`{{#if ${expr}}}`, '{{/if}}'];
 }
 
@@ -208,20 +194,20 @@ export function loopTags(t: TemplateState, spec: RepeatSpec): [string, string] {
   const name = `it${t.vars.length}`;
   t.vars.push(name);
   const filter = conditionTags(t, spec.filter);
-  if (t.lang === 'liquid') {
+  if (t.lang === TemplateLanguage.Liquid) {
     let pre = '';
     let src = coll;
     if (spec.sort?.path) {
       const key = spec.sort.path.replace(/^item\./, '');
-      pre = `{% assign ${name}_list = ${coll} | sort: ${q(key)}${spec.sort.dir === 'desc' ? ' | reverse' : ''} %}`;
+      pre = `{% assign ${name}_list = ${coll} | sort: ${q(key)}${spec.sort.dir === SortDirection.Desc ? ' | reverse' : ''} %}`;
       src = `${name}_list`;
     }
     const limit = spec.limit > 0 && !filter ? ` limit: ${spec.limit}` : '';
-    if (spec.limit > 0 && filter) t.warnings.push('Liquid output: the item limit is ignored when the repeat also has a filter.');
+    if (spec.limit > 0 && filter) t.warnings.push(WarningText.liquidLimitWithFilter());
     return [`${pre}{% for ${name} in ${src}${limit} %}${filter ? filter[0] : ''}`, `${filter ? filter[1] : ''}{% endfor %}`];
   }
-  if (spec.sort?.path) t.warnings.push('Handlebars output can\'t sort; items keep their data order.');
-  if (spec.limit > 0) t.warnings.push('Handlebars output can\'t limit the number of items.');
+  if (spec.sort?.path) t.warnings.push(WarningText.handlebarsNoSort());
+  if (spec.limit > 0) t.warnings.push(WarningText.handlebarsNoLimit());
   return [`{{#each ${coll} as |${name}|}}${filter ? filter[0] : ''}`, `${filter ? filter[1] : ''}{{/each}}`];
 }
 
@@ -230,12 +216,6 @@ export function endLoop(t: TemplateState): void {
 }
 
 // ---- data for template output ----
-
-export interface TemplateDataOptions {
-  locale?: string;
-  timezone?: string;
-  dateFormat?: string;
-}
 
 /**
  * Flatten RenderData for Liquid/Handlebars output: every field becomes
@@ -246,17 +226,17 @@ export function toTemplateData(data: RenderData): Record<string, unknown> {
   const ctx = { locale: data.locale, timezone: data.timezone, dateFormat: data.dateFormat };
   /** Formatted sums of each numeric field across a list of items, for totals rows. */
   const sums = (items: DataItem[]): Record<string, string> => {
-    const acc: Record<string, { n: number; sample: import('../data/types').FieldValue }> = {};
+    const acc: Record<string, { n: number; sample: FieldValue }> = {};
     for (const it of items)
       for (const [id, fv] of Object.entries(it.fields ?? {})) {
-        const n = formatValue(fv, 'auto', {}, ctx).number;
+        const n = formatValue(fv, FieldRenderer.Auto, {}, ctx).number;
         if (typeof n !== 'number') continue;
         acc[id] = acc[id] ? { n: acc[id].n + n, sample: acc[id].sample } : { n, sample: fv };
       }
     return Object.fromEntries(
       Object.entries(acc).map(([id, { n, sample }]) => [
         id,
-        formatValue({ id, type: 'number', text: String(n), number: n, symbol: sample.symbol, direction: sample.direction }, 'number', {}, ctx).text,
+        formatValue({ id, type: KnownFieldType.Number, text: String(n), number: n, symbol: sample.symbol, direction: sample.direction }, FieldRenderer.Number, {}, ctx).text,
       ])
     );
   };
@@ -271,7 +251,7 @@ export function toTemplateData(data: RenderData): Record<string, unknown> {
       o._index_html = String(index + 1);
     }
     for (const [id, fv] of Object.entries(it.fields ?? {})) {
-      const f = formatValue(fv, 'auto', {}, ctx);
+      const f = formatValue(fv, FieldRenderer.Auto, {}, ctx);
       o[id] = f.text;
       o[`${id}_html`] = f.html;
       o[`${id}_raw`] = fv.label ?? fv.text ?? '';

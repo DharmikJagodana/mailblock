@@ -89,7 +89,7 @@ Send the reader's locale with the data or the render call. Their settings win ov
 
 ```ts
 const out = await renderJson({
-  template: { id: 'quote' },
+  design,
   data: { item: deal },
   recipient: { locale: 'de-AT', timezone: 'Europe/Vienna', currency: 'EUR' },
 });

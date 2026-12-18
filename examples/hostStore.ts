@@ -1,8 +1,81 @@
-import type { EmailDesign } from '../schema/types';
-import { MailblocksError } from '../api/functions';
-import { checkTagName } from './versions';
-import type { ComponentContent, ComponentInfo, ComponentStore, ComponentVersion, SaveInfo, TemplateInfo, TemplateStore, TemplateVersion, ThemeInfo, ThemeStore, ThemeVersion, VersionInfo } from './types';
-import type { ThemeContent } from '../theme/types';
+import type { EmailDesign } from "../src/types/design";
+import type { ComponentCatalog, ComponentContent, ComponentInfo, ComponentVersion, SaveComponentRequest, Tags, ThemeCatalog, ThemeInfo, ThemeVersion, VersionInfo } from "../src/types/library";
+import type { ThemeContent } from "../src/types/theme";
+import { MailblocksError } from '../src/api/functions';
+import { ErrorCode } from "../src/types/enums";
+
+export interface SaveInfo {
+  /** Set or change the display name (required the first time). */
+  name?: string;
+  description?: string;
+  note?: string;
+  createdBy?: string;
+}
+
+export interface TemplateInfo {
+  id: string;
+  name: string;
+  description?: string;
+  latestVersion: number;
+  tags: Tags;
+  updatedAt?: string;
+}
+
+export interface TemplateVersion {
+  templateId: string;
+  version: number;
+  design: EmailDesign;
+  createdAt: string;
+  note?: string;
+  createdBy?: string;
+}
+
+/** The catalog mailblock reads, plus the writes your app does. */
+export interface ComponentStore extends ComponentCatalog {
+  createComponentVersion(id: string, content: ComponentContent, info: SaveInfo): Promise<ComponentVersion>;
+  setComponentTag(id: string, tag: string, version: number | null): Promise<void>;
+}
+
+export interface TemplateStore {
+  listTemplates(): Promise<TemplateInfo[]>;
+  getTemplate(id: string): Promise<TemplateInfo | null>;
+  listTemplateVersions(id: string): Promise<VersionInfo[]>;
+  getTemplateVersion(id: string, version: number): Promise<TemplateVersion | null>;
+  createTemplateVersion(id: string, design: EmailDesign, info: SaveInfo): Promise<TemplateVersion>;
+  setTemplateTag(id: string, tag: string, version: number | null): Promise<void>;
+}
+
+export interface ThemeStore extends ThemeCatalog {
+  createThemeVersion(id: string, theme: ThemeContent, info: SaveInfo): Promise<ThemeVersion>;
+  setThemeTag(id: string, tag: string, version: number | null): Promise<void>;
+}
+
+/** Tag names: a letter first, and not "latest", a number or v1, v2... which always mean versions. */
+export function checkTagName(tag: string): void {
+  if (!/^[a-zA-Z][\w.-]{0,63}$/.test(tag)) throw new MailblocksError(ErrorCode.InvalidInput, `Tag "${tag}" must start with a letter and use letters, digits, "_", "-" or ".".`);
+  if (tag === 'latest' || /^v?\d+$/i.test(tag)) throw new MailblocksError(ErrorCode.InvalidInput, `"${tag}" is reserved. "latest", numbers and v1, v2... always mean versions.`);
+}
+
+/** An onSaveComponent handler for the editor that stores the component in this store. */
+export function saveComponentTo(store: ComponentStore) {
+  return async (req: SaveComponentRequest) => {
+    let id = req.componentId;
+    if (!id) {
+      const base = (req.name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'component';
+      id = (await store.getComponent(base)) ? `${base}-${Date.now().toString(36)}` : base;
+    }
+    const v = await store.createComponentVersion(id, req.content, { ...(req.name ? { name: req.name } : {}), ...(req.note ? { note: req.note } : {}) });
+    return { componentId: v.componentId, version: v.version };
+  };
+}
+
+/** A VersionSource for the editor's History panel over a template in this store. */
+export function templateVersions(store: TemplateStore, templateId: string) {
+  return {
+    list: () => store.listTemplateVersions(templateId),
+    get: async (v: number) => (await store.getTemplateVersion(templateId, v))?.design ?? null,
+  };
+}
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -11,10 +84,7 @@ interface Entry<I, V> {
   versions: V[];
 }
 
-/**
- * An in-memory ComponentStore, TemplateStore and ThemeStore. Good for tests, demos and as
- * a reference when writing a store over your own database.
- */
+/** An in-memory ComponentStore, TemplateStore and ThemeStore. */
 export function createMemoryLibrary(now: () => string = () => new Date().toISOString()): ComponentStore & TemplateStore & ThemeStore {
   const components = new Map<string, Entry<ComponentInfo, ComponentVersion>>();
   const templates = new Map<string, Entry<TemplateInfo, TemplateVersion>>();
@@ -35,11 +105,11 @@ export function createMemoryLibrary(now: () => string = () => new Date().toISOSt
       .reverse();
 
   const setTag = (e: Entry<{ id: string; tags: Record<string, number>; latestVersion: number }, unknown> | undefined, id: string, tag: string, version: number | null) => {
-    if (!e) throw new MailblocksError('not_found', `No "${id}".`);
+    if (!e) throw new MailblocksError(ErrorCode.NotFound, `No "${id}".`);
     checkTagName(tag);
     if (version === null) delete e.info.tags[tag];
     else {
-      if (!Number.isInteger(version) || version < 1 || version > e.info.latestVersion) throw new MailblocksError('not_found', `"${id}" has no version ${version}.`);
+      if (!Number.isInteger(version) || version < 1 || version > e.info.latestVersion) throw new MailblocksError(ErrorCode.NotFound, `"${id}" has no version ${version}.`);
       e.info.tags[tag] = version;
     }
   };
@@ -52,7 +122,7 @@ export function createMemoryLibrary(now: () => string = () => new Date().toISOSt
   ): V {
     let e = map.get(id);
     if (!e) {
-      if (!info.name) throw new MailblocksError('invalid_input', `"${id}" is new; give it a name.`);
+      if (!info.name) throw new MailblocksError(ErrorCode.InvalidInput, `"${id}" is new; give it a name.`);
       e = { info: { id, name: info.name, latestVersion: 0, tags: {} } as unknown as I, versions: [] };
       map.set(id, e);
     }
@@ -134,3 +204,5 @@ export function createMemoryLibrary(now: () => string = () => new Date().toISOSt
     },
   };
 }
+
+export type { ComponentContent, ComponentInfo, ComponentVersion, ThemeInfo, ThemeVersion, VersionInfo } from '../src/types';

@@ -1,41 +1,7 @@
-/**
- * Per-recipient locale: each reader gets dates, numbers and (when the email
- * has one) the language version that fit them.
- *
- * What wins, for each setting:
- *   1. the recipient (render option `recipient`, or `recipient` in the data)
- *   2. the data's own locale, timezone, calendar, numbering, currency, dateFormat
- *   3. the email's Formats settings (body.formats); a language version keeps their locale only when it is for its language
- *   4. the language rendered (body.lang), then "en-US"
- */
-import type { BodyProps, EmailDesign } from '../schema/types';
-import type { RenderData } from './types';
+import type { LocaleTagParts } from "../types/internal";
+import type { RecipientLocale, RenderData } from "../types/data";
+import type { BodyProps, EmailDesign } from "../types/design";
 import { validLocale } from './dates';
-
-export interface RecipientLocale {
-  /** BCP 47 locale: "de-DE", "ar-AE", "en-IN", "ja-JP". Drives date and number formats, and picks the language version. */
-  locale?: string;
-  /** IANA time zone: "Europe/Berlin", "Asia/Dubai". */
-  timezone?: string;
-  /** "gregory", "islamic-umalqura", "persian", "hebrew", "buddhist", "japanese"... */
-  calendar?: string;
-  /** Digits: "latn", "arab", "arabext", "deva", "thai"... */
-  numbering?: string;
-  /** Currency used when a currency format names none: "EUR". */
-  currency?: string;
-  /** Date format for this reader: a style ("long") or a pattern ("dd/MM/yyyy"). */
-  dateFormat?: string;
-  /** Language version to send ("de"). Default: picked from languages, then locale. */
-  language?: string;
-  /**
-   * Languages the reader reads, best first: a list (["fr-CA", "fr", "en"],
-   * e.g. navigator.languages) or an Accept-Language header
-   * ("fr-CA,fr;q=0.9,en;q=0.8"). The first one the email has a version for
-   * wins. Without a locale, the first one also sets date and number formats.
-   */
-  languages?: string[] | string;
-}
-
 const KEYS = ['locale', 'timezone', 'calendar', 'numbering', 'currency', 'dateFormat'] as const;
 
 const base = (tag: string | undefined) => (tag ?? '').split(/[-_]/)[0].toLowerCase();
@@ -54,15 +20,7 @@ const LATAM = new Set(['419', 'AR', 'BO', 'BR', 'BZ', 'CL', 'CO', 'CR', 'CU', 'D
 /** Regions whose English follows US spelling; the rest of the world reads en-GB (CLDR's en-001). */
 const EN_US = new Set(['US', 'PR', 'AS', 'GU', 'MP', 'UM', 'VI', 'PH', 'MH', 'FM', 'PW']);
 
-interface Tag {
-  tag: string;
-  language: string;
-  script: string;
-  /** The region as written (not guessed): "BR" in pt-BR, "" in pt. */
-  region: string;
-}
-
-function parseTag(raw: string): Tag | null {
+function parseTag(raw: string): LocaleTagParts | null {
   const t = raw.split(/-u-/i)[0].replace(/_/g, '-').trim();
   if (!t || t === '*') return null;
   try {
@@ -78,7 +36,7 @@ function parseTag(raw: string): Tag | null {
 }
 
 /** The regional variety a region reads when its own isn't there: pt-AO reads pt-PT, es-MX reads es-419, en-AU reads en-GB. */
-function family(t: Tag): string {
+function family(t: LocaleTagParts): string {
   if (!t.region) return '';
   if (t.language === 'pt') return t.region === 'BR' ? 'BR' : 'PT';
   if (t.language === 'es') return LATAM.has(t.region) ? '419' : 'ES';
@@ -87,7 +45,7 @@ function family(t: Tag): string {
 }
 
 /** How well a version fits a reader: 0 means it doesn't (another language or script). */
-function fit(want: Tag, have: Tag): number {
+function fit(want: LocaleTagParts, have: LocaleTagParts): number {
   if (want.language !== have.language || want.script !== have.script) return 0;
   if (have.tag.toLowerCase() === want.tag.toLowerCase()) return 5;
   if (want.region && have.region === want.region) return 4;
@@ -126,12 +84,12 @@ export function readLanguages(input: string[] | string | null | undefined): stri
  * never zh-Hans. Null means the main language fits best, or nothing fits.
  */
 export function languageFor(design: EmailDesign, locales: string | string[] | undefined | null): string | null {
-  const wanted = (Array.isArray(locales) ? locales : readLanguages(locales)).map(parseTag).filter((x): x is Tag => !!x);
+  const wanted = (Array.isArray(locales) ? locales : readLanguages(locales)).map(parseTag).filter((x): x is LocaleTagParts => !!x);
   if (!wanted.length) return null;
   const main = parseTag(design.body.lang || 'en');
   const versions = Object.keys(design.translations ?? {})
     .map((code) => ({ code, tag: parseTag(code) }))
-    .filter((v): v is { code: string; tag: Tag } => !!v.tag);
+    .filter((v): v is { code: string; tag: LocaleTagParts } => !!v.tag);
   for (const want of wanted) {
     let best: string | null = null;
     let score = main ? fit(want, main) : 0;

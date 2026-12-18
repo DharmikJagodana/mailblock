@@ -1,9 +1,10 @@
+import type { Border, Padding } from "../types/design";
 import React, { useRef, useState } from 'react';
-import type { Align, Border, Padding } from '../schema/types';
 import { FONT_STACKS } from '../schema/defaults';
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
 import { FieldOptionsContext, useFieldOptions } from './fields';
+import { Align, BorderStyle, EditorIcon, FormatKind, RepeaterLayout } from '../types/enums';
 
 /** `aliases` are earlier titles of the same section, so `hiddenSections` written for them keep working. */
 export function Section({ title, children, defaultOpen = true, aliases }: { title: string; children: React.ReactNode; defaultOpen?: boolean; aliases?: string[] }) {
@@ -17,7 +18,7 @@ export function Section({ title, children, defaultOpen = true, aliases }: { titl
     <div className="mb-section" data-mb-section={title}>
       <button type="button" className="mb-section-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span>{t(title)}</span>
-        <span className="mb-chevron">{open ? icon('collapse') : icon('expand')}</span>
+        <span className="mb-chevron">{open ? icon(EditorIcon.Collapse) : icon(EditorIcon.Expand)}</span>
       </button>
       {open && <div className="mb-section-body">{children}</div>}
     </div>
@@ -82,16 +83,16 @@ export function NumberInput({ value, onChange, min, max, step = 1, unit }: { val
     return (
       <div className="mb-color">
         <span className="mb-token-chip" title={t('Follows the theme')}>{tok[1]}.{tok[2]}{Number.isFinite(n) ? ` · ${n}${unit ?? ''}` : ''}</span>
-        <button type="button" className="mb-icon-btn" title={t('Use a fixed value')} aria-label={t('Use a fixed value')} onClick={() => onChange(Number.isFinite(n) ? n : 0)}>{icon('close')}</button>
+        <button type="button" className="mb-icon-btn" title={t('Use a fixed value')} aria-label={t('Use a fixed value')} onClick={() => onChange(Number.isFinite(n) ? n : 0)}>{icon(EditorIcon.Close)}</button>
       </div>
     );
   }
   return (
     <div className="mb-number">
-      <button type="button" onClick={() => onChange(clamp((value || 0) - step, min, max))} aria-label={t('Decrease')}>{icon('minus')}</button>
+      <button type="button" onClick={() => onChange(clamp((value || 0) - step, min, max))} aria-label={t('Decrease')}>{icon(EditorIcon.Minus)}</button>
       <NumberDraft value={value} min={min} max={max} step={step} onChange={onChange} />
       {unit && <span className="mb-unit">{unit}</span>}
-      <button type="button" onClick={() => onChange(clamp((value || 0) + step, min, max))} aria-label={t('Increase')}>{icon('plus')}</button>
+      <button type="button" onClick={() => onChange(clamp((value || 0) + step, min, max))} aria-label={t('Increase')}>{icon(EditorIcon.Plus)}</button>
     </div>
   );
 }
@@ -114,7 +115,7 @@ export function NumberDraft({ value, onChange, min, max, step = 1, ariaLabel }: 
   };
   return (
     <input
-      type="text"
+      type={FormatKind.Text}
       inputMode="decimal"
       dir="ltr"
       aria-label={ariaLabel}
@@ -181,11 +182,11 @@ export function ColorInput({ value, onChange, allowEmpty = true, noTokens }: { v
           <input className="mb-input" dir="ltr" aria-labelledby={fieldLabel} value={value ?? ''} placeholder={allowEmpty ? (theme ? t('theme') : t('none')) : '#000000'} onChange={(e) => onChange(e.target.value)} />
         )}
         {(allowEmpty || tok) && value && (
-          <button type="button" className="mb-icon-btn" onClick={() => onChange(allowEmpty ? '' : shown || '#000000')} title={tok ? t('Use a fixed colour') : t('Clear')} aria-label={tok ? t('Use a fixed colour') : t('Clear')}>{icon('close')}</button>
+          <button type="button" className="mb-icon-btn" onClick={() => onChange(allowEmpty ? '' : shown || '#000000')} title={tok ? t('Use a fixed colour') : t('Clear')} aria-label={tok ? t('Use a fixed colour') : t('Clear')}>{icon(EditorIcon.Close)}</button>
         )}
       </div>
       {colors.length > 0 && (
-        <div className="mb-token-swatches" role="list" aria-label={t('Theme colours')}>
+        <div className="mb-token-swatches" role={RepeaterLayout.List} aria-label={t('Theme colours')}>
           {colors.map((name) => (
             <button
               key={name}
@@ -257,11 +258,11 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
 export function AlignInput({ value, onChange, justify }: { value: string; onChange: (v: Align) => void; justify?: boolean }) {
   const icon = useIcon();
   const opts: { value: Align; label: React.ReactNode; title: string }[] = [
-    { value: 'left', label: icon('alignLeft'), title: 'Left' },
-    { value: 'center', label: icon('alignCenter'), title: 'Center' },
-    { value: 'right', label: icon('alignRight'), title: 'Right' },
+    { value: Align.Left, label: icon(EditorIcon.AlignLeft), title: 'Left' },
+    { value: Align.Center, label: icon(EditorIcon.AlignCenter), title: 'Center' },
+    { value: Align.Right, label: icon(EditorIcon.AlignRight), title: 'Right' },
   ];
-  if (justify) opts.push({ value: 'justify' as Align, label: icon('alignJustify'), title: 'Justify' });
+  if (justify) opts.push({ value: 'justify' as Align, label: icon(EditorIcon.AlignJustify), title: 'Justify' });
   return <Segmented value={value as Align} onChange={onChange} options={opts} />;
 }
 
@@ -284,7 +285,7 @@ export function PaddingInput({ value, onChange }: { value: Padding; onChange: (v
             <label key={side}>
               <span>{tr(side)}</span>
               <input
-                type="number"
+                type={FormatKind.Number}
                 min={0}
                 value={[t, r, b, l][i]}
                 onChange={(e) => {
@@ -305,11 +306,11 @@ export function PaddingInput({ value, onChange }: { value: Padding; onChange: (v
 }
 
 export function BorderInput({ value, onChange }: { value: Border | null; onChange: (v: Border | null) => void }) {
-  const b = value ?? { width: 0, style: 'solid' as const, color: '#d9dce1' };
+  const b = value ?? { width: 0, style: BorderStyle.Solid, color: '#d9dce1' };
   return (
     <div className="mb-border">
       <NumberInput value={b.width} min={0} max={20} unit="px" onChange={(width) => onChange(width ? { ...b, width } : null)} />
-      <Select value={b.style} onChange={(style) => onChange({ ...b, style })} options={[{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }, { value: 'dotted', label: 'Dotted' }]} />
+      <Select value={b.style} onChange={(style) => onChange({ ...b, style })} options={[{ value: BorderStyle.Solid, label: 'Solid' }, { value: BorderStyle.Dashed, label: 'Dashed' }, { value: BorderStyle.Dotted, label: 'Dotted' }]} />
       <ColorInput value={b.color} onChange={(color) => onChange({ ...b, color })} allowEmpty={false} />
     </div>
   );

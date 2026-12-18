@@ -56,7 +56,7 @@ const isTypingTarget = (el: Element | null): el is HTMLElement =>
  * show the Done bar (px from the bottom of the layout viewport, so it sits on
  * top of the keyboard), or null when not typing.
  */
-export function useTypingBar(root: React.RefObject<HTMLElement>, maxWidth = 600): { bottom: number; done: () => void } | null {
+export function useTypingBar(root: React.RefObject<HTMLElement | null>, maxWidth = 600): { bottom: number; done: () => void } | null {
   const [bottom, setBottom] = useState<number | null>(null);
   useEffect(() => {
     if (typeof window === 'undefined') return;

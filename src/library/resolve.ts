@@ -1,25 +1,10 @@
+import type { EmailDesign, Row, RowGroup, VersionSpec } from "../types/design";
+import type { ComponentSource, ComponentVersion, ResolveOptions, ResolvedUse } from "../types/library";
 import { MailblocksError } from '../api/functions';
 import { instantiate } from '../api/components';
-import type { EmailDesign, Row, RowGroup, VersionSpec } from '../schema/types';
-import type { ComponentSource, ComponentVersion } from './types';
 import { resolveVersion } from './versions';
-
-export interface ResolvedUse {
-  /** The linked row in the template. */
-  rowId: string;
-  componentId: string;
-  /** What the template asked for ("latest", "stable", 3...). */
-  requested: VersionSpec;
-  /** The version number that was used. */
-  version: number;
-}
-
-export interface ResolveOptions {
-  /** What to do when a component or version can't be found. Default "error". */
-  onMissing?: 'error' | 'skip';
-  /** Linked components inside components are resolved up to this depth. Default 5. */
-  maxDepth?: number;
-}
+import { ErrorText, WarningText } from '../catalog';
+import { ErrorCode, MissingComponentPolicy } from '../types/enums';
 
 /**
  * Replace every linked row with the component's rows at the version it asks
@@ -42,8 +27,8 @@ export async function resolveDesign(
     return versionCache.get(k)!;
   };
   const missing = (msg: string) => {
-    if (opts.onMissing === 'skip') warnings.push(msg);
-    else throw new MailblocksError('not_found', msg);
+    if (opts.onMissing === MissingComponentPolicy.Skip) warnings.push(msg);
+    else throw new MailblocksError(ErrorCode.NotFound, msg);
   };
 
   async function expand(rows: Row[], groups: Record<string, RowGroup>, depth: number, chain: string[]): Promise<Row[]> {
@@ -55,16 +40,16 @@ export async function resolveDesign(
         continue;
       }
       if (chain.includes(ref.componentId)) {
-        missing(`Component "${ref.componentId}" contains itself.`);
+        missing(ErrorText.componentContainsItself(ref.componentId));
         continue;
       }
       if (depth > (opts.maxDepth ?? 5)) {
-        missing(`Components are nested too deeply at "${ref.componentId}".`);
+        missing(ErrorText.componentsTooDeep(ref.componentId));
         continue;
       }
       const meta = await info(ref.componentId);
       if (!meta) {
-        missing(`Component "${ref.componentId}" was not found.`);
+        missing(ErrorText.componentNotFound(ref.componentId));
         continue;
       }
       let n: number;
@@ -76,12 +61,12 @@ export async function resolveDesign(
       }
       const content = await version(ref.componentId, n);
       if (!content) {
-        missing(`Component "${ref.componentId}" version ${n} was not found.`);
+        missing(ErrorText.noComponentVersion(ref.componentId, n));
         continue;
       }
       if (depth === 0) used.push({ rowId: row.id, componentId: ref.componentId, requested: ref.version, version: n });
       const inst = instantiate(content, ref.overrides, (id) => `${row.id}__${id}`);
-      inst.warnings.forEach((w) => warnings.push(`${meta.name}: ${w}`));
+      inst.warnings.forEach((w) => warnings.push(WarningText.inComponent(meta.name, w)));
       Object.assign(groups, inst.groups);
       const inner = await expand(inst.rows, groups, depth + 1, [...chain, ref.componentId]);
       // The instance inherits the linked row's group and visibility.

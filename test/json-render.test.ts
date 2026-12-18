@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as api from '../src/api';
-import * as lib from '../src/library';
+import * as host from '../examples/hostStore';
 import { checkClientSupport } from '../src/compat';
 import { fromPlainData, toFieldValue } from '../src/data';
 import { renderJson } from '../src/render/node';
@@ -82,18 +82,17 @@ describe('renderJson', () => {
     expect(r.compatibility!.issues.find((i) => i.feature === 'Images without alt text')).toBeUndefined();
   });
 
-  it('renders a stored template at a version with a stored theme', async () => {
-    const store = lib.createMemoryLibrary();
+  it('renders a design with a theme from the host catalog', async () => {
+    const store = host.createMemoryLibrary();
     const { d } = design();
-    await lib.saveTemplate(store, 'quote', d, { name: 'Quote' });
-    await lib.publishTheme(store, 'acme', { tokens: { color: { primary: '#5b21b6' } } }, { name: 'Acme' });
-    const r = await renderJson({ template: { id: 'quote' }, theme: { themeId: 'acme', version: 1 }, data: plain, output: { mjml: true, text: false } }, { templates: store, themes: store, components: store });
-    expect(r.versions.template).toEqual({ id: 'quote', version: 1 });
+    await store.createThemeVersion('acme', { tokens: { color: { primary: '#5b21b6' } } }, { name: 'Acme' });
+    const r = await renderJson({ design: d, theme: { themeId: 'acme', version: 1 }, data: plain, output: { mjml: true, text: false } }, { themes: store, components: store });
     expect(r.versions.theme).toEqual([{ themeId: 'acme', version: 1 }]);
     expect(r.html).toContain('#5b21b6');
     expect(r.mjml).toContain('<mjml');
     expect(r.text).toBeUndefined();
     await expect(renderJson({ design: d, nope: 1 } as never)).rejects.toThrow();
+    await expect(renderJson({ template: { id: 'quote' } } as never)).rejects.toThrow();
   });
 });
 

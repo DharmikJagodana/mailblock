@@ -1,3 +1,4 @@
+import type { Text } from "../src/types/text";
 import { describe, expect, it } from 'vitest';
 import { EDITOR_MESSAGES } from '../src/editor/messages';
 import { BUILT_IN_LOCALES } from '../src/editor/i18n';
@@ -5,7 +6,7 @@ import { createTranslator, translateText } from '../src/editor/config';
 import { checkDesign } from '../src/quality';
 import { validateData, dataContract } from '../src/data';
 import { createBlock, createDesign, createRow } from '../src/schema';
-import { english, type Text } from '../src/text';
+import { english } from '../src/text';
 import { findHardCoded } from './ui-text';
 
 const catalog = new Set(EDITOR_MESSAGES);

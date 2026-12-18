@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as api from '../src/api';
 import * as lib from '../src/library';
+import * as host from '../examples/hostStore';
 import * as theme from '../src/theme';
 import { renderEmail } from '../src/render/node';
 import { validateDesign } from '../src/schema';
@@ -130,14 +131,13 @@ describe('applyTheme', () => {
   });
 });
 
-describe('theme store and render', () => {
-  it('versions, tags, extends and renders with the right version', async () => {
-    const store = lib.createMemoryLibrary(now);
-    await lib.publishTheme(store, 'base-brand', { name: 'Base brand', tokens: { font: { body: 'Helvetica, Arial, sans-serif' } } }, { name: 'Base brand' });
-    await lib.publishTheme(store, 'acme', { ...ACME, extends: { themeId: 'base-brand' } }, { name: 'Acme' });
-    await lib.tagThemeVersion(store, 'acme', 'stable', 1);
-    await lib.publishTheme(store, 'acme', { ...ACME, extends: { themeId: 'base-brand' }, tokens: { ...ACME.tokens, color: { ...ACME.tokens!.color, primary: '#be123c' } } });
-    await expect(lib.publishTheme(store, 'bad', { tokens: { color: { primary: 1 as never } } }, { name: 'Bad' })).rejects.toThrow(/not valid/);
+describe('theme catalog and render', () => {
+  it('reads versions, tags and extends from the host catalog and renders with the right version', async () => {
+    const store = host.createMemoryLibrary(now);
+    await store.createThemeVersion('base-brand', { name: 'Base brand', tokens: { font: { body: 'Helvetica, Arial, sans-serif' } } }, { name: 'Base brand' });
+    await store.createThemeVersion('acme', { ...ACME, extends: { themeId: 'base-brand' } }, { name: 'Acme' });
+    await store.setThemeTag('acme', 'stable', 1);
+    await store.createThemeVersion('acme', { ...ACME, extends: { themeId: 'base-brand' }, tokens: { ...ACME.tokens, color: { ...ACME.tokens!.color, primary: '#be123c' } } }, {});
 
     const stable = await lib.loadTheme(store, { themeId: 'acme', version: 'stable' });
     expect(stable.tokens.color.primary).toBe('#5b21b6');
@@ -156,10 +156,6 @@ describe('theme store and render', () => {
     const html2 = await renderEmail(api.setTheme(d, { themeId: 'acme' }).design, { themes: store });
     expect(html2.html).toContain('#be123c');
     expect(html2.html).not.toContain('#5b21b6');
-
-    // Usages.
-    await lib.saveTemplate(store, 'welcome', api.setTheme(d, { themeId: 'acme', version: 'stable' }).design, { name: 'Welcome' });
-    expect(await lib.findThemeUsages(store, store, 'acme')).toEqual([{ templateId: 'welcome', templateVersion: 1, requested: 'stable', resolvesTo: 1, hasOverrides: false }]);
   });
 
   it('leaves designs without a theme unchanged', async () => {

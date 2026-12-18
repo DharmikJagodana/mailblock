@@ -4,6 +4,7 @@ import { getComponentAt } from '../library/manage';
 import { useEditor } from './context';
 import { useIcon, useT } from './config';
 import { useComponents } from './hooks';
+import { NodeKind } from '../types/enums';
 
 /** Central components from your store, inserted as a live link or as an editable copy. */
 export function ComponentLibrary() {
@@ -12,7 +13,7 @@ export function ComponentLibrary() {
   const list = useComponents(components);
   const [error, setError] = useState('');
   if (!components) return null;
-  const after = selection.kind === 'row' ? design.rows.findIndex((r) => r.id === selection.id) + 1 : design.rows.length;
+  const after = selection.kind === NodeKind.Row ? design.rows.findIndex((r) => r.id === selection.id) + 1 : design.rows.length;
   return (
     <>
       <div className="mb-palette-title">

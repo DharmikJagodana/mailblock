@@ -1,43 +1,40 @@
-/**
- * Pure functions for linked (central) components inside a design. They work
- * on the design only; loading and saving versions is done through a store
- * (see mailblocks/library).
- */
+import type { CreateResult, Position, Result } from "../types/api";
+import type { Block, ComponentRef, EmailDesign, Row, RowGroup, VersionSpec } from "../types/design";
+import type { ComponentContent, ComponentUse, Slot } from "../types/library";
 import { z } from 'zod';
 import { createRow, newId } from '../schema/defaults';
-import type { Block, ComponentRef, EmailDesign, Row, RowGroup, VersionSpec } from '../schema/types';
 import { BlockPropsSchemas, VersionSpecSchema } from '../schema/zod';
-import { CreateResult, MailblocksError, Position, Result } from './functions';
-import type { ComponentContent, Slot } from '../library/types';
-
+import { MailblocksError } from './functions';
+import { ErrorText, WarningText } from '../catalog';
+import { ErrorCode, Edge } from '../types/enums';
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 function checkSpec(version: VersionSpec): VersionSpec {
   const r = VersionSpecSchema.safeParse(version);
-  if (!r.success) throw new MailblocksError('invalid_input', 'version must be "latest", a version number, "v3" or a tag name.');
+  if (!r.success) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.badVersionSpec());
   return r.data;
 }
 
 function rowAt(design: EmailDesign, rowId: string): number {
   const i = design.rows.findIndex((r) => r.id === rowId);
-  if (i < 0) throw new MailblocksError('not_found', `No row with id "${rowId}".`);
+  if (i < 0) throw new MailblocksError(ErrorCode.NotFound, ErrorText.noRow(rowId));
   return i;
 }
 
 function linkedAt(design: EmailDesign, rowId: string): number {
   const i = rowAt(design, rowId);
-  if (!design.rows[i].component) throw new MailblocksError('invalid_input', `Row "${rowId}" is not a linked component.`);
+  if (!design.rows[i].component) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.notLinkedRow(rowId));
   return i;
 }
 
 function insertAt(design: EmailDesign, position: Position | undefined): number {
   const ids = design.rows.map((r) => r.id);
-  if (position === undefined || position === 'end') return ids.length;
+  if (position === undefined || position === Edge.End) return ids.length;
   if (position === 'start') return 0;
   if (typeof position === 'number') return Math.min(Math.max(0, position), ids.length);
   const ref = 'before' in position ? position.before : position.after;
   const i = ids.indexOf(ref);
-  if (i < 0) throw new MailblocksError('invalid_position', `No row with id "${ref}".`);
+  if (i < 0) throw new MailblocksError(ErrorCode.InvalidPosition, ErrorText.noRow(ref));
   return 'before' in position ? i : i + 1;
 }
 
@@ -72,7 +69,7 @@ export function setComponentVersionEverywhere(design: EmailDesign, input: { comp
   const v = checkSpec(input.version);
   let count = 0;
   const rows = design.rows.map((r) => (r.component?.componentId === input.componentId ? (count++, { ...r, component: { ...r.component, version: v } }) : r));
-  if (!count) throw new MailblocksError('not_found', `The design does not use component "${input.componentId}".`);
+  if (!count) throw new MailblocksError(ErrorCode.NotFound, ErrorText.componentNotUsed(input.componentId));
   return { design: { ...design, rows }, count };
 }
 
@@ -87,13 +84,6 @@ export function setComponentOverrides(design: EmailDesign, input: { rowId: strin
   const rows = [...design.rows];
   rows[i] = { ...rows[i], component: { ...rows[i].component!, overrides: cur } };
   return { design: { ...design, rows } };
-}
-
-export interface ComponentUse {
-  rowId: string;
-  componentId: string;
-  version: VersionSpec;
-  overrides: Record<string, unknown>;
 }
 
 /** Every linked component in a design, in order. */
@@ -117,18 +107,18 @@ export function instantiate(
   for (const [slotId, value] of Object.entries(overrides)) {
     const slot = slots.get(slotId);
     if (!slot) {
-      warnings.push(`Unknown slot "${slotId}".`);
+      warnings.push(WarningText.unknownSlot(slotId));
       continue;
     }
     const block = rows.flatMap((r) => r.columns.flatMap((c) => c.blocks)).find((b) => b.id === slot.blockId);
     if (!block) {
-      warnings.push(`Slot "${slotId}" points at a missing block.`);
+      warnings.push(WarningText.slotMissingBlock(slotId));
       continue;
     }
     const schema = (BlockPropsSchemas as Record<string, z.ZodObject<any>>)[block.type];
     const ok = schema?.partial().safeParse({ [slot.prop]: value });
     if (!ok?.success) {
-      warnings.push(`Slot "${slotId}": value doesn't fit ${block.type}.${slot.prop}.`);
+      warnings.push(WarningText.slotValueMismatch(slotId, `${block.type}.${slot.prop}`));
       continue;
     }
     (block.props as unknown as Record<string, unknown>)[slot.prop] = value;
@@ -166,11 +156,11 @@ export function detachComponent(design: EmailDesign, input: { rowId: string; con
  * version). Rows must be next to each other; groups fully inside them come along.
  */
 export function componentFromRows(design: EmailDesign, input: { rowIds: string[]; slots?: Slot[] }): ComponentContent {
-  if (!input.rowIds.length) throw new MailblocksError('invalid_input', 'rowIds is empty.');
+  if (!input.rowIds.length) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.rowIdsEmpty());
   const idx = input.rowIds.map((id) => rowAt(design, id)).sort((a, b) => a - b);
-  if (idx.some((v, k) => k > 0 && v !== idx[k - 1] + 1)) throw new MailblocksError('not_allowed', 'Component rows must be next to each other.');
+  if (idx.some((v, k) => k > 0 && v !== idx[k - 1] + 1)) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.componentRowsNotAdjacent());
   const rows: Row[] = clone(idx.map((k) => design.rows[k]));
-  if (rows.some((r) => r.component)) throw new MailblocksError('not_allowed', 'A component cannot contain linked components yet. Detach them first.');
+  if (rows.some((r) => r.component)) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.nestedComponents());
   const groups: Record<string, RowGroup> = {};
   for (const r of rows) {
     if (!r.group) continue;
@@ -181,7 +171,7 @@ export function componentFromRows(design: EmailDesign, input: { rowIds: string[]
   }
   const blockIds = new Set(rows.flatMap((r) => r.columns.flatMap((c) => c.blocks.map((b) => b.id))));
   for (const s of input.slots ?? []) {
-    if (!blockIds.has(s.blockId)) throw new MailblocksError('invalid_input', `Slot "${s.id}" points at block "${s.blockId}", which is not in these rows.`);
+    if (!blockIds.has(s.blockId)) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.slotOutsideRows(s.id, s.blockId));
   }
   return { rows, ...(Object.keys(groups).length ? { groups } : {}), slots: input.slots ?? [] };
 }
@@ -189,7 +179,7 @@ export function componentFromRows(design: EmailDesign, input: { rowIds: string[]
 /** Replace rows (next to each other) with one linked row, e.g. right after saving them as a component. */
 export function linkRows(design: EmailDesign, input: { rowIds: string[]; componentId: string; version?: VersionSpec }): CreateResult {
   const idx = input.rowIds.map((id) => rowAt(design, id)).sort((a, b) => a - b);
-  if (idx.some((v, k) => k > 0 && v !== idx[k - 1] + 1)) throw new MailblocksError('not_allowed', 'Rows must be next to each other.');
+  if (idx.some((v, k) => k > 0 && v !== idx[k - 1] + 1)) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.rowsNotAdjacent());
   const row = makeComponentRow({ componentId: input.componentId, version: input.version ?? 'latest' });
   const rows = [...design.rows];
   rows.splice(idx[0], idx.length, row);

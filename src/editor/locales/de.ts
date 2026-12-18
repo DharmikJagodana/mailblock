@@ -560,6 +560,7 @@ const de: Record<string, string> = {
   "Saved by your app. Type {{ or use the merge tag button to add one.": "Von deiner App gespeichert. Tippe {{ oder nutze die Merge-Tag-Schaltfläche, um eins hinzuzufügen.",
   "Saved rows": "Gespeicherte Zeilen",
   "Saved versions": "Gespeicherte Versionen",
+  "Saved {name} v{v}.": "{name} v{v} gespeichert.",
   "Saving…": "Wird gespeichert…",
   "Screen readers guess the language and may read it wrongly. Set lang when rendering.": "Screenreader raten die Sprache und lesen womöglich falsch vor. Setze lang beim Rendern.",
   "Screen readers read the file name, and blocked images leave an empty box. Add alt text, or alt=\"\" for decoration.": "Screenreader lesen den Dateinamen vor, und blockierte Bilder hinterlassen ein leeres Feld. Füge Alternativtext hinzu, oder alt=\"\" für Dekoration.",

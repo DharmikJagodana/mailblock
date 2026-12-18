@@ -1,22 +1,11 @@
-/**
- * Theme resolution: theme + design → a design with every style value filled
- * in and every token swapped for its value. The renderer then works on plain
- * values, so the HTML that goes out has no theme logic in it.
- *
- * For each style prop the first of these that gives a value wins:
- *   1. the node's own value (a fixed value or a token reference)
- *   2. the node's variant         theme.elements.button.outline
- *   3. the surface it sits on     nearest column, row or group surface (colours only)
- *   4. the element's default      theme.elements.button.default
- * A prop counts as "own value" unless it is missing, "" or still the
- * builder's default, so existing designs keep every value they changed.
- */
+import type { Block, BodyProps, Column, EmailDesign, Row, RowGroup, WebFont } from "../types/design";
+import type { ApplyThemeResult, ElementStyle, ResolvedTheme, Surface, ThemeContent, ThemeElements, ThemeTokens, TokenResolver, TokenValue } from "../types/theme";
 import { defaultBody, defaultColumnProps, defaultProps, defaultRowProps } from '../schema/defaults';
-import type { Block, BlockType, BodyProps, Column, EmailDesign, Row, RowGroup, WebFont } from '../schema/types';
 import { BASE_THEME } from './base';
 import { BODY_STYLE_KEYS_PUBLIC, CONTENT_KEYS } from './keys';
-import { hasTokenRef, tokenResolver, TokenResolver } from './tokens';
-import type { ElementStyle, ResolvedTheme, Surface, ThemeContent, ThemeElements, ThemeTokens, TokenValue } from './types';
+import { hasTokenRef, tokenResolver } from './tokens';
+import { WarningText } from '../catalog';
+import { BlockType } from "../types/enums";
 
 const BODY_STYLE_KEYS = BODY_STYLE_KEYS_PUBLIC;
 
@@ -99,12 +88,6 @@ export function resolveTheme(
   };
 }
 
-export interface ApplyThemeResult {
-  design: EmailDesign;
-  warnings: string[];
-  theme: ResolvedTheme;
-}
-
 const safeName = (s: string) => s.replace(/[^\w-]/g, '');
 
 /**
@@ -134,7 +117,7 @@ export function applyTheme(design: EmailDesign, theme?: ResolvedTheme | ThemeCon
     if (!name) return null;
     const s = t.surfaces[name];
     if (!s) {
-      warnings.push(`Theme has no surface "${name}"; the default colours are used.`);
+      warnings.push(WarningText.noSurface(name));
       return null;
     }
     usedSurfaces.add(name);
@@ -191,7 +174,7 @@ export function applyTheme(design: EmailDesign, theme?: ResolvedTheme | ThemeCon
   }
 
   const blockOut = (b: Block, surface: Surface | null): Block => {
-    const implicit = b.type === 'heading' ? `h${(b.props as { level?: number }).level ?? 1}` : 'default';
+    const implicit = b.type === BlockType.Heading ? `h${(b.props as { level?: number }).level ?? 1}` : 'default';
     const v = variantStyle(b.type, b.variant, implicit === 'default' ? undefined : implicit);
     const props = style(b.type, b.props as Record<string, any>, defaultProps(b.type as BlockType) as Record<string, any>, v, surface);
     return { ...b, props } as Block;
@@ -214,8 +197,8 @@ export function applyTheme(design: EmailDesign, theme?: ResolvedTheme | ThemeCon
     return { ...row, surface: surfaceName, props: props as unknown as Row['props'], columns };
   });
 
-  for (const m of missingVariants) warnings.push(`Theme has no variant "${m}"; its default style is used.`);
-  for (const m of r.missing) warnings.push(`Theme has no token ${m}.`);
+  for (const m of missingVariants) warnings.push(WarningText.noVariant(m));
+  for (const m of r.missing) warnings.push(WarningText.noToken(m));
   const css = surfaceCss(t, usedSurfaces);
   if (css) body.customCss = `${css}\n${body.customCss ?? ''}`.trim();
   return { design: { ...design, body, rows, ...(design.groups ? { groups } : {}) }, warnings, theme: t };

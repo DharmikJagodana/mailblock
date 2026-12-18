@@ -1,12 +1,8 @@
-import type { DataSchema, FieldDef } from '../data/types';
-import type { DataSource } from '../schema/types';
-import type { MergeTag } from './context';
-
-export interface PathOption {
-  value: string;
-  label: string;
-  type?: string;
-}
+import type { DataSchema, FieldDef } from "../types/data";
+import type { DataSource } from "../types/design";
+import type { MergeTag } from "../types/editor";
+import type { PathOption } from '../types/internal';
+import { KnownFieldType } from '../types/enums';
 
 const BUILT_INS: PathOption[] = [
   { value: 'name', label: 'Name', type: 'text' },
@@ -36,10 +32,10 @@ export function sourcePathOptions(schema: DataSchema | null, source: DataSource)
     }
     case 'list': {
       const type = schema?.fields.find((f) => f.id === source.field)?.type;
-      if (type === 'people')
+      if (type === KnownFieldType.People)
         return [...base, { value: 'name', label: 'Name' }, { value: 'email', label: 'Email', type: 'email' }, { value: 'title', label: 'Title' }, { value: 'photo', label: 'Photo', type: 'files' }];
-      if (type === 'files') return [...base, { value: 'name', label: 'File name' }, { value: 'url', label: 'URL', type: 'link' }, { value: 'image', label: 'Image', type: 'files' }];
-      if (type === 'lookup') return [...base, { value: 'name', label: 'Value' }];
+      if (type === KnownFieldType.Files) return [...base, { value: 'name', label: 'File name' }, { value: 'url', label: 'URL', type: 'link' }, { value: 'image', label: 'Image', type: 'files' }];
+      if (type === KnownFieldType.Lookup) return [...base, { value: 'name', label: 'Value' }];
       return [...base, { value: 'name', label: 'Label' }, { value: 'color', label: 'Colour', type: 'color' }];
     }
     case 'updates':

@@ -1,6 +1,5 @@
+import type { ThemeContent } from "../types/theme";
 import { DEFAULT_FONT } from '../schema/defaults';
-import type { ThemeContent } from './types';
-
 /**
  * The built-in base theme. Every theme sits on top of it, so a theme only
  * needs the values that differ. Its tokens match the builder's own defaults,

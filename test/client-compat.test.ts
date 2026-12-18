@@ -1,16 +1,9 @@
-/**
- * Every block, rendered on its own, against what Outlook for Windows (the
- * Word engine), the new Outlook, Gmail, Apple Mail and Yahoo can show.
- * Outlook for Windows pads, sizes and colours table cells only, ignores
- * padding on links and lists, and can't hide nested tables with CSS: these
- * tests keep the renderer on the patterns that work there.
- */
+import type { Block, EmailDesign } from "../src/types/design";
 import { describe, expect, it } from 'vitest';
 import { renderEmail } from '../src/render/node';
 import { checkClientSupport } from '../src/compat';
 import { createBlock, createDesign, createRow, defaultRepeaterColumn } from '../src/schema';
 import { BLOCK_TYPES } from '../src/schema/zod';
-import type { Block, EmailDesign } from '../src/schema/types';
 import { renderData } from './fixtures/deal';
 
 const IMG = 'https://example.com/photo.jpg';

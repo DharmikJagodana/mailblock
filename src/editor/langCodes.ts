@@ -30,7 +30,7 @@ export const LOCALE_TAGS: string[] = [
 
 const namers = new Map<string, Intl.DisplayNames | null>();
 /** Names of languages or currencies in the editor's own language, falling back to English. */
-export function displayNames(uiLocale: string, type: 'language' | 'currency'): Intl.DisplayNames | null {
+export function displayNames(uiLocale: string, type: Extract<Intl.DisplayNamesOptions['type'], 'language' | 'currency'>): Intl.DisplayNames | null {
   const key = `${uiLocale}|${type}`;
   if (!namers.has(key)) {
     let n: Intl.DisplayNames | null = null;

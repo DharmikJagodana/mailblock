@@ -1,14 +1,16 @@
+import type { BodyProps, EmailDesign } from "../types/design";
+import type { Issue } from "../types/quality";
+import type { CustomBlockRenderer } from "../types/render";
 import React, { useEffect, useMemo, useState } from 'react';
-import { checkDesign, Issue } from '../quality/check';
+import { checkDesign } from '../quality/check';
 import { renderEmailInBrowser } from '../render/browser';
-import type { CustomBlockRenderer } from '../render/toMjml';
 import { findBlock, findRow, removeBlock, removeRow, updateBlockProps, updateBody } from '../schema/ops';
-import type { BodyProps, EmailDesign } from '../schema/types';
 import { useEditor } from './context';
 import { useIcon, useT, useTx } from './config';
 import { BLOCK_META } from './meta';
 import { checkClientSupport, CLIENTS } from '../compat';
 import { focusInspectorField } from './focus';
+import { BlockType, IssueLevel, MissingComponentPolicy, NodeKind } from '../types/enums';
 
 /** Where an issue is, in words: "Text · Row 3", "Row 5", "Email settings". */
 export function issueLocation(design: EmailDesign, issue: Pick<Issue, 'nodeId' | 'nodeKind'>, t: (s: string, v?: Record<string, string | number>) => string): string {
@@ -16,7 +18,7 @@ export function issueLocation(design: EmailDesign, issue: Pick<Issue, 'nodeId' |
     const loc = findBlock(design, issue.nodeId);
     if (loc) {
       const rowIndex = design.rows.findIndex((r) => r.columns.some((c) => c.blocks.some((b) => b.id === issue.nodeId)));
-      const label = loc.block.type === 'custom' ? t('Custom') : t(BLOCK_META[loc.block.type]?.label ?? loc.block.type);
+      const label = loc.block.type === BlockType.Custom ? t('Custom') : t(BLOCK_META[loc.block.type]?.label ?? loc.block.type);
       return `${label} · ${t('Row {n}', { n: rowIndex + 1 })}`;
     }
   }
@@ -28,7 +30,7 @@ export function issueLocation(design: EmailDesign, issue: Pick<Issue, 'nodeId' |
 }
 
 /** Apply an issue's one-click fix: a patch to the block or body, or removing the row or block. */
-export function applyIssueFix(i: Issue, update: (fn: (d: EmailDesign) => EmailDesign) => void, select: (s: { kind: 'body' }) => void) {
+export function applyIssueFix(i: Issue, update: (fn: (d: EmailDesign) => EmailDesign) => void, select: (s: { kind: typeof NodeKind.Body }) => void) {
   const f = i.fix;
   if (!f) return;
   if (f.patch && i.nodeKind === 'body') return update((d) => updateBody(d, f.patch as Partial<BodyProps>));
@@ -51,7 +53,7 @@ export function QualityPanel({ onClose, onShowSettings, tokenPrefix, knownTags, 
   useEffect(() => {
     let live = true;
     const timer = setTimeout(() => {
-      renderEmailInBrowser(design, { data, tokenPrefix, customBlocks: renderers, ...(theme ? { theme } : {}), ...(components ? { components, onMissingComponent: 'skip' as const } : {}) })
+      renderEmailInBrowser(design, { data, tokenPrefix, customBlocks: renderers, ...(theme ? { theme } : {}), ...(components ? { components, onMissingComponent: MissingComponentPolicy.Skip } : {}) })
         .then((r) => live && setHtml(r.html))
         .catch(() => undefined);
     }, 300);
@@ -102,7 +104,7 @@ export function QualityPanel({ onClose, onShowSettings, tokenPrefix, knownTags, 
             return (
               <li key={k} className={`is-${i.level}`}>
                 <button type="button" className="mb-issue-main" onClick={() => show(i)}>
-                  <span className={`mb-issue-icon is-${i.level}`} aria-label={t(i.level === 'error' ? 'Error' : i.level === 'warning' ? 'Warning' : 'Tip')}>{icon(i.level)}</span>
+                  <span className={`mb-issue-icon is-${i.level}`} aria-label={t(i.level === IssueLevel.Error ? 'Error' : i.level === IssueLevel.Warning ? 'Warning' : 'Tip')}>{icon(i.level)}</span>
                   <span className="mb-issue-text">
                     <span className="mb-issue-where">{issueLocation(view, i, t)}</span>
                     <span>{tx(i.text, i.message)}</span>

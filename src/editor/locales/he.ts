@@ -560,6 +560,7 @@ const he: Record<string, string> = {
   "Saved by your app. Type {{ or use the merge tag button to add one.": "נשמר על ידי האפליקציה שלכם. הקלידו {{ או השתמשו בכפתור תגית המיזוג כדי להוסיף אחת.",
   "Saved rows": "שורות שמורות",
   "Saved versions": "גרסאות שמורות",
+  "Saved {name} v{v}.": "{name} v{v} נשמר.",
   "Saving…": "שומר…",
   "Screen readers guess the language and may read it wrongly. Set lang when rendering.": "קוראי מסך מנחשים את השפה ועלולים להקריא אותה לא נכון. הגדירו lang בעת העיבוד.",
   "Screen readers read the file name, and blocked images leave an empty box. Add alt text, or alt=\"\" for decoration.": "קוראי מסך מקריאים את שם הקובץ, ותמונות חסומות משאירות תיבה ריקה. הוסיפו טקסט חלופי, או alt=\"\" לקישוט.",

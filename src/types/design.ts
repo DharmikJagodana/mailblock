@@ -1,27 +1,15 @@
-/**
- * mailblocks email design format (schema version 1).
- *
- * A design is a tree: body > rows > columns > blocks. Every node has a stable
- * `id` and a `props` object with its content and style. Blocks may be bound to
- * item data (field and repeater blocks), and rows/blocks may carry a display
- * condition or a "repeat for each" source.
- *
- * The format is plain JSON so it can be stored in any database next to the template,
- * diffed for version history and rendered on the server at send time.
- */
+/** The email design: rows, columns, blocks, body, and the shapes that describe edits to it. */
 
-export const SCHEMA_VERSION = 1 as const;
-
-export type Device = 'desktop' | 'mobile';
-export type Align = 'left' | 'center' | 'right';
-export type VAlign = 'top' | 'middle' | 'bottom';
+import type { AggregateFn, Align, BlockType, BorderStyle, ChangeTarget, ConditionMatch, ConditionOp, DesignChangeKind, Device, Direction, FieldRenderer, LabelPosition, ListStyle, NumberStyle, Orientation, RepeaterLayout, SocialNetwork, SocialShape, SortDirection, VAlign, TextAlign, NodeKind } from './enums';
+import type { BlockPropsSchemas } from '../schema/zod';
+import type { SCHEMA_VERSION } from '../schema/version';
 
 /** CSS-style padding, e.g. "10px" or "10px 20px". */
 export type Padding = string;
 
 export interface Border {
   width: number;
-  style: 'solid' | 'dashed' | 'dotted';
+  style: BorderStyle;
   color: string;
 }
 
@@ -53,7 +41,7 @@ export interface BodyProps {
   /** Hidden inbox preview text. Supports merge tags. */
   preheader: string;
   /** Text direction for RTL languages. */
-  direction: 'ltr' | 'rtl';
+  direction: Direction;
   /** Language of the content as a BCP 47 tag ("en", "de-CH"); the html lang attribute. Screen readers use it. */
   lang?: string;
   /** Formats for dates and numbers. Each recipient's own locale and time zone, when the data or the render call gives one, wins. */
@@ -98,20 +86,6 @@ export type DataSource =
   | { kind: 'list'; field: string }
   | { kind: 'updates' };
 
-export type ConditionOp =
-  | 'eq'
-  | 'neq'
-  | 'contains'
-  | 'notContains'
-  | 'empty'
-  | 'notEmpty'
-  | 'gt'
-  | 'gte'
-  | 'lt'
-  | 'lte'
-  | 'isDone'
-  | 'isNotDone';
-
 export interface ConditionRule {
   /** A data path, e.g. "item.status", "item.name", "company.name". */
   path: string;
@@ -120,13 +94,13 @@ export interface ConditionRule {
 }
 
 export interface Condition {
-  match: 'all' | 'any';
+  match: ConditionMatch;
   rules: ConditionRule[];
 }
 
 export interface SortSpec {
   path: string;
-  dir: 'asc' | 'desc';
+  dir: SortDirection;
 }
 
 export interface RepeatSpec {
@@ -238,23 +212,6 @@ export interface Column extends Themed {
   blocks: Block[];
 }
 
-export type BlockType =
-  | 'text'
-  | 'heading'
-  | 'image'
-  | 'button'
-  | 'divider'
-  | 'spacer'
-  | 'html'
-  | 'social'
-  | 'menu'
-  | 'video'
-  | 'table'
-  | 'field'
-  | 'repeater'
-  | 'timer'
-  | 'custom';
-
 export interface BlockBase<T extends BlockType, P> extends Visibility {
   id: string;
   /** Locked blocks can't be edited, moved or deleted by users without lock rights. */
@@ -277,7 +234,7 @@ export interface TextProps extends CommonBlockProps {
   fontFamily: string;
   fontSize: number;
   color: string;
-  align: Align | 'justify';
+  align: Align | typeof TextAlign.Justify;
   lineHeight: number;
   letterSpacing: number;
 }
@@ -330,25 +287,12 @@ export interface HtmlProps extends CommonBlockProps {
   html: string;
 }
 
-export type SocialNetwork =
-  | 'facebook'
-  | 'x'
-  | 'instagram'
-  | 'linkedin'
-  | 'youtube'
-  | 'tiktok'
-  | 'pinterest'
-  | 'github'
-  | 'whatsapp'
-  | 'web'
-  | 'email';
-
 export interface SocialProps extends CommonBlockProps {
   icons: { network: SocialNetwork; href: string }[];
   iconSize: number;
   spacing: number;
   align: Align;
-  shape: 'circle' | 'square' | 'rounded';
+  shape: SocialShape;
 }
 
 export interface MenuProps extends CommonBlockProps {
@@ -359,7 +303,7 @@ export interface MenuProps extends CommonBlockProps {
   separator: string;
   /** Separator colour; empty = the item colour, faded. */
   separatorColor?: string;
-  layout: 'horizontal' | 'vertical';
+  layout: Orientation;
   itemPadding: Padding;
 }
 
@@ -392,31 +336,13 @@ export interface TableProps extends CommonBlockProps, TableStyle {
   rows: string[][];
 }
 
-/** How a field value is displayed. 'auto' picks by field type. */
-export type FieldRenderer =
-  | 'auto'
-  | 'text'
-  | 'number'
-  | 'date'
-  | 'dateRange'
-  | 'pill'
-  | 'chips'
-  | 'link'
-  | 'rating'
-  | 'progress'
-  | 'boolean'
-  | 'person'
-  | 'image'
-  | 'address'
-  | 'color';
-
 export interface FieldFormat {
   /** For numbers. */
   decimals?: number | null;
   thousands?: boolean;
   currency?: string;
   /** How a number shows: plain, currency, percent (25 → 25%), compact (1.2K), unit, or accounting (negatives in brackets). */
-  numberStyle?: 'number' | 'currency' | 'percent' | 'compact' | 'unit' | 'accounting';
+  numberStyle?: NumberStyle;
   /** Unit for numberStyle "unit": kilometer, kilogram, hour, liter... */
   unit?: string;
   /** For dates: a style (short, medium, long, full, relative, long-time...) or a pattern of tokens yyyy MM dd HH mm MMM MMMM EEE. */
@@ -440,7 +366,7 @@ export interface FieldProps extends CommonBlockProps {
   renderer: FieldRenderer;
   format: FieldFormat;
   label: string;
-  labelPosition: 'none' | 'left' | 'top';
+  labelPosition: LabelPosition;
   prefix: string;
   suffix: string;
   fallback: string;
@@ -451,8 +377,6 @@ export interface FieldProps extends CommonBlockProps {
   align: Align;
   fontWeight: number;
 }
-
-export type AggregateFn = 'sum' | 'avg' | 'min' | 'max' | 'count';
 
 export interface RepeaterColumn {
   id: string;
@@ -471,7 +395,7 @@ export interface RepeaterColumn {
 }
 
 export interface RepeaterProps extends CommonBlockProps, TableStyle, RepeatSpec {
-  layout: 'table' | 'list';
+  layout: RepeaterLayout;
   columns: RepeaterColumn[];
   showHeader: boolean;
   showTotals: boolean;
@@ -479,7 +403,7 @@ export interface RepeaterProps extends CommonBlockProps, TableStyle, RepeatSpec 
   emptyText: string;
   /** For list layout: a line template with merge tags, e.g. "{{item.name}} – {{item.status}}". */
   listTemplate: string;
-  listStyle: 'bullets' | 'numbers' | 'plain';
+  listStyle: ListStyle;
   align: Align;
 }
 
@@ -514,21 +438,35 @@ export interface CustomProps extends CommonBlockProps {
   values: Record<string, unknown>;
 }
 
-export type TextBlock = BlockBase<'text', TextProps>;
-export type HeadingBlock = BlockBase<'heading', HeadingProps>;
-export type ImageBlock = BlockBase<'image', ImageProps>;
-export type ButtonBlock = BlockBase<'button', ButtonProps>;
-export type DividerBlock = BlockBase<'divider', DividerProps>;
-export type SpacerBlock = BlockBase<'spacer', SpacerProps>;
-export type HtmlBlock = BlockBase<'html', HtmlProps>;
-export type SocialBlock = BlockBase<'social', SocialProps>;
-export type MenuBlock = BlockBase<'menu', MenuProps>;
-export type VideoBlock = BlockBase<'video', VideoProps>;
-export type TableBlock = BlockBase<'table', TableProps>;
-export type FieldBlock = BlockBase<'field', FieldProps>;
-export type RepeaterBlock = BlockBase<'repeater', RepeaterProps>;
-export type TimerBlock = BlockBase<'timer', TimerProps>;
-export type CustomBlock = BlockBase<'custom', CustomProps>;
+export type TextBlock = BlockBase<typeof BlockType.Text, TextProps>;
+
+export type HeadingBlock = BlockBase<typeof BlockType.Heading, HeadingProps>;
+
+export type ImageBlock = BlockBase<typeof BlockType.Image, ImageProps>;
+
+export type ButtonBlock = BlockBase<typeof BlockType.Button, ButtonProps>;
+
+export type DividerBlock = BlockBase<typeof BlockType.Divider, DividerProps>;
+
+export type SpacerBlock = BlockBase<typeof BlockType.Spacer, SpacerProps>;
+
+export type HtmlBlock = BlockBase<typeof BlockType.Html, HtmlProps>;
+
+export type SocialBlock = BlockBase<typeof BlockType.Social, SocialProps>;
+
+export type MenuBlock = BlockBase<typeof BlockType.Menu, MenuProps>;
+
+export type VideoBlock = BlockBase<typeof BlockType.Video, VideoProps>;
+
+export type TableBlock = BlockBase<typeof BlockType.Table, TableProps>;
+
+export type FieldBlock = BlockBase<typeof BlockType.Field, FieldProps>;
+
+export type RepeaterBlock = BlockBase<typeof BlockType.Repeater, RepeaterProps>;
+
+export type TimerBlock = BlockBase<typeof BlockType.Timer, TimerProps>;
+
+export type CustomBlock = BlockBase<typeof BlockType.Custom, CustomProps>;
 
 export type Block =
   | TextBlock
@@ -548,6 +486,7 @@ export type Block =
   | CustomBlock;
 
 export type BlockOf<T extends BlockType> = Extract<Block, { type: T }>;
+
 export type PropsOf<T extends BlockType> = BlockOf<T>['props'];
 
 export interface EmailDesign {
@@ -574,7 +513,7 @@ export interface LanguageVersion {
   /** Display name, e.g. "Deutsch". */
   name?: string;
   /** Overrides the direction implied by the language code. */
-  direction?: 'ltr' | 'rtl';
+  direction?: Direction;
   /** text = the translation; source = the default-language value it was made from (to spot outdated ones). */
   content: Record<string, { text: unknown; source: unknown }>;
 }
@@ -582,4 +521,61 @@ export interface LanguageVersion {
 /** Author notes on the data contract, by data path ("item.status", "company.name", "item.children[].qty"). */
 export interface ContractOverrides {
   fields?: Record<string, { required?: boolean; description?: string; example?: string; type?: string }>;
+}
+
+export interface DesignChange {
+  kind: DesignChangeKind;
+  node: ChangeTarget;
+  /** Id of the row or block (missing for body and theme). */
+  id?: string;
+  /** Block type for block changes ("text", "button"...). */
+  blockType?: string;
+  /** Row number, from 1, in the newer design (the older one for removals). */
+  row?: number;
+  /** Prop names that changed, for "changed". */
+  props?: string[];
+  /** One sentence: "Button text changed in row 2". */
+  summary: string;
+}
+
+export type NodeRef =
+  | { kind: typeof NodeKind.Body }
+  | { kind: typeof NodeKind.Row; rowId: string }
+  | { kind: typeof NodeKind.Column; rowId: string; columnId: string }
+  | { kind: typeof NodeKind.Block; blockId: string };
+
+export interface BlockLocation {
+  rowIndex: number;
+  columnIndex: number;
+  blockIndex: number;
+  row: Row;
+  column: Column;
+  block: Block;
+}
+
+export interface RowRun {
+  /** Group id, or null for a row outside any group. */
+  group: string | null;
+  rows: Row[];
+  start: number;
+}
+
+export interface ExportJsonOptions {
+  /** Indent the JSON (default true). */
+  pretty?: boolean;
+}
+
+export interface ImportJsonResult {
+  design: EmailDesign;
+  /** Things that were repaired or defaulted while reading (old versions, missing ids). */
+  warnings: string[];
+  /** Problems left after repair. Empty when the design is valid. */
+  issues: ValidationIssue[];
+}
+
+export type BlockTypeName = keyof typeof BlockPropsSchemas;
+
+export interface ValidationIssue {
+  path: string;
+  message: string;
 }

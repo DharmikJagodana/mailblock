@@ -1,7 +1,8 @@
+import type { Block, BodyProps, EmailDesign, RepeatSpec, Row, RowGroup } from "../types/design";
+import type { PathOption } from '../types/internal';
 import React from 'react';
-import { canLeaveGroup, findBlock, findColumn, findRow, removeGroup, repeatOf, RepeatMode, setRepeatMode, setRowCells, setRowGroup, ungroup, updateBlock, updateBlockProps, updateBody, updateColumn, updateGroup, updateRow } from '../schema/ops';
+import { canLeaveGroup, findBlock, findColumn, findRow, removeGroup, repeatOf, setRepeatMode, setRowCells, setRowGroup, ungroup, updateBlock, updateBlockProps, updateBody, updateColumn, updateGroup, updateRow } from '../schema/ops';
 import { defaultProps, ROW_LAYOUTS } from '../schema/defaults';
-import type { Block, BodyProps, Device, EmailDesign, RepeatSpec, Row, RowGroup, SocialNetwork } from '../schema/types';
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
 import { DateTimeInput, LanguageInput, MergeTagInput, TimeZoneInput } from './inputs';
@@ -9,21 +10,21 @@ import { FieldDialog } from './FieldDialog';
 import { FormatsEditor } from './formats';
 import { AlignInput, BorderInput, ColorInput, Field, FontSelect, ImageInput, NumberInput, PaddingInput, Section, Segmented, Select, TextInput, Toggle } from './controls';
 import { ConditionEditor, FormatFields, PathPicker, RENDERERS, RepeatEditor, RepeaterColumnsEditor } from './DataControls';
-import { itemPathOptions, PathOption, sourcePathOptions } from './dataOptions';
+import { itemPathOptions, sourcePathOptions } from './dataOptions';
 import { BLOCK_META } from './meta';
 import { useComponent, useComponentVersion, useComponentVersions } from './hooks';
-import { setComponentOverrides, setComponentVersion, setComponentVersionEverywhere } from '../api/components';
-import { detachComponentRow, saveRowsAsComponent } from '../library/manage';
+import { componentFromRows, linkRows, setComponentOverrides, setComponentVersion, setComponentVersionEverywhere } from '../api/components';
+import { detachComponentRow } from '../library/manage';
 import { useComponents } from './hooks';
 import { ColoursSection, StyleSection } from './ThemeControls';
-
+import { BlockType, BorderStyle, CustomFieldKind, Device, Direction, EditorIcon, LabelPosition, ListStyle, NodeKind, Orientation, RepeatMode, RepeaterLayout, SocialNetwork, SocialShape, VAlign, DeviceChoice } from '../types/enums';
 
 export function Inspector() {
   const t = useT();
   const icon = useIcon();
   const { selection, design, select, isLocked, customBlocks } = useEditor();
   const body = React.useRef<HTMLDivElement>(null);
-  const selectedId = selection.kind === 'body' ? 'body' : `${selection.kind}:${selection.id}`;
+  const selectedId = selection.kind === NodeKind.Body ? 'body' : `${selection.kind}:${selection.id}`;
   // A new selection starts at the top of its settings, where its main field is.
   React.useLayoutEffect(() => {
     if (body.current) body.current.scrollTop = 0;
@@ -31,21 +32,21 @@ export function Inspector() {
   let content: React.ReactNode = <BodyPanel />;
   let title = 'Email settings';
   let style: React.ReactNode = null;
-  if (selection.kind === 'group') {
+  if (selection.kind === NodeKind.Group) {
     const g = design.groups?.[selection.id];
     if (g) {
       style = <StyleSection target={{ kind: 'group', node: g }} />;
       content = <GroupPanel group={g} />;
       title = 'Repeating group';
     }
-  } else if (selection.kind === 'row') {
+  } else if (selection.kind === NodeKind.Row) {
     const r = findRow(design, selection.id);
     if (r) {
       if (!r.row.component) style = <StyleSection target={{ kind: 'row', node: r.row }} />;
       content = r.row.component ? <LinkedRowPanel row={r.row} /> : <RowPanel row={r.row} />;
       title = r.row.component ? 'Linked component' : 'Row';
     }
-  } else if (selection.kind === 'column') {
+  } else if (selection.kind === NodeKind.Column) {
     const c = findColumn(design, selection.id);
     if (c) {
       style = <StyleSection target={{ kind: 'column', node: c.column }} />;
@@ -57,7 +58,7 @@ export function Inspector() {
     if (b) {
       style = <StyleSection target={{ kind: 'block', node: b.block }} />;
       content = <BlockPanel block={b.block} row={b.row} />;
-      title = (b.block.type === 'custom' ? customBlocks[b.block.props.kind]?.label : BLOCK_META[b.block.type]?.label) ?? 'Block';
+      title = (b.block.type === BlockType.Custom ? customBlocks[b.block.props.kind]?.label : BLOCK_META[b.block.type]?.label) ?? 'Block';
     }
   }
   if (style) content = (
@@ -66,15 +67,15 @@ export function Inspector() {
       {content}
     </>
   );
-  const nodeId = selection.kind === 'body' ? null : selection.id;
-  if (nodeId && (selection.kind === 'row' || selection.kind === 'block' || selection.kind === 'column') && isLocked(nodeId)) {
+  const nodeId = selection.kind === NodeKind.Body ? null : selection.id;
+  if (nodeId && (selection.kind === NodeKind.Row || selection.kind === NodeKind.Block || selection.kind === NodeKind.Column) && isLocked(nodeId)) {
     content = (
       <div className="mb-locked-note">
-        <span className="mb-lock-icon" aria-hidden>{icon('lock')}</span>
+        <span className="mb-lock-icon" aria-hidden>{icon(EditorIcon.Lock)}</span>
         <p>{t('This part of the email is locked, so it can\'t be changed here.')}</p>
       </div>
     );
-  } else if (nodeId && (selection.kind === 'row' || selection.kind === 'block')) {
+  } else if (nodeId && (selection.kind === NodeKind.Row || selection.kind === NodeKind.Block)) {
     content = (
       <>
         <LockSection kind={selection.kind} id={nodeId} />
@@ -102,7 +103,7 @@ export function Inspector() {
   );
 }
 
-function LockSection({ kind, id }: { kind: 'row' | 'block'; id: string }) {
+function LockSection({ kind, id }: { kind: typeof NodeKind.Row | typeof NodeKind.Block; id: string }) {
   const { design, update, canLock } = useEditor();
   const t = useT();
   if (!canLock) return null;
@@ -134,7 +135,7 @@ function WebFontsEditor() {
       {list.map((f, i) => (
         <div key={i} className="mb-list-row">
           <span className="mb-list-main" style={{ fontFamily: `'${f.name}'` }}>{f.name}</span>
-          <button type="button" className="mb-icon-btn" title={t('Remove')} aria-label={t('Remove')} onClick={() => setList(list.filter((_, k) => k !== i))}>{icon('close')}</button>
+          <button type="button" className="mb-icon-btn" title={t('Remove')} aria-label={t('Remove')} onClick={() => setList(list.filter((_, k) => k !== i))}>{icon(EditorIcon.Close)}</button>
         </div>
       ))}
       <Field label="Font name" hint="As written in the font's CSS, e.g. Inter">
@@ -221,7 +222,7 @@ function BodyPanel() {
           <LanguageInput value={b.lang ?? ''} placeholder={t('Search languages')} onChange={(lang) => set({ lang: lang || undefined }, 'body-lang')} />
         </Field>
         <Field label="Text direction">
-          <Segmented value={b.direction} onChange={(direction) => set({ direction })} options={[{ value: 'ltr', label: 'Left to right' }, { value: 'rtl', label: 'Right to left' }]} />
+          <Segmented value={b.direction} onChange={(direction) => set({ direction })} options={[{ value: Direction.Ltr, label: 'Left to right' }, { value: Direction.Rtl, label: 'Right to left' }]} />
         </Field>
       </Section>
       <Section title="Dates and numbers" defaultOpen={!!b.formats}>
@@ -311,35 +312,35 @@ function RepeatSection({ row }: { row: Row }) {
   const next = design.rows[i + 1];
   const group = groupId ? design.groups?.[groupId] : null;
   const members = groupId ? design.rows.filter((r) => r.group === groupId).length : 0;
-  const stuck = mode === 'rows' && members > 1 && !canLeaveGroup(design, row.id);
+  const stuck = mode === RepeatMode.Rows && members > 1 && !canLeaveGroup(design, row.id);
   const setMode = (m: RepeatMode) =>
     update((d) => {
       const r = setRepeatMode(d, row.id, m);
       return r.design;
     });
   const setSpec = (patch: Partial<RepeatSpec>) =>
-    update((d) => (mode === 'row' ? updateRow(d, row.id, { repeat: { ...spec!, ...patch } }) : updateGroup(d, groupId!, { repeat: { ...spec!, ...patch } })));
+    update((d) => (mode === RepeatMode.Row ? updateRow(d, row.id, { repeat: { ...spec!, ...patch } }) : updateGroup(d, groupId!, { repeat: { ...spec!, ...patch } })));
   const options: { value: RepeatMode; label: string }[] = [
-    { value: 'off', label: 'Off' },
-    ...(stuck ? [] : [{ value: 'row' as RepeatMode, label: 'This row' }]),
-    { value: 'rows', label: 'With other rows' },
+    { value: RepeatMode.Off, label: 'Off' },
+    ...(stuck ? [] : [{ value: RepeatMode.Row as RepeatMode, label: 'This row' }]),
+    { value: RepeatMode.Rows, label: 'With other rows' },
   ];
   return (
-    <Section title="Repeat for each…" aliases={['Repeat row for each item', 'Repeating group']} defaultOpen={mode !== 'off' || !!row.group}>
+    <Section title="Repeat for each…" aliases={['Repeat row for each item', 'Repeating group']} defaultOpen={mode !== RepeatMode.Off || !!row.group}>
       <Field label="Repeat">
         <Segmented value={mode} onChange={setMode} options={options} />
       </Field>
-      {mode === 'off' && <p className="mb-hint">{t('Draw this row once per item, such as a card for each product. Pick “With other rows” to repeat a title row, a details row and a price row together.')}</p>}
-      {mode === 'rows' && (
+      {mode === RepeatMode.Off && <p className="mb-hint">{t('Draw this row once per item, such as a card for each product. Pick “With other rows” to repeat a title row, a details row and a price row together.')}</p>}
+      {mode === RepeatMode.Rows && (
         <p className="mb-hint">
           {members === 1
             ? t('This row repeats as a group of 1 row. Add the row above or below to repeat them together.')
             : t('This row repeats with the {n} rows of “{name}”.', { n: members, name: group?.name || t('Repeating group') })}
         </p>
       )}
-      {mode !== 'off' && spec && <RepeatEditor value={spec} onChange={setSpec} />}
-      {mode !== 'off' && <p className="mb-hint">{t("Inside, {item} reads the current item and {parent} the email's own record.", { item: '{{item.x}}', parent: '{{parent.x}}' })}</p>}
-      {(mode === 'rows' || row.group) && (
+      {mode !== RepeatMode.Off && spec && <RepeatEditor value={spec} onChange={setSpec} />}
+      {mode !== RepeatMode.Off && <p className="mb-hint">{t("Inside, {item} reads the current item and {parent} the email's own record.", { item: '{{item.x}}', parent: '{{parent.x}}' })}</p>}
+      {(mode === RepeatMode.Rows || row.group) && (
         <div className="mb-repeat-actions">
           {prev && prev.group !== row.group && prev.group && <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, prev.group!))}>{t('Join the group above')}</button>}
           {next && next.group !== row.group && next.group && next.group !== prev?.group && <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, next.group!))}>{t('Join the group below')}</button>}
@@ -348,7 +349,7 @@ function RepeatSection({ row }: { row: Row }) {
           {groupId && <button type="button" className="mb-btn" onClick={() => select({ kind: 'group', id: groupId })}>{t('Group settings')}</button>}
         </div>
       )}
-      {mode === 'off' && !row.group && (prev?.group || next?.group) && (
+      {mode === RepeatMode.Off && !row.group && (prev?.group || next?.group) && (
         <div className="mb-repeat-actions">
           {prev?.group && <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, prev.group!))}>{t('Join the group above')}</button>}
           {next?.group && next.group !== prev?.group && <button type="button" className="mb-btn" onClick={() => update((d) => setRowGroup(d, row.id, next.group!))}>{t('Join the group below')}</button>}
@@ -364,12 +365,12 @@ function VisibilitySection({ hideOn, condition, onChange, options }: { hideOn?: 
     <Section title="Visibility" defaultOpen={!!(hideOn || condition?.rules?.length)}>
       <Field label="Show on">
         <Segmented
-          value={(hideOn === 'mobile' ? 'desktop' : hideOn === 'desktop' ? 'mobile' : 'all') as 'all' | 'desktop' | 'mobile'}
-          onChange={(v) => onChange({ hideOn: v === 'all' ? null : v === 'desktop' ? 'mobile' : 'desktop' })}
+          value={(hideOn === Device.Mobile ? DeviceChoice.Desktop : hideOn === 'desktop' ? DeviceChoice.Mobile : DeviceChoice.All) as DeviceChoice}
+          onChange={(v) => onChange({ hideOn: v === DeviceChoice.All ? null : v === Device.Desktop ? Device.Mobile : Device.Desktop })}
           options={[
-            { value: 'all', label: 'All' },
-            { value: 'desktop', label: 'Desktop only' },
-            { value: 'mobile', label: 'Mobile only' },
+            { value: DeviceChoice.All, label: 'All' },
+            { value: DeviceChoice.Desktop, label: 'Desktop only' },
+            { value: DeviceChoice.Mobile, label: 'Mobile only' },
           ]}
         />
       </Field>
@@ -458,7 +459,7 @@ function ColumnPanel({ columnId }: { columnId: string }) {
         <NumberInput value={p.borderRadius} min={0} max={40} unit="px" onChange={(borderRadius) => set({ borderRadius }, 'col-r')} />
       </Field>
       <Field label="Vertical align">
-        <Segmented value={p.verticalAlign} onChange={(verticalAlign) => set({ verticalAlign })} options={[{ value: 'top', label: 'Top' }, { value: 'middle', label: 'Middle' }, { value: 'bottom', label: 'Bottom' }]} />
+        <Segmented value={p.verticalAlign} onChange={(verticalAlign) => set({ verticalAlign })} options={[{ value: VAlign.Top, label: 'Top' }, { value: VAlign.Middle, label: 'Middle' }, { value: VAlign.Bottom, label: 'Bottom' }]} />
       </Field>
     </Section>
   );
@@ -474,7 +475,7 @@ function BlockPanel({ block, row }: { block: Block; row: Row }) {
     <>
       <BlockFields block={block} set={set} options={options} />
       <Section title="Spacing" defaultOpen={false}>
-        {block.type !== 'spacer' && (
+        {block.type !== BlockType.Spacer && (
           <Field label="Padding">
             <PaddingInput value={p.padding} onChange={(padding) => set({ padding }, 'pad')} />
           </Field>
@@ -519,7 +520,7 @@ function TypographyFields({ p, set }: { p: any; set: (patch: Record<string, unkn
   );
 }
 
-const NETWORKS: SocialNetwork[] = ['facebook', 'x', 'instagram', 'linkedin', 'youtube', 'tiktok', 'pinterest', 'github', 'whatsapp', 'web', 'email'];
+const NETWORKS: SocialNetwork[] = [SocialNetwork.Facebook, SocialNetwork.X, SocialNetwork.Instagram, SocialNetwork.Linkedin, SocialNetwork.Youtube, SocialNetwork.Tiktok, SocialNetwork.Pinterest, SocialNetwork.Github, SocialNetwork.Whatsapp, SocialNetwork.Web, SocialNetwork.Email];
 /** Network names: brands stay as they are; web and email are words. */
 const NETWORK_LABELS: Partial<Record<SocialNetwork, string>> = { facebook: 'Facebook', x: 'X', instagram: 'Instagram', linkedin: 'LinkedIn', youtube: 'YouTube', tiktok: 'TikTok', pinterest: 'Pinterest', github: 'GitHub', whatsapp: 'WhatsApp', web: 'Website', email: 'Email' };
 
@@ -527,7 +528,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
   const t = useT();
   const { schema } = useEditor();
   switch (block.type) {
-    case 'text':
+    case BlockType.Text:
       return (
         <Section title="Text">
           <p className="mb-hint">{t('Click the text on the canvas to edit it. Use the merge tag button to insert fields.')}</p>
@@ -537,7 +538,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           </Field>
         </Section>
       );
-    case 'heading':
+    case BlockType.Heading:
       return (
         <Section title="Heading">
           <Field label="Level">
@@ -549,7 +550,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           <TypographyFields p={block.props} set={set} />
         </Section>
       );
-    case 'image':
+    case BlockType.Image:
       return (
         <Section title="Image">
           <Field label="Image URL">
@@ -575,7 +576,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           </Field>
         </Section>
       );
-    case 'button':
+    case BlockType.Button:
       return (
         <>
           <Section title="Button">
@@ -614,7 +615,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           </Section>
         </>
       );
-    case 'divider':
+    case BlockType.Divider:
       return (
         <Section title="Divider">
           <Field label="Colour">
@@ -629,14 +630,14 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
             </Field>
           </div>
           <Field label="Style">
-            <Segmented value={block.props.style} onChange={(style) => set({ style })} options={[{ value: 'solid', label: 'Solid' }, { value: 'dashed', label: 'Dashed' }, { value: 'dotted', label: 'Dotted' }]} />
+            <Segmented value={block.props.style} onChange={(style) => set({ style })} options={[{ value: BorderStyle.Solid, label: 'Solid' }, { value: BorderStyle.Dashed, label: 'Dashed' }, { value: BorderStyle.Dotted, label: 'Dotted' }]} />
           </Field>
           <Field label="Align">
             <AlignInput value={block.props.align} onChange={(align) => set({ align })} />
           </Field>
         </Section>
       );
-    case 'spacer':
+    case BlockType.Spacer:
       return (
         <Section title="Spacer">
           <Field label="Height">
@@ -644,7 +645,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           </Field>
         </Section>
       );
-    case 'html':
+    case BlockType.Html:
       return (
         <Section title="HTML">
           <Field label="Code" hint="Scripts, forms and event handlers are removed. Merge tags work here too.">
@@ -652,7 +653,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           </Field>
         </Section>
       );
-    case 'social': {
+    case BlockType.Social: {
       const icons = block.props.icons;
       return (
         <Section title="Social links">
@@ -681,7 +682,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
             </Field>
           </div>
           <Field label="Shape">
-            <Segmented value={block.props.shape} onChange={(shape) => set({ shape })} options={[{ value: 'circle', label: 'Circle' }, { value: 'rounded', label: 'Rounded' }, { value: 'square', label: 'Square' }]} />
+            <Segmented value={block.props.shape} onChange={(shape) => set({ shape })} options={[{ value: SocialShape.Circle, label: 'Circle' }, { value: SocialShape.Rounded, label: 'Rounded' }, { value: SocialShape.Square, label: 'Square' }]} />
           </Field>
           <Field label="Align">
             <AlignInput value={block.props.align} onChange={(align) => set({ align })} />
@@ -689,7 +690,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
         </Section>
       );
     }
-    case 'menu': {
+    case BlockType.Menu: {
       const items = block.props.items;
       return (
         <Section title="Menu">
@@ -707,7 +708,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
             + {t('Add item')}
           </button>
           <Field label="Layout">
-            <Segmented value={block.props.layout} onChange={(layout) => set({ layout })} options={[{ value: 'horizontal', label: 'Horizontal' }, { value: 'vertical', label: 'Vertical' }]} />
+            <Segmented value={block.props.layout} onChange={(layout) => set({ layout })} options={[{ value: Orientation.Horizontal, label: 'Horizontal' }, { value: Orientation.Vertical, label: 'Vertical' }]} />
           </Field>
           <Field label="Separator">
             <TextInput value={block.props.separator} onChange={(separator) => set({ separator }, 'sep')} />
@@ -715,7 +716,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           <Field label="Colour">
             <ColorInput value={block.props.color} onChange={(color) => set({ color }, 'c')} />
           </Field>
-          {block.props.separator && block.props.layout !== 'vertical' && (
+          {block.props.separator && block.props.layout !== Orientation.Vertical && (
             <Field label="Separator colour">
               <ColorInput value={block.props.separatorColor ?? ''} onChange={(separatorColor) => set({ separatorColor }, 'sc')} />
             </Field>
@@ -729,7 +730,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
         </Section>
       );
     }
-    case 'video':
+    case BlockType.Video:
       return (
         <Section title="Video">
           <Field label="Video URL" hint="YouTube links get a thumbnail automatically. Email clients can't play video, so it links out.">
@@ -746,9 +747,9 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           </Field>
         </Section>
       );
-    case 'table':
+    case BlockType.Table:
       return <TableFields block={block} set={set} />;
-    case 'timer': {
+    case BlockType.Timer: {
       const p = block.props;
       return (
         <>
@@ -807,9 +808,9 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
         </>
       );
     }
-    case 'custom':
+    case BlockType.Custom:
       return <CustomFields block={block} set={set} />;
-    case 'field':
+    case BlockType.Field:
       return (
         <>
           <Section title="Data field">
@@ -834,10 +835,10 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           </Section>
           <Section title="Label">
             <Field label="Label text">
-              <MergeTagInput value={block.props.label} onChange={(label) => set({ label, labelPosition: label && block.props.labelPosition === 'none' ? 'left' : block.props.labelPosition }, 'lbl')} />
+              <MergeTagInput value={block.props.label} onChange={(label) => set({ label, labelPosition: label && block.props.labelPosition === LabelPosition.None ? 'left' : block.props.labelPosition }, 'lbl')} />
             </Field>
             <Field label="Position">
-              <Segmented value={block.props.labelPosition} onChange={(labelPosition) => set({ labelPosition })} options={[{ value: 'none', label: 'Hidden' }, { value: 'left', label: 'Inline' }, { value: 'top', label: 'Above' }]} />
+              <Segmented value={block.props.labelPosition} onChange={(labelPosition) => set({ labelPosition })} options={[{ value: LabelPosition.None, label: 'Hidden' }, { value: LabelPosition.Left, label: 'Inline' }, { value: LabelPosition.Top, label: 'Above' }]} />
             </Field>
             <Field label="Label colour">
               <ColorInput value={block.props.labelColor} onChange={(labelColor) => set({ labelColor }, 'lc')} />
@@ -851,7 +852,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           </Section>
         </>
       );
-    case 'repeater': {
+    case BlockType.Repeater: {
       const p = block.props;
       const itemOptions = sourcePathOptions(schema, p.source);
       return (
@@ -862,9 +863,9 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
           </Section>
           <Section title="Layout">
             <Field label="Show as">
-              <Segmented value={p.layout} onChange={(layout) => set({ layout })} options={[{ value: 'table', label: 'Table' }, { value: 'list', label: 'List' }]} />
+              <Segmented value={p.layout} onChange={(layout) => set({ layout })} options={[{ value: RepeaterLayout.Table, label: 'Table' }, { value: RepeaterLayout.List, label: 'List' }]} />
             </Field>
-            {p.layout === 'table' ? (
+            {p.layout === RepeaterLayout.Table ? (
               <>
                 <RepeaterColumnsEditor columns={p.columns} options={itemOptions} onChange={(columns) => set({ columns })} />
                 <Toggle value={p.showHeader} onChange={(showHeader) => set({ showHeader })} label="Header row" />
@@ -881,7 +882,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
                   <MergeTagInput value={p.listTemplate} onChange={(listTemplate) => set({ listTemplate }, 'lt')} />
                 </Field>
                 <Field label="List style">
-                  <Segmented value={p.listStyle} onChange={(listStyle) => set({ listStyle })} options={[{ value: 'bullets', label: 'Bullets' }, { value: 'numbers', label: 'Numbers' }, { value: 'plain', label: 'Plain' }]} />
+                  <Segmented value={p.listStyle} onChange={(listStyle) => set({ listStyle })} options={[{ value: ListStyle.Bullets, label: 'Bullets' }, { value: ListStyle.Numbers, label: 'Numbers' }, { value: ListStyle.Plain, label: 'Plain' }]} />
                 </Field>
               </>
             )}
@@ -935,7 +936,7 @@ function TableStyleSection({ p, set }: { p: any; set: (patch: Record<string, unk
   );
 }
 
-function TableCells({ p, cols, set, large }: { p: Extract<Block, { type: 'table' }>['props']; cols: number; set: (patch: Record<string, unknown>, key?: string) => void; large?: boolean }) {
+function TableCells({ p, cols, set, large }: { p: Extract<Block, { type: typeof BlockType.Table }>['props']; cols: number; set: (patch: Record<string, unknown>, key?: string) => void; large?: boolean }) {
   const t = useT();
   return (
     <div className="mb-table-scroll" role="group" aria-label={t('Table cells')}>
@@ -959,7 +960,7 @@ function TableCells({ p, cols, set, large }: { p: Extract<Block, { type: 'table'
   );
 }
 
-function TableFields({ block, set }: { block: Extract<Block, { type: 'table' }>; set: (patch: Record<string, unknown>, key?: string) => void }) {
+function TableFields({ block, set }: { block: Extract<Block, { type: typeof BlockType.Table }>; set: (patch: Record<string, unknown>, key?: string) => void }) {
   const t = useT();
   const icon = useIcon();
   const [large, setLarge] = React.useState(false);
@@ -989,7 +990,7 @@ function TableFields({ block, set }: { block: Extract<Block, { type: 'table' }>;
         <Toggle value={p.showHeader} onChange={(showHeader) => set({ showHeader })} label="Header row" />
         <TableCells p={p} cols={cols} set={set} />
         <button type="button" className="mb-btn" ref={opener} aria-haspopup="dialog" onClick={() => setLarge(true)}>
-          {icon('fullscreen')} {t('Edit cells in a large view')}
+          {icon(EditorIcon.Fullscreen)} {t('Edit cells in a large view')}
         </button>
         {large && (
           <FieldDialog title="Table cells" anchor={opener.current} className="is-wide" onClose={() => setLarge(false)}>
@@ -1003,7 +1004,7 @@ function TableFields({ block, set }: { block: Extract<Block, { type: 'table' }>;
   );
 }
 
-function CustomFields({ block, set }: { block: Extract<Block, { type: 'custom' }>; set: (patch: Record<string, unknown>, key?: string) => void }) {
+function CustomFields({ block, set }: { block: Extract<Block, { type: typeof BlockType.Custom }>; set: (patch: Record<string, unknown>, key?: string) => void }) {
   const { customBlocks } = useEditor();
   const t = useT();
   const def = customBlocks[block.props.kind];
@@ -1016,25 +1017,25 @@ function CustomFields({ block, set }: { block: Extract<Block, { type: 'custom' }
         const cur = v[f.key];
         let input: React.ReactNode;
         switch (f.kind) {
-          case 'textarea':
+          case CustomFieldKind.Textarea:
             input = <TextInput multiline value={String(cur ?? '')} onChange={(x) => put(f.key, x)} />;
             break;
-          case 'number':
+          case CustomFieldKind.Number:
             input = <NumberInput value={Number(cur ?? 0)} onChange={(x) => put(f.key, x)} />;
             break;
-          case 'color':
+          case CustomFieldKind.Color:
             input = <ColorInput value={String(cur ?? '')} onChange={(x) => put(f.key, x)} />;
             break;
-          case 'image':
+          case CustomFieldKind.Image:
             input = <ImageInput value={String(cur ?? '')} onChange={(x) => put(f.key, x)} />;
             break;
-          case 'select':
+          case CustomFieldKind.Select:
             input = <Select value={String(cur ?? '')} onChange={(x) => put(f.key, x)} options={f.options ?? []} />;
             break;
-          case 'toggle':
+          case CustomFieldKind.Toggle:
             return <Toggle key={f.key} value={!!cur} onChange={(x) => put(f.key, x)} label={f.label} />;
           default:
-            input = <TextInput value={String(cur ?? '')} onChange={(x) => put(f.key, x)} placeholder={f.kind === 'url' ? 'https://…' : undefined} />;
+            input = <TextInput value={String(cur ?? '')} onChange={(x) => put(f.key, x)} placeholder={f.kind === CustomFieldKind.Url ? 'https://…' : undefined} />;
         }
         return (
           <Field key={f.key} label={f.label} hint={f.hint}>
@@ -1134,12 +1135,10 @@ function LinkedRowPanel({ row }: { row: Row }) {
   );
 }
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'component';
-
-/** Save rows to the central library as a new component, or as a new version of one, and link them. */
+/** Hand rows to the host as a new component, or a new version of one, and link them. The host stores it. */
 function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultName: string }) {
   const t = useT();
-  const { components, design, update, select } = useEditor();
+  const { components, onSaveComponent, design, update, select } = useEditor();
   const list = useComponents(components);
   const [target, setTarget] = React.useState('__new');
   const [name, setName] = React.useState(defaultName);
@@ -1147,7 +1146,7 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
   const [link, setLink] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState('');
-  if (!components) return null;
+  if (!onSaveComponent) return null;
   const isNew = target === '__new';
   return (
     <Section title="Save as central component" defaultOpen={false}>
@@ -1171,14 +1170,14 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
           setBusy(true);
           setMsg('');
           try {
-            let id = isNew ? slug(name) : target;
-            if (isNew && (list.data ?? []).some((c) => c.id === id)) id = `${id}-${Date.now().toString(36)}`;
-            const r = await saveRowsAsComponent(components, design, { rowIds, componentId: id, name: isNew ? name.trim() : undefined, note: note || undefined, link });
-            setMsg(`Saved ${r.version.componentId} v${r.version.version}.`);
+            const content = componentFromRows(design, { rowIds });
+            const saved = await onSaveComponent({ ...(isNew ? { name: name.trim() } : { componentId: target }), ...(note ? { note } : {}), content });
+            setMsg(t('Saved {name} v{v}.', { name: saved.componentId, v: saved.version }));
             list.reload();
             if (link) {
-              update(() => r.design);
-              if (r.rowId) select({ kind: 'row', id: r.rowId });
+              const linked = linkRows(design, { rowIds, componentId: saved.componentId, version: 'latest' });
+              update(() => linked.design);
+              select({ kind: 'row', id: linked.id });
             }
           } catch (e) {
             setMsg(e instanceof Error ? e.message : String(e));
@@ -1212,13 +1211,13 @@ function ItemCard({ title, raw, head, index, count, onMove, onRemove, children }
       <div className="mb-item-card-head">
         {head ? <div className="mb-item-card-pick">{head}</div> : <span className="mb-item-card-title" dir="auto">{name}</span>}
         <button type="button" className="mb-icon-btn" title={t('Move up')} aria-label={t('Move up')} disabled={index === 0} onClick={() => onMove(index - 1)}>
-          {icon('moveUp')}
+          {icon(EditorIcon.MoveUp)}
         </button>
         <button type="button" className="mb-icon-btn" title={t('Move down')} aria-label={t('Move down')} disabled={index === count - 1} onClick={() => onMove(index + 1)}>
-          {icon('moveDown')}
+          {icon(EditorIcon.MoveDown)}
         </button>
         <button type="button" className="mb-icon-btn" title={t('Remove')} aria-label={t('Remove')} onClick={onRemove}>
-          {icon('delete')}
+          {icon(EditorIcon.Delete)}
         </button>
       </div>
       {children}

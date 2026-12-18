@@ -1,31 +1,32 @@
 /**
  * JSON in, HTML out: one request shape for every caller (REST endpoint, queue
- * worker, MCP tool, CLI). The request names a design or a stored template,
- * plain JSON data, optional content changes and theme, and gets back the
+ * worker, MCP tool, CLI). The request carries the design itself, plain JSON
+ * data, optional content changes and theme, and gets back the
  * finished HTML, plain text, subject and a report of versions and client
  * support.
  */
+import { ImportPolicy, TemplateLanguage, enumValues } from "../types/enums";
+import type { DataIssue, DataSchema, PlainData, RenderData } from "../types/data";
+import type { EmailDesign } from "../types/design";
+import type { ComponentSource, ThemeSource } from "../types/library";
+import type { CustomBlockRenderer, MjmlCompiler, RenderEnv, RenderResponse, RenderResult } from "../types/render";
+import type { ThemeContent } from "../types/theme";
+import type { CompatReport } from '../types/compat';
 import { z } from 'zod';
 import { setContent } from '../api/content';
 import { localizeDesign } from '../api/translations';
 import { MailblocksError } from '../api/functions';
-import { validateData, type DataIssue } from '../data/contract';
-import { checkClientSupport, CompatReport } from '../compat';
-import { fromPlainData, isRenderData, PlainData } from '../data/plain';
-import type { DataSchema, RenderData } from '../data/types';
-import { getTemplateAt } from '../library/manage';
-import type { ComponentSource, TemplateStore, ThemeSource } from '../library/types';
+import { validateData } from '../data/contract';
+import { checkClientSupport } from '../compat';
+import { fromPlainData, isRenderData } from '../data/plain';
 import { normalizeDesign } from '../schema/normalize';
-import type { EmailDesign } from '../schema/types';
-import { ThemeRefSchema, VersionSpecSchema } from '../schema/zod';
+import { ThemeRefSchema } from '../schema/zod';
 import { ThemeContentSchema } from '../theme/zod';
-import type { ThemeContent } from '../theme/types';
-import type { MjmlCompiler, RenderResult } from './render';
 import { renderWith } from './render';
 import { replaceTokensText, rootScope } from '../data/scope';
 import { pickLanguage, withEmailFormats, withRecipient } from '../data/locale';
-import type { CustomBlockRenderer } from './toMjml';
-
+import { ErrorText } from '../catalog';
+import { ErrorCode } from '../types/enums';
 export const RecipientSchema = z.strictObject({
   locale: z.string().max(60).optional().describe('BCP 47 locale, e.g. "de-DE", "ar-AE", "en-IN", "ja-JP"'),
   timezone: z.string().max(60).optional().describe('IANA time zone, e.g. "Europe/Berlin", "Asia/Dubai"'),
@@ -42,8 +43,7 @@ export const RecipientSchema = z.strictObject({
 
 export const RenderRequestSchema = z
   .strictObject({
-    design: z.unknown().optional().describe('A design JSON. Give this or template.'),
-    template: z.strictObject({ id: z.string().min(1), version: VersionSpecSchema.optional() }).optional().describe('A stored template at "latest", a number, "v3" or a tag'),
+    design: z.unknown().describe('The design JSON to render'),
     data: z
       .record(z.string(), z.unknown())
       .optional()
@@ -58,72 +58,28 @@ export const RenderRequestSchema = z
     recipient: RecipientSchema.optional().describe(
       'The person the email goes to. Their languages, then locale, pick the language version that fits (exact, same region, same regional variety, then the plain language; scripts must match; else the main one) and formats dates and numbers; their time zone shifts times. Wins over the data\'s and the email\'s own settings.'
     ),
-    checkData: z.enum(['off', 'warn', 'strict']).optional().describe('Check data against what the template needs: "warn" (default when data is given) lists problems in dataIssues; "strict" also fails the render on missing required values'),
+    checkData: z.enum(enumValues(ImportPolicy)).optional().describe('Check data against what the template needs: "warn" (default when data is given) lists problems in dataIssues; "strict" also fails the render on missing required values'),
     output: z
       .strictObject({
         text: z.boolean().optional().describe('Plain-text part (default true)'),
         mjml: z.boolean().optional().describe('Include the MJML source (default false)'),
         compatibility: z.boolean().optional().describe('Include the client support report (default true)'),
         compact: z.boolean().optional().describe('Strip whitespace (default true)'),
-        templateLanguage: z.enum(['liquid', 'handlebars']).optional().describe('Write Liquid or Handlebars tags instead of filling data'),
+        templateLanguage: z.enum(enumValues(TemplateLanguage)).optional().describe('Write Liquid or Handlebars tags instead of filling data'),
       })
       .optional(),
   })
   .describe('Render an email');
 
-export type RenderRequest = z.infer<typeof RenderRequestSchema>;
-
-export interface RenderEnv {
-  templates?: TemplateStore;
-  components?: ComponentSource;
-  themes?: ThemeSource;
-  customBlocks?: Record<string, CustomBlockRenderer>;
-  /** Merge tags your pipeline fills later (e.g. unsubscribe_url) when no data is given. */
-  tokenPrefix?: string;
-}
-
-export interface RenderResponse {
-  ok: boolean;
-  /** The language version rendered ("de"), and the locale dates and numbers used ("de-AT"). */
-  language: string;
-  locale?: string;
-  subject: string;
-  preheader: string;
-  html: string;
-  text?: string;
-  mjml?: string;
-  sizeKb: number;
-  /** What went in: template version, component versions, theme versions. */
-  versions: {
-    template?: { id: string; version: number };
-    components: RenderResult['components'];
-    theme: RenderResult['theme'];
-  };
-  compatibility?: CompatReport;
-  /** Content fields that were written, with any warnings about them. */
-  contentWarnings: { key: string; message: string }[];
-  /** Data checked against what the template needs (missing required values, wrong kinds of value). */
-  dataIssues?: DataIssue[];
-  warnings: string[];
-  errors: string[];
-}
-
 /** Render a request with the given MJML compiler. Throws MailblocksError / ZodError on a bad request. */
 export async function renderRequestWith(compile: MjmlCompiler, input: unknown, env: RenderEnv = {}): Promise<RenderResponse> {
   const req = RenderRequestSchema.parse(input);
-  let design: EmailDesign;
-  let template: RenderResponse['versions']['template'];
-  if (req.design) design = normalizeDesign(req.design).design;
-  else if (req.template) {
-    if (!env.templates) throw new Error('A template was requested but no template store is configured.');
-    const tv = await getTemplateAt(env.templates, req.template.id, req.template.version ?? 'latest');
-    design = normalizeDesign(tv.design).design;
-    template = { id: tv.templateId, version: tv.version };
-  } else throw new Error('Give a design or a template.');
+  if (req.design == null) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.noDesign());
+  let design: EmailDesign = normalizeDesign(req.design).design;
 
   let data: RenderData | null = null;
   if (req.data) data = isRenderData(req.data) ? (req.data as unknown as RenderData) : fromPlainData(req.data as unknown as PlainData, { schema: (req.dataSchema as DataSchema) ?? null, childrenKey: req.childrenKey });
-  if (req.language && !design.translations?.[req.language] && req.language !== (design.body.lang || 'en')) throw new MailblocksError('not_found', `This email has no "${req.language}" version.`);
+  if (req.language && !design.translations?.[req.language] && req.language !== (design.body.lang || 'en')) throw new MailblocksError(ErrorCode.NotFound, ErrorText.noLanguageInEmail(req.language));
   const language = pickLanguage(design, req.language, data, req.recipient);
   design = localizeDesign(design, language);
   if (data) data = withEmailFormats(withRecipient(data, req.recipient, design.body.lang), design.body);
@@ -139,9 +95,9 @@ export async function renderRequestWith(compile: MjmlCompiler, input: unknown, e
   else if (req.theme) theme = req.theme as ThemeContent;
 
 
-  const checkMode = req.checkData ?? (data ? 'warn' : 'off');
-  const dataIssues = checkMode !== 'off' && data ? validateData(design, data, { schema: (req.dataSchema as DataSchema) ?? null, tokenPrefix: env.tokenPrefix }).issues : undefined;
-  const dataErrors = checkMode === 'strict' ? (dataIssues ?? []).filter((i) => i.level === 'error').map((i) => i.message) : [];
+  const checkMode = req.checkData ?? (data ? ImportPolicy.Warn : ImportPolicy.Off);
+  const dataIssues = checkMode !== ImportPolicy.Off && data ? validateData(design, data, { schema: (req.dataSchema as DataSchema) ?? null, tokenPrefix: env.tokenPrefix }).issues : undefined;
+  const dataErrors = checkMode === ImportPolicy.Strict ? (dataIssues ?? []).filter((i) => i.level === 'error').map((i) => i.message) : [];
   const out = req.output ?? {};
   const result = await renderWith(compile, design, {
     data,
@@ -166,7 +122,7 @@ export async function renderRequestWith(compile: MjmlCompiler, input: unknown, e
     sizeKb: result.sizeKb,
     language: result.language,
     ...(result.locale ? { locale: result.locale } : {}),
-    versions: { ...(template ? { template } : {}), components: result.components, theme: result.theme },
+    versions: { components: result.components, theme: result.theme },
     ...(out.compatibility === false ? {} : { compatibility: checkClientSupport(result.html, design) }),
     contentWarnings,
     ...(dataIssues ? { dataIssues } : {}),

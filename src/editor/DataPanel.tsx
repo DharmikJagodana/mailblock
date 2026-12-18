@@ -1,16 +1,11 @@
-/**
- * "Data this email needs": the data contract worked out from the email's merge
- * tags, field blocks, repeaters and conditions. Authors mark values required or
- * optional and describe them; developers copy the JSON Schema; anyone can check
- * sample data before a send.
- */
+import type { ContractField, DataIssue, DataSchema, RenderData } from "../types/data";
+import type { EmailDesign } from "../types/design";
 import React, { useMemo, useState } from 'react';
-import { contractJsonSchema, dataContract, setDataRequirements, validateData, type ContractField, type DataIssue } from '../data/contract';
-import type { DataSchema, RenderData } from '../data/types';
-import type { EmailDesign } from '../schema/types';
+import { contractJsonSchema, dataContract, setDataRequirements, validateData } from '../data/contract';
 import { useIcon, useT, useTx } from './config';
 import { Field, TextInput, Toggle } from './controls';
 import { useEditor } from './context';
+import { EditorIcon } from '../types/enums';
 
 /** Readable names of data field types. */
 const FIELD_TYPE_LABELS: Record<string, string> = {
@@ -196,7 +191,7 @@ export function DataPanel({
             {sampleCheck && (
               <div className="mb-data-check">
                 <strong>{t('Sample data')}: </strong>
-                {sampleCheck.ok && !sampleCheck.issues.length ? <span>{icon('check')} {t('everything this email needs is there.')}</span> : <IssueList issues={sampleCheck.issues} />}
+                {sampleCheck.ok && !sampleCheck.issues.length ? <span>{icon(EditorIcon.Check)} {t('everything this email needs is there.')}</span> : <IssueList issues={sampleCheck.issues} />}
               </div>
             )}
             <label className="mb-field">
@@ -211,7 +206,7 @@ export function DataPanel({
                 {'error' in result ? (
                   <span className="mb-lang-message is-error">{result.error}</span>
                 ) : result.ok && !result.issues.length ? (
-                  <span>{icon('check')} {t('Everything this email needs is there.')}</span>
+                  <span>{icon(EditorIcon.Check)} {t('Everything this email needs is there.')}</span>
                 ) : (
                   <IssueList issues={result.issues} />
                 )}

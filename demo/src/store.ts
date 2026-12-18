@@ -1,8 +1,5 @@
-/**
- * The template, component and theme stores mailblocks asks for, written over
- * SQLite. This is the same code you would write over Postgres or your API:
- * versions never change, a save adds the next version, and tags point at one.
- */
+import type { EmailDesign } from "../../src/types/design";
+import type { ThemeContent } from "../../src/types/theme";
 import type {
   ComponentContent,
   ComponentStore,
@@ -14,11 +11,8 @@ import type {
   ThemeStore,
   ThemeVersion,
   VersionInfo,
-} from '../../src/library';
-import type { EmailDesign } from '../../src/schema/types';
-import type { ThemeContent } from '../../src/theme/types';
+} from '../../examples/hostStore';
 import type { LocalDb } from './db';
-
 type Kind = 'template' | 'component' | 'theme';
 
 interface ItemRow {

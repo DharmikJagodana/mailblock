@@ -1,23 +1,9 @@
-/**
- * Data scope for rendering: which item the merge tags point at (the email's
- * item, or the current row inside a repeater), plus path lookup, array
- * sources, filters, sorting and display conditions.
- */
-import type { Condition, ConditionRule, DataSource, SortSpec } from '../schema/types';
-import { contextLocale, escapeHtml, formatValue, FormatContext, formatDate, valueDate } from './format';
-import { formatNumberIn, type NumberSpec } from './dates';
-import { mergeTagRe, parseFilters, isFormatFilter, type TagFilter } from './filters';
-import type { DataItem, FieldValue, RenderData } from './types';
-
-export interface Scope {
-  item: DataItem;
-  root: RenderData;
-  parent?: Scope;
-  /** 0-based position inside a repeater. */
-  index?: number;
-  /** Extra values (count, total) for templates like "and {{count}} more". */
-  extra?: Record<string, string>;
-}
+import type { DataItem, FieldValue, FormatContext, NumberSpec, RenderData, Scope, TagFilter } from "../types/data";
+import type { Condition, ConditionRule, DataSource, SortSpec } from "../types/design";
+import { contextLocale, escapeHtml, formatValue, formatDate, valueDate } from './format';
+import { formatNumberIn } from './dates';
+import { mergeTagRe, parseFilters, isFormatFilter } from './filters';
+import { ConditionMatch, ConditionOp, FieldRenderer, KnownFieldType, NumberStyle, SortDirection, UnitDisplay } from "../types/enums";
 
 export const DEFAULT_ITEM_PREFIXES = ['item'];
 
@@ -78,15 +64,15 @@ export function resolvePath(scope: Scope, rawPath: string): FieldValue | undefin
     case 'id':
       return text('id', item.id, 'id');
     case 'url':
-      if (!item.fields?.url) return { id: 'url', type: 'link', text: item.url ?? '', url: item.url };
+      if (!item.fields?.url) return { id: 'url', type: KnownFieldType.Link, text: item.url ?? '', url: item.url };
       break;
     case 'group':
       if (!item.fields?.group) return text('group', item.group?.title ?? '', 'text');
       break;
     case 'created_at':
-      return { id: 'created_at', type: 'audit', text: item.createdAt ?? '', at: item.createdAt, by: item.creator };
+      return { id: 'created_at', type: KnownFieldType.Audit, text: item.createdAt ?? '', at: item.createdAt, by: item.creator };
     case 'updated_at':
-      return { id: 'updated_at', type: 'audit', text: item.updatedAt ?? '', at: item.updatedAt };
+      return { id: 'updated_at', type: KnownFieldType.Audit, text: item.updatedAt ?? '', at: item.updatedAt };
   }
   const fv = item.fields?.[key];
   if (fv) return fv;
@@ -177,7 +163,7 @@ function valueText(scope: Scope, path: string): string {
 function valueNumber(scope: Scope, path: string): number | null {
   const fv = resolvePath(scope, path);
   if (!fv) return null;
-  const f = formatValue(fv, 'auto', {}, formatContext(scope));
+  const f = formatValue(fv, FieldRenderer.Auto, {}, formatContext(scope));
   if (typeof f.number === 'number') return f.number;
   const n = parseFloat(String(fv.text).replace(/[^0-9.\-]/g, ''));
   return isFinite(n) ? n : null;
@@ -192,30 +178,30 @@ export function evalRule(scope: Scope, rule: ConditionRule): boolean {
     return !!fv?.isDone || !!fv?.checked || /^(done|complete|completed)$/i.test(t);
   };
   switch (rule.op) {
-    case 'eq':
+    case ConditionOp.Eq:
       return lc(t) === lc(v);
-    case 'neq':
+    case ConditionOp.Neq:
       return lc(t) !== lc(v);
-    case 'contains':
+    case ConditionOp.Contains:
       return lc(t).includes(lc(v));
-    case 'notContains':
+    case ConditionOp.NotContains:
       return !lc(t).includes(lc(v));
-    case 'empty':
+    case ConditionOp.Empty:
       return t === '';
-    case 'notEmpty':
+    case ConditionOp.NotEmpty:
       return t !== '';
-    case 'isDone':
+    case ConditionOp.IsDone:
       return done();
-    case 'isNotDone':
+    case ConditionOp.IsNotDone:
       return !done();
-    case 'gt':
-    case 'gte':
-    case 'lt':
-    case 'lte': {
+    case ConditionOp.Gt:
+    case ConditionOp.Gte:
+    case ConditionOp.Lt:
+    case ConditionOp.Lte: {
       const a = valueNumber(scope, rule.path);
       const b = parseFloat(v);
       if (a === null || !isFinite(b)) return false;
-      return rule.op === 'gt' ? a > b : rule.op === 'gte' ? a >= b : rule.op === 'lt' ? a < b : a <= b;
+      return rule.op === ConditionOp.Gt ? a > b : rule.op === ConditionOp.Gte ? a >= b : rule.op === ConditionOp.Lt ? a < b : a <= b;
     }
     default:
       return true;
@@ -224,7 +210,7 @@ export function evalRule(scope: Scope, rule: ConditionRule): boolean {
 
 export function evalCondition(scope: Scope, cond: Condition | null | undefined): boolean {
   if (!cond || !cond.rules?.length) return true;
-  return cond.match === 'any' ? cond.rules.some((r) => evalRule(scope, r)) : cond.rules.every((r) => evalRule(scope, r));
+  return cond.match === ConditionMatch.Any ? cond.rules.some((r) => evalRule(scope, r)) : cond.rules.every((r) => evalRule(scope, r));
 }
 
 export function sortItems(scope: Scope, items: DataItem[], sort: SortSpec | null | undefined): DataItem[] {
@@ -235,7 +221,7 @@ export function sortItems(scope: Scope, items: DataItem[], sort: SortSpec | null
   });
   keyed.sort((a, b) => {
     const c = a.n !== null && b.n !== null ? a.n - b.n : a.t.localeCompare(b.t, undefined, { numeric: true });
-    return sort.dir === 'desc' ? -c : c;
+    return sort.dir === SortDirection.Desc ? -c : c;
   });
   return keyed.map((k) => k.it);
 }
@@ -300,7 +286,7 @@ function formatWith(fv: FieldValue, f: TagFilter, ctx: FormatContext): string | 
   let spec: NumberSpec;
   switch (f.name) {
     case 'number':
-      spec = { style: 'number', decimals: intArg(a0) ?? (Number.isInteger(n) ? 0 : 2) };
+      spec = { style: NumberStyle.Number, decimals: intArg(a0) ?? (Number.isInteger(n) ? 0 : 2) };
       break;
     case 'currency':
     case 'accounting': {
@@ -309,13 +295,13 @@ function formatWith(fv: FieldValue, f: TagFilter, ctx: FormatContext): string | 
       break;
     }
     case 'percent':
-      spec = { style: 'percent', decimals: intArg(a0) };
+      spec = { style: NumberStyle.Percent, decimals: intArg(a0) };
       break;
     case 'compact':
-      spec = { style: 'compact', decimals: intArg(a0) };
+      spec = { style: NumberStyle.Compact, decimals: intArg(a0) };
       break;
     case 'unit':
-      spec = { style: 'unit', unit: a0 || undefined, unitDisplay: a1 === 'long' || a1 === 'narrow' ? a1 : 'short' };
+      spec = { style: NumberStyle.Unit, unit: a0 || undefined, unitDisplay: a1 === 'long' || a1 === 'narrow' ? a1 : UnitDisplay.Short };
       break;
     default:
       return null;
@@ -351,7 +337,7 @@ export function tagValue(scope: Scope, path: string, filterPart: string | undefi
     const formatted = fmt ? formatWith(fv, fmt, ctx) : null;
     if (formatted !== null) text = formatted;
     else {
-      const f = formatValue(fv, 'auto', {}, ctx);
+      const f = formatValue(fv, FieldRenderer.Auto, {}, ctx);
       text = f.text;
       if (opts.rich) html = f.html;
     }

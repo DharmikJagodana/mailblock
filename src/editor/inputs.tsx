@@ -1,18 +1,16 @@
-/**
- * Richer inputs: a text field that shows merge tags as chips, a searchable
- * merge tag picker, and a searchable language picker.
- */
+import type { TagFilter } from "../types/data";
+import type { MergeTag, Translate } from "../types/editor";
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { EditorContext, type MergeTag } from './context';
-import { useIcon, useT, useUiLocale, type Translate } from './config';
+import { EditorContext } from './context';
+import { useIcon, useT, useUiLocale } from './config';
 import { displayNames, languageCodes, languageName, localeCodes, localeName } from './langCodes';
 import { timeZones, validLocale } from '../data/dates';
-import { mergeTagRe, parseFilters, stringifyFilters, type TagFilter } from '../data/filters';
+import { mergeTagRe, parseFilters, stringifyFilters } from '../data/filters';
 import { filtersLabel, kindOfType, TagFormatPanel } from './formats';
 import { Field, FieldLabelContext } from './controls';
 import { InFieldDialogContext, useCurrentField, visibleLength } from './fields';
 import { FieldDialog, InboxEditor, useTagText } from './FieldDialog';
-
+import { EditorIcon, FormatKind } from '../types/enums';
 
 /* ------------------------------------------------------------------ */
 /* Merge tag picker                                                    */
@@ -307,7 +305,7 @@ export function MergeTagInput({
     setMenu(null);
     // Dates and numbers: offer their formats right away.
     const k = kindOfType(tags.find((m) => m.value === splitTag(tag).path)?.type);
-    if (k === 'date' || k === 'number') setFormatting(c);
+    if (k === FormatKind.Date || k === 'number') setFormatting(c);
   };
 
   // The chip whose format is being changed, by position: the field repaints its chips on blur.
@@ -413,7 +411,7 @@ export function MergeTagInput({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => (emit(), setExpanded(true))}
             >
-              {icon('fullscreen')}
+              {icon(EditorIcon.Fullscreen)}
             </button>
           )}
           {tags.length > 0 && (

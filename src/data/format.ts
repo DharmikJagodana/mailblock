@@ -1,35 +1,7 @@
-/**
- * Turns field values into email-safe HTML. One function per display
- * style; `autoRenderer` picks the right one from the column type. Everything
- * user-provided is escaped; only our own markup (pills, stars, bars) is HTML.
- */
-import type { FieldFormat, FieldRenderer } from '../schema/types';
-import type { FieldValue, FieldType, PersonRef } from './types';
+import type { FieldType, FieldValue, FormatContext, Formatted, PersonRef } from "../types/data";
+import type { FieldFormat } from "../types/design";
 import { formatDateIn, formatNumberIn, formatRelative, localeTag } from './dates';
-
-export interface FormatContext {
-  /** BCP 47 locale ("en-GB", "ar-AE"); may carry -u-ca-/-u-nu- extensions. */
-  locale?: string;
-  timezone?: string;
-  /** Calendar and digits, added to the locale. */
-  calendar?: string;
-  numbering?: string;
-  dateFormat?: string;
-  /** Currency used when a currency format names none. */
-  currency?: string;
-  /** Reference "now" for relative dates (tests pass a fixed date). */
-  now?: Date;
-}
-
-export interface Formatted {
-  /** Email-safe HTML. */
-  html: string;
-  /** Plain text (subject lines, list templates, sorting). */
-  text: string;
-  /** Numeric value when the column has one (totals, sorting). */
-  number?: number;
-  empty: boolean;
-}
+import { FieldRenderer, KnownFieldType, NumberStyle, FormatKind } from "../types/enums";
 
 const EMPTY: Formatted = { html: '', text: '', empty: true };
 
@@ -54,75 +26,75 @@ export function safeUrl(url: unknown): string {
 
 export function autoRenderer(type: FieldType): Exclude<FieldRenderer, 'auto'> {
   switch (type) {
-    case 'number':
-      return 'number';
-    case 'date':
-    case 'datetime':
-    case 'audit':
-      return 'date';
-    case 'date_range':
-      return 'dateRange';
-    case 'status':
-      return 'pill';
-    case 'tags':
-      return 'chips';
-    case 'people':
-      return 'person';
-    case 'link':
-    case 'email':
-    case 'phone':
-    case 'files':
-      return 'link';
-    case 'rating':
-      return 'rating';
-    case 'progress':
-    case 'breakdown':
-      return 'progress';
-    case 'boolean':
-      return 'boolean';
-    case 'location':
-      return 'address';
-    case 'color':
-      return 'color';
+    case KnownFieldType.Number:
+      return FormatKind.Number;
+    case KnownFieldType.Date:
+    case KnownFieldType.Datetime:
+    case KnownFieldType.Audit:
+      return FormatKind.Date;
+    case KnownFieldType.DateRange:
+      return FieldRenderer.DateRange;
+    case KnownFieldType.Status:
+      return FieldRenderer.Pill;
+    case KnownFieldType.Tags:
+      return FieldRenderer.Chips;
+    case KnownFieldType.People:
+      return FieldRenderer.Person;
+    case KnownFieldType.Link:
+    case KnownFieldType.Email:
+    case KnownFieldType.Phone:
+    case KnownFieldType.Files:
+      return FieldRenderer.Link;
+    case KnownFieldType.Rating:
+      return FieldRenderer.Rating;
+    case KnownFieldType.Progress:
+    case KnownFieldType.Breakdown:
+      return FieldRenderer.Progress;
+    case KnownFieldType.Boolean:
+      return FieldRenderer.Boolean;
+    case KnownFieldType.Location:
+      return FieldRenderer.Address;
+    case KnownFieldType.Color:
+      return FieldRenderer.Color;
     default:
-      return 'text';
+      return FormatKind.Text;
   }
 }
 
 export function formatValue(
   cv: FieldValue | undefined | null,
-  renderer: FieldRenderer = 'auto',
+  renderer: FieldRenderer = FieldRenderer.Auto,
   format: FieldFormat = {},
   ctx: FormatContext = {}
 ): Formatted {
   if (!cv) return EMPTY;
-  const r = renderer === 'auto' ? autoRenderer(cv.type) : renderer;
+  const r = renderer === FieldRenderer.Auto ? autoRenderer(cv.type) : renderer;
   switch (r) {
-    case 'number':
+    case FormatKind.Number:
       return fmtNumber(cv, format, ctx);
-    case 'date':
+    case FormatKind.Date:
       return fmtDate(cv, format, ctx);
-    case 'dateRange':
+    case FieldRenderer.DateRange:
       return fmtDateRange(cv, format, ctx);
-    case 'pill':
+    case FieldRenderer.Pill:
       return fmtPill(cv, format);
-    case 'chips':
+    case FieldRenderer.Chips:
       return fmtChips(cv, format);
-    case 'person':
+    case FieldRenderer.Person:
       return fmtPeople(cv, format);
-    case 'link':
+    case FieldRenderer.Link:
       return fmtLink(cv, format);
-    case 'rating':
+    case FieldRenderer.Rating:
       return fmtRating(cv);
-    case 'progress':
+    case FieldRenderer.Progress:
       return fmtProgress(cv);
-    case 'boolean':
+    case FieldRenderer.Boolean:
       return fmtBoolean(cv, format);
-    case 'image':
+    case FieldRenderer.Image:
       return fmtImage(cv);
-    case 'address':
+    case FieldRenderer.Address:
       return fmtText(cv.address ?? cv.text);
-    case 'color':
+    case FieldRenderer.Color:
       return fmtColor(cv);
     default:
       return fmtTextValue(cv);
@@ -136,16 +108,16 @@ function fmtText(s: string | undefined | null): Formatted {
 }
 
 function fmtTextValue(cv: FieldValue): Formatted {
-  if (cv.type === 'duration' && typeof cv.durationSeconds === 'number') {
+  if (cv.type === KnownFieldType.Duration && typeof cv.durationSeconds === 'number') {
     const h = Math.floor(cv.durationSeconds / 3600);
     const m = Math.floor((cv.durationSeconds % 3600) / 60);
     const t = h ? `${h}h ${m}m` : `${m}m`;
     return { html: escapeHtml(t), text: t, number: cv.durationSeconds / 3600, empty: false };
   }
-  if (cv.type === 'lookup' && cv.mirrored?.length) {
+  if (cv.type === KnownFieldType.Lookup && cv.mirrored?.length) {
     return fmtText(cv.mirrored.map((m) => m.text).filter(Boolean).join(', '));
   }
-  if (cv.type === 'time' && typeof cv.hour === 'number') {
+  if (cv.type === KnownFieldType.Time && typeof cv.hour === 'number') {
     const t = `${String(cv.hour).padStart(2, '0')}:${String(cv.minute ?? 0).padStart(2, '0')}`;
     return { html: t, text: t, empty: false };
   }
@@ -164,15 +136,15 @@ export function contextLocale(ctx: FormatContext = {}): string {
 }
 
 export function formatNumber(n: number, format: FieldFormat = {}, locale = 'en-US', symbol = '', direction = 'left', defaultCurrency?: string) {
-  const style = format.numberStyle ?? (format.currency ? 'currency' : 'number');
+  const style = format.numberStyle ?? (format.currency ? NumberStyle.Currency : NumberStyle.Number);
   const decimals =
-    format.decimals ?? (style === 'number' || style === 'unit' ? (Number.isInteger(n) ? 0 : 2) : undefined);
+    format.decimals ?? (style === NumberStyle.Number || style === 'unit' ? (Number.isInteger(n) ? 0 : 2) : undefined);
   const s = formatNumberIn(
     n,
     { style, decimals, currency: format.currency || defaultCurrency, unit: format.unit, grouping: format.thousands !== false },
     locale
   );
-  if (style === 'number' && symbol) return direction === 'right' ? `${s}${symbol}` : `${symbol}${s}`;
+  if (style === NumberStyle.Number && symbol) return direction === 'right' ? `${s}${symbol}` : `${symbol}${s}`;
   return s;
 }
 
@@ -204,7 +176,7 @@ export function relativeDate(d: Date, now: Date = new Date(), locale = 'en-US'):
 
 /** A field value as a Date, and whether it carries a time (so time zones apply). */
 export function valueDate(cv: FieldValue): { date: Date; hasTime: boolean } | null {
-  if (cv.type === 'audit') {
+  if (cv.type === KnownFieldType.Audit) {
     const d = cv.at ? new Date(cv.at) : null;
     return d && !isNaN(d.getTime()) ? { date: d, hasTime: true } : null;
   }
@@ -218,7 +190,7 @@ function fmtDate(cv: FieldValue, format: FieldFormat, ctx: FormatContext): Forma
   const v = valueDate(cv);
   if (!v) return fmtText(cv.text);
   const { date: d, hasTime } = v;
-  const pattern = format.dateFormat || ctx.dateFormat || (hasTime && cv.type !== 'audit' ? 'dd MMM yyyy, HH:mm' : 'dd MMM yyyy');
+  const pattern = format.dateFormat || ctx.dateFormat || (hasTime && cv.type !== KnownFieldType.Audit ? 'dd MMM yyyy, HH:mm' : 'dd MMM yyyy');
   // Date-only values are calendar dates: never shift them by time zone.
   const tz = hasTime ? format.timezone || ctx.timezone : 'UTC';
   const s = formatDate(d, pattern, tz, contextLocale(ctx), ctx.now);
@@ -302,15 +274,15 @@ function fmtPeople(cv: FieldValue, format: FieldFormat): Formatted {
 function fmtLink(cv: FieldValue, format: FieldFormat): Formatted {
   let href = '';
   let label = '';
-  if (cv.type === 'email') {
+  if (cv.type === KnownFieldType.Email) {
     const e = cv.email || cv.text;
     href = e ? `mailto:${e}` : '';
     label = cv.urlText || e;
-  } else if (cv.type === 'phone') {
+  } else if (cv.type === KnownFieldType.Phone) {
     const p = cv.phone || cv.text;
     href = p ? `tel:${p.replace(/[^+0-9]/g, '')}` : '';
     label = p;
-  } else if (cv.type === 'files' && cv.files?.length) {
+  } else if (cv.type === KnownFieldType.Files && cv.files?.length) {
     const html = cv.files
       .map((f) => `<a href="${escapeHtml(safeUrl(f.url))}" target="_blank">${escapeHtml(f.name)}</a>`)
       .join('<br>');

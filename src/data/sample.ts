@@ -1,8 +1,5 @@
-/**
- * Sample data for the editor preview when no real item is chosen. Values are
- * generated per field type so every field and repeater shows something.
- */
-import type { DataItem, DataSchema, FieldDef, FieldValue, RenderData } from './types';
+import type { DataItem, DataSchema, FieldDef, FieldValue, RenderData } from "../types/data";
+import { KnownFieldType } from "../types/enums";
 
 const STATUS = [
   { label: 'Working on it', color: '#fdab3d' },
@@ -14,58 +11,58 @@ export function sampleValue(f: FieldDef, i = 0): FieldValue {
   const base = { id: f.id, type: f.type };
   const day = `2026-12-${String(15 + i).padStart(2, '0')}`;
   switch (f.type) {
-    case 'number':
+    case KnownFieldType.Number:
       return { ...base, text: String(120 * (i + 1)), number: 120 * (i + 1), symbol: '$', direction: 'left' };
-    case 'status': {
+    case KnownFieldType.Status: {
       const s = STATUS[i % STATUS.length];
       return { ...base, text: s.label, label: s.label, color: s.color, isDone: !!s.isDone };
     }
-    case 'date':
+    case KnownFieldType.Date:
       return { ...base, text: day, date: day };
-    case 'datetime':
+    case KnownFieldType.Datetime:
       return { ...base, text: `${day} 09:30`, date: day, time: '09:30:00' };
-    case 'date_range':
+    case KnownFieldType.DateRange:
       return { ...base, text: '2026-12-01 - 2026-12-20', from: '2026-12-01', to: '2026-12-20' };
-    case 'time':
+    case KnownFieldType.Time:
       return { ...base, text: '09:30', hour: 9, minute: 30 };
-    case 'boolean':
+    case KnownFieldType.Boolean:
       return { ...base, text: i % 2 ? '' : 'v', checked: i % 2 === 0 };
-    case 'rating':
+    case KnownFieldType.Rating:
       return { ...base, text: String(4 - (i % 3)), rating: 4 - (i % 3) };
-    case 'progress':
+    case KnownFieldType.Progress:
       return { ...base, text: `${40 + i * 20}%`, percent: 40 + i * 20 };
-    case 'breakdown':
+    case KnownFieldType.Breakdown:
       return { ...base, text: '', parts: [{ label: 'Done', color: '#00c875', count: 3 }, { label: 'Working on it', color: '#fdab3d', count: 2 }] };
-    case 'email':
+    case KnownFieldType.Email:
       return { ...base, text: 'alex@example.com', email: 'alex@example.com' };
-    case 'phone':
+    case KnownFieldType.Phone:
       return { ...base, text: '+1 555 0100', phone: '+15550100' };
-    case 'link':
+    case KnownFieldType.Link:
       return { ...base, text: 'https://example.com', url: 'https://example.com', urlText: 'example.com' };
-    case 'location':
+    case KnownFieldType.Location:
       return { ...base, text: 'Dubai, UAE', address: 'Dubai, UAE' };
-    case 'country':
+    case KnownFieldType.Country:
       return { ...base, text: 'United Arab Emirates', countryCode: 'AE' };
-    case 'color':
+    case KnownFieldType.Color:
       return { ...base, text: '#579bfc', color: '#579bfc' };
-    case 'long_text':
-    case 'rich_text':
+    case KnownFieldType.LongText:
+    case KnownFieldType.RichText:
       return { ...base, text: 'A longer note\nwith two lines.' };
-    case 'id':
+    case KnownFieldType.Id:
       return { ...base, text: String(1000 + i), number: 1000 + i };
-    case 'audit':
+    case KnownFieldType.Audit:
       return { ...base, text: '2026-12-10T09:00:00Z', at: '2026-12-10T09:00:00Z', by: { id: '1', name: 'Alex Kim' } };
-    case 'duration':
+    case KnownFieldType.Duration:
       return { ...base, text: '03:20:00', durationSeconds: 12000 };
-    case 'people':
+    case KnownFieldType.People:
       return { ...base, text: 'Alex Kim, Sam Lee', people: [{ id: '1', name: 'Alex Kim', email: 'alex@example.com' }, { id: '2', name: 'Sam Lee', email: 'sam@example.com' }] };
-    case 'tags':
+    case KnownFieldType.Tags:
       return { ...base, text: 'vip, renewal', tags: [{ name: 'vip', color: '#a25ddc' }, { name: 'renewal', color: '#579bfc' }] };
-    case 'files':
+    case KnownFieldType.Files:
       return { ...base, text: 'proposal.pdf', files: [{ name: 'proposal.pdf', url: 'https://example.com/proposal.pdf' }] };
-    case 'lookup':
+    case KnownFieldType.Lookup:
       return { ...base, text: 'Linked A, Linked B', mirrored: [{ itemId: 'm1', text: 'Linked A' }, { itemId: 'm2', text: 'Linked B' }] };
-    case 'relation':
+    case KnownFieldType.Relation:
       return { ...base, text: 'Linked A, Linked B', linkedItemIds: ['r1', 'r2'] };
     default:
       return { ...base, text: `${f.title} ${i + 1}` };

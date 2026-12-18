@@ -1,10 +1,10 @@
+import type { EmailDesign } from "../src/types/design";
 import { describe, expect, it } from 'vitest';
 import * as api from '../src/api';
 import { normalizeDesign, validateDesign } from '../src/schema';
 import { renderEmail } from '../src/render/node';
 import { demoDesign } from '../playground/demo';
 import { renderData } from './fixtures/deal';
-import type { EmailDesign } from '../src/schema/types';
 
 function deepFreeze<T>(o: T): T {
   if (o && typeof o === 'object') {

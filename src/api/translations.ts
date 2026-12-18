@@ -1,20 +1,14 @@
-/**
- * Several language versions of one email. The layout, style and data stay
- * shared; each extra language holds its own words, links and images, keyed by
- * the same content keys as getContent / setContent ("email.subject",
- * "<blockId>.html"...). Every translation remembers the source text it was
- * made from, so a later change to the source marks it outdated.
- *
- * The default language is body.lang (or "en"). Render a language with
- * renderEmail(design, { language: 'de' }) or localizeDesign(design, 'de').
- */
-import type { Text } from '../text';
-import type { EmailDesign, LanguageVersion } from '../schema/types';
-import { contentFields, setContent, type ContentField } from './content';
+import type { ContentField } from "../types/api";
+import type { EmailDesign, LanguageVersion } from "../types/design";
+import type { Text } from "../types/text";
+import type { LanguageSummary, TranslationField, TranslationFile, TranslationStatus } from "../types/translations";
+import { contentFields, setContent } from './content';
 import { MailblocksError } from './functions';
+import { ErrorText } from '../catalog';
+import { ErrorCode, ContentKind, TranslationState, Direction } from '../types/enums';
 
 /** Content kinds that differ per language (custom block values and timer end times stay shared). */
-const TRANSLATABLE: ContentField['kind'][] = ['text', 'richText', 'url', 'imageUrl', 'list', 'table'];
+const TRANSLATABLE: ContentField['kind'][] = [ContentKind.Text, ContentKind.RichText, ContentKind.Url, ContentKind.ImageUrl, ContentKind.List, ContentKind.Table];
 
 const RTL = new Set(['ar', 'he', 'fa', 'ur', 'yi', 'ps', 'ckb', 'dv', 'sd', 'ug']);
 /** True for languages written right to left (Arabic, Hebrew, Persian, Urdu...). */
@@ -39,53 +33,22 @@ export function defaultLanguage(design: EmailDesign): string {
 
 /** The fields a translator fills: every content field except custom values and dates. */
 export function translatableFields(design: EmailDesign): ContentField[] {
-  return contentFields(design).filter((f) => TRANSLATABLE.includes(f.kind) && !(f.kind === 'url' && /^\s*\{\{[^}]+\}\}\s*$/.test(String(f.value ?? ''))));
-}
-
-export type TranslationState = 'missing' | 'outdated' | 'done';
-
-export interface TranslationField extends ContentField {
-  /** The default-language value (same as `value`). */
-  source: unknown;
-  /** The translation, or undefined. */
-  text: unknown;
-  state: TranslationState;
-}
-
-export interface TranslationStatus {
-  language: string;
-  name?: string;
-  fields: TranslationField[];
-  total: number;
-  done: number;
-  missing: number;
-  outdated: number;
-}
-
-export interface LanguageSummary {
-  code: string;
-  name?: string;
-  isDefault: boolean;
-  direction: 'ltr' | 'rtl';
-  total: number;
-  done: number;
-  missing: number;
-  outdated: number;
+  return contentFields(design).filter((f) => TRANSLATABLE.includes(f.kind) && !(f.kind === ContentKind.Url && /^\s*\{\{[^}]+\}\}\s*$/.test(String(f.value ?? ''))));
 }
 
 /** Status of one language: each field's source, translation and whether it's missing or outdated. */
 export function translationStatus(design: EmailDesign, language: string): TranslationStatus {
   const v = design.translations?.[language];
-  if (!v) throw new MailblocksError('not_found', `No "${language}" version. Add it with add_language.`);
+  if (!v) throw new MailblocksError(ErrorCode.NotFound, ErrorText.noLanguageAdd(language));
   const fields = translatableFields(design).map((f): TranslationField => {
     const t = v.content[f.key];
     // Empty source needs no translation (an unused link, say).
-    const state: TranslationState = empty(f.value) ? 'done' : !t || empty(t.text) ? 'missing' : same(t.source, f.value) ? 'done' : 'outdated';
+    const state: TranslationState = empty(f.value) ? TranslationState.Done : !t || empty(t.text) ? TranslationState.Missing : same(t.source, f.value) ? TranslationState.Done : TranslationState.Outdated;
     return { ...f, source: f.value, text: t?.text, state };
   });
   const count = (s: TranslationState) => fields.filter((f) => f.state === s && !empty(f.source)).length;
   const total = fields.filter((f) => !empty(f.source)).length;
-  return { language, name: v.name, fields, total, done: count('done'), missing: count('missing'), outdated: count('outdated') };
+  return { language, name: v.name, fields, total, done: count(TranslationState.Done), missing: count(TranslationState.Missing), outdated: count(TranslationState.Outdated) };
 }
 
 /** Every language of the design, default first, with progress. */
@@ -95,15 +58,15 @@ export function listLanguages(design: EmailDesign): LanguageSummary[] {
   const out: LanguageSummary[] = [{ code: def, isDefault: true, direction: design.body.direction, total, done: total, missing: 0, outdated: 0 }];
   for (const [code, v] of Object.entries(design.translations ?? {})) {
     const s = translationStatus(design, code);
-    out.push({ code, name: v.name, isDefault: false, direction: v.direction ?? (isRtlLanguage(code) ? 'rtl' : 'ltr'), total: s.total, done: s.done, missing: s.missing, outdated: s.outdated });
+    out.push({ code, name: v.name, isDefault: false, direction: v.direction ?? (isRtlLanguage(code) ? Direction.Rtl : Direction.Ltr), total: s.total, done: s.done, missing: s.missing, outdated: s.outdated });
   }
   return out;
 }
 
-export function addLanguage(design: EmailDesign, input: { language: string; name?: string; direction?: 'ltr' | 'rtl' }): { design: EmailDesign } {
+export function addLanguage(design: EmailDesign, input: { language: string; name?: string; direction?: Direction }): { design: EmailDesign } {
   const code = input.language.trim();
-  if (!LANG.test(code)) throw new MailblocksError('invalid_input', `"${code}" isn't a language code such as de, fr or pt-BR.`);
-  if (code === defaultLanguage(design)) throw new MailblocksError('invalid_input', `"${code}" is the email's main language.`);
+  if (!LANG.test(code)) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.badLanguageCode(code));
+  if (code === defaultLanguage(design)) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.isMainLanguage(code));
   if (design.translations?.[code]) return { design };
   const v: LanguageVersion = { content: {}, ...(input.name ? { name: input.name } : {}), ...(input.direction ? { direction: input.direction } : {}) };
   return { design: { ...design, translations: { ...(design.translations ?? {}), [code]: v } } };
@@ -122,12 +85,12 @@ export function removeLanguage(design: EmailDesign, input: { language: string })
  */
 export function setTranslation(design: EmailDesign, input: { language: string; content: Record<string, unknown> }): { design: EmailDesign } {
   const v = design.translations?.[input.language];
-  if (!v) throw new MailblocksError('not_found', `No "${input.language}" version. Add it with add_language.`);
+  if (!v) throw new MailblocksError(ErrorCode.NotFound, ErrorText.noLanguageAdd(input.language));
   const fields = new Map(translatableFields(design).map((f) => [f.key, f]));
   const content = { ...v.content };
   for (const [key, text] of Object.entries(input.content)) {
     const f = fields.get(key);
-    if (!f) throw new MailblocksError('invalid_input', `"${key}" isn't translatable content. See translation status for the keys.`);
+    if (!f) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.notTranslatable(key));
     if (text === null || text === undefined || (typeof text === 'string' && !text.trim())) delete content[key];
     else content[key] = { text, source: f.value };
   }
@@ -137,7 +100,7 @@ export function setTranslation(design: EmailDesign, input: { language: string; c
 /** Mark translations as up to date with the current source without changing them (after a source fix that needs no re-translation). */
 export function confirmTranslations(design: EmailDesign, input: { language: string; keys?: string[] }): { design: EmailDesign } {
   const v = design.translations?.[input.language];
-  if (!v) throw new MailblocksError('not_found', `No "${input.language}" version.`);
+  if (!v) throw new MailblocksError(ErrorCode.NotFound, ErrorText.noLanguage(input.language));
   const fields = new Map(translatableFields(design).map((f) => [f.key, f]));
   const content = { ...v.content };
   for (const key of input.keys ?? Object.keys(content)) {
@@ -171,9 +134,9 @@ export function localizeDesign(design: EmailDesign, language?: string | null): E
       }
     }
   }
-  const direction = v.direction ?? (isRtlLanguage(language) ? 'rtl' : design.body.direction);
+  const direction = v.direction ?? (isRtlLanguage(language) ? Direction.Rtl : design.body.direction);
   // A layout made for one reading direction mirrors for the other: start-aligned text and asymmetric padding swap sides.
-  if ((direction === 'rtl') !== (design.body.direction === 'rtl')) out = mirrorDesign(out);
+  if ((direction === Direction.Rtl) !== (design.body.direction === Direction.Rtl)) out = mirrorDesign(out);
   // The email's format locale is for its main language; another language version uses its own (de-CH stays for de, en-GB doesn't carry to de).
   const langOf = (x: string) => x.split(/[-_]/)[0].toLowerCase();
   const f = out.body.formats;
@@ -213,15 +176,6 @@ export function mirrorDesign(design: EmailDesign): EmailDesign {
   };
 }
 
-/** A file for a translator or translation service: each field's source and the current translation. */
-export interface TranslationFile {
-  format: 'mailblock-translation';
-  version: 1;
-  sourceLanguage: string;
-  language: string;
-  fields: { key: string; where: string; whereText?: Text; hint: string; maxLength?: number; source: unknown; text: unknown; state: TranslationState }[];
-}
-
 export function exportTranslations(design: EmailDesign, input: { language: string; onlyMissing?: boolean }): TranslationFile {
   const s = translationStatus(design, input.language);
   return {
@@ -230,7 +184,7 @@ export function exportTranslations(design: EmailDesign, input: { language: strin
     sourceLanguage: defaultLanguage(design),
     language: input.language,
     fields: s.fields
-      .filter((f) => !empty(f.source) && (!input.onlyMissing || f.state !== 'done'))
+      .filter((f) => !empty(f.source) && (!input.onlyMissing || f.state !== TranslationState.Done))
       .map((f) => ({ key: f.key, where: f.where, ...(f.whereText ? { whereText: f.whereText } : {}), hint: f.hint, ...(f.maxLength ? { maxLength: f.maxLength } : {}), source: f.source, text: f.text ?? null, state: f.state })),
   };
 }
@@ -241,7 +195,7 @@ export function exportTranslations(design: EmailDesign, input: { language: strin
  */
 export function importTranslations(design: EmailDesign, input: { file: TranslationFile | string; language?: string }): { design: EmailDesign; imported: number; skipped: string[]; outdated: string[] } {
   const file: TranslationFile = typeof input.file === 'string' ? JSON.parse(input.file) : input.file;
-  if (file?.format !== 'mailblock-translation' || !Array.isArray(file.fields)) throw new MailblocksError('invalid_input', 'Not a mailblock translation file.');
+  if (file?.format !== 'mailblock-translation' || !Array.isArray(file.fields)) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.notTranslationFile());
   const language = input.language ?? file.language;
   let next = design.translations?.[language] ? design : addLanguage(design, { language }).design;
   const fields = new Map(translatableFields(next).map((f) => [f.key, f]));

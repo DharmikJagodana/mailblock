@@ -5,49 +5,10 @@
  * your app works out at send time) are handled by your own code, which is
  * told where each tag sits.
  */
+import type { TagFill, ReplacedTag } from "../types/internal";
+import type { FillTagsOptions, TagContext, TagFunction, TagResult } from "../types/send";
 import { nextToken, decodeEntities, escapeAttr, escapeText, mapAttrs } from './html';
-
-/**
- * Where a tag sits:
- *   text       in the email's text, e.g. `<p>Hi {{name}}</p>`
- *   url        in a link or image address (href, src, action, background)
- *   attribute  in another attribute, e.g. alt or title
- *   subject    in the subject line (fillSubject)
- */
-export type TagWhere = 'text' | 'url' | 'attribute' | 'subject';
-
-export interface TagContext {
-  /** The tag as written, e.g. "item.name". */
-  name: string;
-  /** The name split on dots. */
-  path: string[];
-  where: TagWhere;
-  /** For url and attribute: the attribute's name. */
-  attribute?: string;
-  /** The element the tag sits in or on, when known (lower case), e.g. "a". */
-  element?: string;
-  /** The text after "|" in `{{name | fallback}}`, if any. */
-  fallback?: string;
-}
-
-/**
- * What a tag function returns:
- * - a string or number: escaped for where the tag sits;
- * - `{ html }`: HTML put in as is (text only; trusted markup such as a link you built);
- * - `{ url, track: false }`: a link address that click tracking must leave
- *   alone, such as an unsubscribe link (the element gets `data-notrack`);
- * - null or undefined: the tag counts as missing.
- */
-export type TagResult = string | number | boolean | null | undefined | { html: string } | { url: string; track?: boolean };
-export type TagFunction = (ctx: TagContext) => TagResult;
-
-export interface FillTagsOptions {
-  /**
-   * A tag with no value: 'keep' leaves `{{tag}}` in place, 'remove' (default)
-   * drops it, or a function decides. `{{tag | fallback}}` uses its fallback first.
-   */
-  missing?: 'keep' | 'remove' | TagFunction;
-}
+import { MissingTagPolicy, TagWhere } from "../types/enums";
 
 // The inside of a tag is split by hand (splitTag), so the pattern has nothing to backtrack over.
 const TAG = /\{\{([^{}]*)\}\}/g;
@@ -82,11 +43,6 @@ function decodeEncodedTags(s: string): string {
 const URL_ATTRS = new Set(['href', 'src', 'action', 'formaction', 'background', 'poster', 'xlink:href']);
 const SCRIPT_URL = /^(?:javascript|vbscript|livescript|data):/i;
 
-interface Fill {
-  data: Record<string, unknown>;
-  opts: FillTagsOptions;
-}
-
 function lookup(data: Record<string, unknown>, name: string, path: string[]): unknown {
   if (Object.prototype.hasOwnProperty.call(data, name)) return data[name];
   let cur: unknown = data;
@@ -97,7 +53,7 @@ function lookup(data: Record<string, unknown>, name: string, path: string[]): un
   return cur;
 }
 
-function resolve(f: Fill, ctx: TagContext): TagResult {
+function resolve(f: TagFill, ctx: TagContext): TagResult {
   let v = lookup(f.data, ctx.name, ctx.path);
   if (typeof v === 'function') v = (v as TagFunction)(ctx);
   else if (v instanceof Date) v = v.toISOString();
@@ -105,26 +61,21 @@ function resolve(f: Fill, ctx: TagContext): TagResult {
   else if (v != null && typeof v === 'object' && !('html' in v) && !('url' in v)) v = undefined;
   if (v == null || v === '') {
     if (ctx.fallback !== undefined) return ctx.fallback;
-    const missing = f.opts.missing ?? 'remove';
-    if (missing === 'keep') return undefined;
+    const missing = f.opts.missing ?? MissingTagPolicy.Remove;
+    if (missing === MissingTagPolicy.Keep) return undefined;
     if (missing === 'remove') return '';
     return missing(ctx);
   }
   return v as TagResult;
 }
 
-interface Replaced {
-  value: string;
-  noTrack: boolean;
-}
-
 /** Replaces the tags in one run of text; `render` turns a result into output. */
 function replaceIn(
-  f: Fill,
+  f: TagFill,
   s: string,
   base: Omit<TagContext, 'name' | 'path' | 'fallback'>,
   render: (r: Exclude<TagResult, null | undefined>, offset: number) => string,
-): Replaced {
+): ReplacedTag {
   let noTrack = false;
   const value = s.replace(TAG, (raw, inner: string, offset: number) => {
     const parts = splitTag(inner);
@@ -142,20 +93,20 @@ function replaceIn(
 const asText = (r: Exclude<TagResult, null | undefined>): string =>
   typeof r === 'object' ? ('url' in r ? r.url : r.html) : String(r);
 
-function fillText(f: Fill, text: string, element?: string): string {
+function fillText(f: TagFill, text: string, element?: string): string {
   if (!text.includes('{{')) return text;
-  return replaceIn(f, text, { where: 'text', element }, (r) =>
+  return replaceIn(f, text, { where: TagWhere.Text, element }, (r) =>
     typeof r === 'object' && 'html' in r ? r.html : escapeText(asText(r)).replace(/"/g, '&quot;'),
   ).value;
 }
 
-function fillTag(f: Fill, element: string, attrs: string): { attrs: string; noTrack: boolean } {
+function fillTag(f: TagFill, element: string, attrs: string): { attrs: string; noTrack: boolean } {
   let noTrack = false;
   const out = mapAttrs(attrs, (name, value) => {
     const decoded = decodeEncodedTags(value);
     if (!decoded.includes('{{')) return undefined;
     const isUrl = URL_ATTRS.has(name);
-    const r = replaceIn(f, decoded, { where: isUrl ? 'url' : 'attribute', attribute: name, element }, (res, offset) => {
+    const r = replaceIn(f, decoded, { where: isUrl ? TagWhere.Url : TagWhere.Attribute, attribute: name, element }, (res, offset) => {
       const v = asText(res);
       // A value in a query string or fragment is percent-encoded; a whole address or a path part is not.
       if (isUrl && typeof res !== 'object' && /[?#]/.test(decoded.slice(0, offset))) return encodeURIComponent(v);
@@ -172,7 +123,7 @@ function fillTag(f: Fill, element: string, attrs: string): { attrs: string; noTr
 
 const RAW_TEXT = new Set(['style', 'script', 'title', 'textarea']);
 
-function walk(f: Fill, html: string): string {
+function walk(f: TagFill, html: string): string {
   const lower = html.toLowerCase();
   let out = '';
   let last = 0;
@@ -239,8 +190,8 @@ export function fillTags(html: string, data: Record<string, unknown>, opts: Fill
 
 /** Fills merge tags in a subject line: no HTML escaping, and kept on one line. */
 export function fillSubject(subject: string, data: Record<string, unknown>, opts: FillTagsOptions = {}): string {
-  const f: Fill = { data, opts };
-  return replaceIn(f, String(subject ?? ''), { where: 'subject' }, (r) => asText(r)).value.replace(/[\r\n]+/g, ' ');
+  const f: TagFill = { data, opts };
+  return replaceIn(f, String(subject ?? ''), { where: TagWhere.Subject }, (r) => asText(r)).value.replace(/[\r\n]+/g, ' ');
 }
 
 /** The tags an email uses, each name once, in order of first use. */

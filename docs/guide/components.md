@@ -1,30 +1,25 @@
 # Components and versions
 
-A linked row stands for a central component and is resolved every time the email renders, so a change to the component reaches every template that follows it. mailblocks stores nothing: you implement `ComponentStore` and `TemplateStore` over your own database or API (`createMemoryLibrary()` is a reference implementation).
+A linked row stands for a central component and is resolved every time the email renders, so a change to the component reaches every template that follows it. mailblock stores nothing: your app keeps components in its own database or API and gives mailblock read access through a `ComponentCatalog` (`listComponents`, `getComponent`, `listComponentVersions`, `getComponentVersion`). Creating components and versions, tagging them and finding where they are used is your app's job.
 
-- **Versions are immutable.** Saving creates the next version (1, 2, 3...).
-- **Version specs** everywhere: `"latest"`, `3`, `"v3"`, or a tag you set such as `"stable"` or `"black-friday"`. Each linked row says which one it wants, so switching a template to another version is one change.
+- **Version specs** everywhere: `"latest"`, `3`, `"v3"`, or a tag your app sets such as `"stable"`. Each linked row says which one it wants, so switching a template to another version is one change.
 - **Slots** mark what a template may override (a headline, an image, a link). Everything else stays central.
-- **Templates are versioned the same way**, with their own tags (e.g. `"production"`).
 
 ```ts
-import { insertComponent, setComponentVersion } from '@mailblock/core/api';
-import { saveRowsAsComponent, tagComponentVersion, loadTemplate, findComponentUsages } from '@mailblock/core/library';
+import { insertComponent, setComponentVersion, componentFromRows } from '@mailblock/core/api';
 
-await saveRowsAsComponent(store, design, { rowIds: [footerRowId], componentId: 'brand-footer', name: 'Brand footer', link: true });
-await tagComponentVersion(store, 'brand-footer', 'stable', 'v1');
 let d = insertComponent(design, { componentId: 'brand-footer', version: 'stable' }).design;
 d = setComponentVersion(d, { rowId, version: 'latest' }).design;
+const html = await renderEmail(d, { data, components: catalog }); // result.components lists the versions used
 
-const html = await renderEmail(d, { data, components: store });      // result.components lists the versions used
-const { design: ready } = await loadTemplate(store, store, 'welcome', 'production');
-const usages = await findComponentUsages(store, store, 'brand-footer'); // which templates use it, and at which version
+// Rows to store as a component in your system:
+const content = componentFromRows(design, { rowIds: [footerRowId] });
 ```
 
 | Module | Functions |
 | --- | --- |
 | `@mailblock/core/api` (pure) | `insertComponent`, `setComponentVersion`, `setComponentVersionEverywhere`, `setComponentOverrides`, `listComponentRefs`, `componentFromRows`, `linkRows`, `detachComponent`, `instantiate` |
-| `@mailblock/core/library` (your store) | `resolveVersion`, `resolveDesign`, `getComponentAt`, `getTemplateAt`, `publishComponent`, `saveRowsAsComponent`, `tagComponentVersion`, `tagTemplateVersion`, `saveTemplate`, `loadTemplate`, `findComponentUsages`, `detachComponentRow`, `createMemoryLibrary` |
-| `@mailblock/core/editor` (React) | `useComponents`, `useComponent`, `useComponentVersions`, `useComponentVersion`, `useTemplates`, `useTemplate`, `useTemplateVersions`, `useTemplateVersion`, `useAsync` |
+| `@mailblock/core/library` (reads your catalog) | `resolveVersion`, `resolveDesign`, `getComponentAt`, `detachComponentRow` |
+| `@mailblock/core/editor` (React) | `useComponents`, `useComponent`, `useComponentVersions`, `useComponentVersion`, `useAsync` |
 
-In the editor, pass `components={store}`: the Rows tab lists components to insert as a link or a copy, linked rows show their version, and the panel picks the version, fills slots, detaches, or saves rows as a new component or a new version. `onEditComponent` lets your app open a component for editing.
+In the editor, pass `components={catalog}`: the Rows tab lists components to insert as a link or a copy, linked rows show their version, and the panel picks the version, fills slots and detaches. Pass `onSaveComponent` to offer "Save as central component": the editor hands your app the rows as a `SaveComponentRequest`, your app stores them and returns `{ componentId, version }`, and the editor links the rows. `onEditComponent` lets your app open a component for editing.

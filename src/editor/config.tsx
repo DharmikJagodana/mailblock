@@ -1,91 +1,15 @@
-/**
- * Editor configuration: text, icons, which blocks and panels show, and slots for
- * your own UI. Pass it as <EmailEditor config={...}>. Everything is optional;
- * the defaults are the English editor with every block and panel.
- *
- * Text is keyed by its English wording ("gettext" style), so a translation is a
- * plain object: { 'Undo': 'Rückgängig', 'Move up': 'Nach oben' }. Placeholders
- * look like {name}: 'Row {n}'.
- */
+import type { EditorConfig, FieldOptions, IconName, StarterTemplate, Translate } from "../types/editor";
+import type { BlockType } from "../types/enums";
+import type { Text } from "../types/text";
+import type { ResolvedConfig } from '../types/internal';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import type { BlockType } from '../schema/types';
 import { SVG_ICONS } from './design/icons';
 import type { i18n as I18n } from 'i18next';
 import { baseLanguage, browserLocale, builtInFor, createEditorI18n, loadBuiltInLocale, localeDirection } from './i18n';
-import { fillTemplate, type Text } from '../text';
-import type { StarterTemplate } from './Starter';
-import type { FieldOptions } from './fields';
-
-export type IconName =
-  | BlockType
-  | 'undo' | 'redo' | 'desktop' | 'mobile' | 'customWidth' | 'check' | 'preview'
-  | 'drag' | 'moveUp' | 'moveDown' | 'duplicate' | 'delete' | 'saveRow' | 'lock' | 'linked'
-  | 'group' | 'expand' | 'collapse' | 'data'
-  | 'blocks' | 'settings' | 'close' | 'error' | 'warning' | 'info'
-  | 'keyboard' | 'history' | 'search' | 'globe' | 'dataContract' | 'more' | 'chevronDown' | 'sampleData' | 'fullscreen'
-  | 'plus' | 'minus' | 'link' | 'clearFormat' | 'repeat' | 'row' | 'alignLeft' | 'alignCenter' | 'alignRight' | 'alignJustify';
+import { fillTemplate } from '../text';
+import { Direction } from '../types/enums';
 
 export const DEFAULT_ICONS: Record<IconName, React.ReactNode> = SVG_ICONS;
-
-export type SidebarTab = 'blocks' | 'rows' | 'layers';
-
-export interface EditorSlots {
-  /** Above or below the left sidebar's tabs and content. */
-  sidebarTop?: React.ReactNode;
-  sidebarBottom?: React.ReactNode;
-  /** Above or below the inspector's sections. */
-  inspectorTop?: React.ReactNode;
-  inspectorBottom?: React.ReactNode;
-  /** Left side of the top bar, before undo and redo. */
-  toolbarStart?: React.ReactNode;
-  /** Shown on an empty canvas instead of the default hint. */
-  emptyCanvas?: React.ReactNode;
-}
-
-export interface EditorConfig {
-  /**
-   * Language of the editor's own interface, a BCP 47 tag ("ar-AE", "de",
-   * "fr-CA"). Picks the built-in translation (falling back from region to
-   * language to English), the reading direction and how dates and numbers
-   * in panels are written. Default (or "auto"): the browser's language, the
-   * first of navigator.languages the editor has a translation for, else
-   * English. Pass "en" to always show English.
-   */
-  locale?: string;
-  /** Reading direction of the interface. Default: the locale's own (Arabic, Hebrew, Persian and Urdu read right to left). */
-  dir?: 'ltr' | 'rtl';
-  /** More translations, by locale: { "pt-BR": { Undo: "Desfazer", ... } }. Keys are the English text (see EDITOR_MESSAGES). */
-  locales?: Record<string, Record<string, string>>;
-  /** Single strings that win over every translation, keyed by the English text. */
-  messages?: Record<string, string>;
-  /** Or translate on the fly (return undefined to keep the English). */
-  translate?: (text: string) => string | undefined;
-  /** Replace any icon with your own (an SVG component, an icon font glyph, a string). */
-  icons?: Partial<Record<IconName, React.ReactNode>>;
-  /**
-   * Which blocks the palette offers, in order. Built-in types by name, your own as
-   * "custom:<kind>". Default: all of them. Blocks already in a design still render.
-   */
-  blocks?: (BlockType | `custom:${string}`)[];
-  /** Left sidebar: false hides it; tabs picks and orders the tabs. */
-  sidebar?: false | { tabs?: SidebarTab[]; defaultTab?: SidebarTab };
-  /**
-   * Right inspector: false hides it. hiddenSections hides sections by their English
-   * title; fields sets how each field looks, by its English label (see FieldOptions):
-   * `{ Subject: { maxChars: 50 }, Preheader: { hidden: true } }`.
-   */
-  inspector?: false | { hiddenSections?: string[]; fields?: Record<string, FieldOptions> };
-  /** Your own UI in fixed places. */
-  slots?: EditorSlots;
-  /**
-   * Layouts an empty email offers to start from. Default: Announcement,
-   * Newsletter and (with a data schema) Item update. false shows only the
-   * drag hint. slots.emptyCanvas replaces the whole screen.
-   */
-  starters?: StarterTemplate[] | false;
-}
-
-export type Translate = (text: string, vars?: Record<string, string | number>) => string;
 
 export function createTranslator(config?: Pick<EditorConfig, 'messages' | 'translate'> | null, i18n?: I18n | null): Translate {
   const messages = config?.messages;
@@ -100,16 +24,7 @@ export function createTranslator(config?: Pick<EditorConfig, 'messages' | 'trans
   };
 }
 
-export interface ResolvedConfig {
-  t: Translate;
-  icon: (name: IconName) => React.ReactNode;
-  config: EditorConfig;
-  /** Interface locale and direction. */
-  locale: string;
-  dir: 'ltr' | 'rtl';
-}
-
-export const DEFAULT_RESOLVED_CONFIG: ResolvedConfig = { t: createTranslator(null), icon: (n) => DEFAULT_ICONS[n], config: {}, locale: 'en', dir: 'ltr' };
+export const DEFAULT_RESOLVED_CONFIG: ResolvedConfig = { t: createTranslator(null), icon: (n) => DEFAULT_ICONS[n], config: {}, locale: 'en', dir: Direction.Ltr };
 
 export const ConfigContext = createContext<ResolvedConfig>(DEFAULT_RESOLVED_CONFIG);
 

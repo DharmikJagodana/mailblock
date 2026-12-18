@@ -1,8 +1,7 @@
+import type { Block, Row } from "../src/types/design";
 import { expect, test } from '@playwright/test';
 import { renderEmail } from '../src/render/node';
 import { createBlock, createDesign, createRow } from '../src/schema';
-import type { Block, Row } from '../src/schema/types';
-
 /**
  * Phone-only and desktop-only content, opened with the stylesheet (most mail
  * apps) and without it (the Gmail apps with non-Google accounts drop <style>).

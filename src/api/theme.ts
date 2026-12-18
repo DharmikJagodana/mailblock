@@ -1,17 +1,19 @@
 /**
  * Theme functions on a design. Pure: (design, input) => { design }. They
  * only change which theme, variant or surface a node points at; the theme
- * itself lives in your ThemeStore.
+ * itself lives in your ThemeCatalog.
  */
+import type { ThemeTarget } from "../types/internal";
+import type { Result } from "../types/api";
+import type { Block, EmailDesign, Row, ThemeRef, VersionSpec } from "../types/design";
+import type { BlockType } from "../types/enums";
 import { defaultBody, defaultColumnProps, defaultProps, defaultRowProps } from '../schema/defaults';
-import type { Block, BlockType, EmailDesign, Row, ThemeRef, VersionSpec } from '../schema/types';
 import { styleKeys } from '../theme/apply';
 import { MailblocksError } from './functions';
-
-type Result = { design: EmailDesign };
-
+import { ErrorText } from '../catalog';
+import { ErrorCode, NodeKind } from '../types/enums';
 const name = (v: string, what: string) => {
-  if (!/^[a-zA-Z][\w-]{0,63}$/.test(v)) throw new MailblocksError('invalid_input', `${what} "${v}" must start with a letter and use letters, digits, "_" or "-".`);
+  if (!/^[a-zA-Z][\w-]{0,63}$/.test(v)) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.badName(what, v));
   return v;
 };
 
@@ -32,7 +34,7 @@ export function setTheme(design: EmailDesign, input: { themeId: string; version?
  * Values merge into the existing overrides; null removes a token, or a whole group.
  */
 export function setThemeOverrides(design: EmailDesign, input: { overrides: Record<string, Record<string, string | number | null> | null> }): Result {
-  if (!design.theme) throw new MailblocksError('not_allowed', 'The design has no theme. Call setTheme first.');
+  if (!design.theme) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.noThemeSet());
   const out: Record<string, Record<string, string | number>> = JSON.parse(JSON.stringify(design.theme.overrides ?? {}));
   for (const [group, values] of Object.entries(input.overrides)) {
     if (values === null) {
@@ -51,13 +53,7 @@ export function setThemeOverrides(design: EmailDesign, input: { overrides: Recor
   return { design: { ...design, theme } };
 }
 
-type Found =
-  | { kind: 'row'; ri: number }
-  | { kind: 'column'; ri: number; ci: number }
-  | { kind: 'block'; ri: number; ci: number; bi: number }
-  | { kind: 'group'; id: string };
-
-function find(design: EmailDesign, id: string): Found {
+function find(design: EmailDesign, id: string): ThemeTarget {
   if (design.groups?.[id]) return { kind: 'group', id };
   for (let ri = 0; ri < design.rows.length; ri++) {
     const r = design.rows[ri];
@@ -68,14 +64,14 @@ function find(design: EmailDesign, id: string): Found {
       if (bi >= 0) return { kind: 'block', ri, ci, bi };
     }
   }
-  throw new MailblocksError('not_found', `No row, column, block or group with id "${id}".`);
+  throw new MailblocksError(ErrorCode.NotFound, ErrorText.noNode(id));
 }
 
-function edit(design: EmailDesign, f: Found, change: (node: any) => any): EmailDesign {
-  if (f.kind === 'group') return { ...design, groups: { ...design.groups, [f.id]: change(design.groups![f.id]) } };
+function edit(design: EmailDesign, f: ThemeTarget, change: (node: any) => any): EmailDesign {
+  if (f.kind === NodeKind.Group) return { ...design, groups: { ...design.groups, [f.id]: change(design.groups![f.id]) } };
   const rows = design.rows.slice();
   const row: Row = { ...rows[f.ri] };
-  if (f.kind === 'row') rows[f.ri] = change(row);
+  if (f.kind === NodeKind.Row) rows[f.ri] = change(row);
   else {
     row.columns = row.columns.slice();
     if (f.kind === 'column') row.columns[f.ci] = change(row.columns[f.ci]);
@@ -112,7 +108,7 @@ export function setVariant(design: EmailDesign, input: { id: string; variant: st
 /** Put a row, column or group on a theme surface ("muted", "inverse", "brand"...), or remove it with null. */
 export function setSurface(design: EmailDesign, input: { id: string; surface: string | null }): Result {
   const f = find(design, input.id);
-  if (f.kind === 'block') throw new MailblocksError('not_allowed', 'Blocks take the surface of their column, row or group; set it there.');
+  if (f.kind === NodeKind.Block) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.blockSurface());
   const s = input.surface ? name(input.surface, 'Surface') : null;
   return { design: edit(design, f, (n) => setOrDrop(n, 'surface', s)) };
 }
@@ -130,9 +126,9 @@ export function resetStyle(design: EmailDesign, input: { id: string; keys?: stri
     return { design: { ...design, body: body as unknown as EmailDesign['body'] } };
   }
   const f = find(design, input.id);
-  if (f.kind === 'group') return { design: edit(design, f, (g) => ({ ...g, gap: 0 })) };
-  const el = f.kind === 'block' ? design.rows[f.ri].columns[f.ci].blocks[f.bi].type : f.kind;
-  const defs = (f.kind === 'row' ? defaultRowProps() : f.kind === 'column' ? defaultColumnProps() : defaultProps(el as BlockType)) as unknown as Record<string, unknown>;
+  if (f.kind === NodeKind.Group) return { design: edit(design, f, (g) => ({ ...g, gap: 0 })) };
+  const el = f.kind === NodeKind.Block ? design.rows[f.ri].columns[f.ci].blocks[f.bi].type : f.kind;
+  const defs = (f.kind === NodeKind.Row ? defaultRowProps() : f.kind === 'column' ? defaultColumnProps() : defaultProps(el as BlockType)) as unknown as Record<string, unknown>;
   const keys = input.keys ?? styleKeys(el);
   return {
     design: edit(design, f, (n: Block | Row) => {

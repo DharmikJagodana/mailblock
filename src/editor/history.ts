@@ -1,16 +1,5 @@
+import type { History } from '../types/internal';
 import { useCallback, useRef, useState } from 'react';
-
-export interface History<T> {
-  value: T;
-  /** Replace the value. `mergeKey` groups rapid edits (typing) into one undo step. */
-  set: (next: T | ((prev: T) => T), mergeKey?: string) => void;
-  undo: () => void;
-  redo: () => void;
-  canUndo: boolean;
-  canRedo: boolean;
-  reset: (value: T) => void;
-}
-
 const LIMIT = 100;
 const MERGE_MS = 800;
 

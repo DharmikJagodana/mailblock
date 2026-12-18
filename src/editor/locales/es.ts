@@ -560,6 +560,7 @@ const es: Record<string, string> = {
   "Saved by your app. Type {{ or use the merge tag button to add one.": "Lo guarda tu app. Escribe {{ o usa el botón de etiquetas de combinación para añadir una.",
   "Saved rows": "Filas guardadas",
   "Saved versions": "Versiones guardadas",
+  "Saved {name} v{v}.": "Se guardó {name} v{v}.",
   "Saving…": "Guardando…",
   "Screen readers guess the language and may read it wrongly. Set lang when rendering.": "Los lectores de pantalla adivinan el idioma y pueden leerlo mal. Define lang al generar el correo.",
   "Screen readers read the file name, and blocked images leave an empty box. Add alt text, or alt=\"\" for decoration.": "Los lectores de pantalla leen el nombre del archivo, y las imágenes bloqueadas dejan un recuadro vacío. Añade texto alternativo, o alt=\"\" si es decoración.",

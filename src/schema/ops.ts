@@ -1,24 +1,6 @@
-/**
- * Pure, immutable edit operations on a design. The editor's store and the
- * tests both use these, so every edit is easy to undo (keep the old object).
- */
+import type { Block, BlockLocation, BodyProps, Column, EmailDesign, RepeatSpec, Row, RowGroup, RowRun } from "../types/design";
 import { cloneWithNewIds, createColumn, newId } from './defaults';
-import { Block, BodyProps, Column, EmailDesign, RepeatSpec, Row, RowGroup } from './types';
-
-export type NodeRef =
-  | { kind: 'body' }
-  | { kind: 'row'; rowId: string }
-  | { kind: 'column'; rowId: string; columnId: string }
-  | { kind: 'block'; blockId: string };
-
-export interface BlockLocation {
-  rowIndex: number;
-  columnIndex: number;
-  blockIndex: number;
-  row: Row;
-  column: Column;
-  block: Block;
-}
+import { NodeKind, RepeatMode } from '../types/enums';
 
 export function findBlock(design: EmailDesign, blockId: string): BlockLocation | null {
   for (let r = 0; r < design.rows.length; r++) {
@@ -178,13 +160,6 @@ function clamp(n: number, min: number, max: number) {
 // ---------------------------------------------------------------------------
 // Repeating groups
 
-export interface RowRun {
-  /** Group id, or null for a row outside any group. */
-  group: string | null;
-  rows: Row[];
-  start: number;
-}
-
 /** Split the row list into runs: consecutive rows of one group, or single rows. */
 export function rowRuns(design: EmailDesign): RowRun[] {
   const runs: RowRun[] = [];
@@ -298,37 +273,34 @@ export function endOfContent(design: EmailDesign): number {
  */
 export function parentOf(
   design: EmailDesign,
-  sel: { kind: 'body' } | { kind: 'block' | 'column' | 'row' | 'group'; id: string },
-): { kind: 'body' } | { kind: 'column' | 'row' | 'group'; id: string } {
-  if (sel.kind === 'block') {
+  sel: { kind: typeof NodeKind.Body } | { kind: typeof NodeKind.Block | typeof NodeKind.Column | typeof NodeKind.Row | typeof NodeKind.Group; id: string },
+): { kind: typeof NodeKind.Body } | { kind: typeof NodeKind.Column | typeof NodeKind.Row | typeof NodeKind.Group; id: string } {
+  if (sel.kind === NodeKind.Block) {
     const loc = findBlock(design, sel.id);
     if (!loc) return { kind: 'body' };
-    return loc.row.columns.length > 1 ? { kind: 'column', id: loc.column.id } : { kind: 'row', id: loc.row.id };
+    return loc.row.columns.length > 1 ? { kind: NodeKind.Column, id: loc.column.id } : { kind: NodeKind.Row, id: loc.row.id };
   }
-  if (sel.kind === 'column') {
+  if (sel.kind === NodeKind.Column) {
     const c = findColumn(design, sel.id);
-    return c ? { kind: 'row', id: c.row.id } : { kind: 'body' };
+    return c ? { kind: NodeKind.Row, id: c.row.id } : { kind: 'body' };
   }
   if (sel.kind === 'row') {
     const r = findRow(design, sel.id);
-    return r?.row.group ? { kind: 'group', id: r.row.group } : { kind: 'body' };
+    return r?.row.group ? { kind: NodeKind.Group, id: r.row.group } : { kind: 'body' };
   }
   return { kind: 'body' };
 }
-
-/** How a row repeats: not at all, on its own, or with the other rows of its group. */
-export type RepeatMode = 'off' | 'row' | 'rows';
 
 const NEW_REPEAT = (): RepeatSpec => ({ source: { kind: 'children' }, filter: null, sort: null, limit: 0, moreText: '' });
 
 /** The row's repeat mode and the settings that drive it (the row's own, or its group's). */
 export function repeatOf(design: EmailDesign, rowId: string): { mode: RepeatMode; spec: RepeatSpec | null; groupId: string | null } {
   const row = design.rows.find((r) => r.id === rowId);
-  if (!row) return { mode: 'off', spec: null, groupId: null };
+  if (!row) return { mode: RepeatMode.Off, spec: null, groupId: null };
   const group = row.group ? design.groups?.[row.group] : null;
-  if (row.repeat) return { mode: 'row', spec: row.repeat, groupId: row.group ?? null };
-  if (group?.repeat) return { mode: 'rows', spec: group.repeat, groupId: group.id };
-  return { mode: 'off', spec: null, groupId: row.group ?? null };
+  if (row.repeat) return { mode: RepeatMode.Row, spec: row.repeat, groupId: row.group ?? null };
+  if (group?.repeat) return { mode: RepeatMode.Rows, spec: group.repeat, groupId: group.id };
+  return { mode: RepeatMode.Off, spec: null, groupId: row.group ?? null };
 }
 
 /**
@@ -342,17 +314,17 @@ export function setRepeatMode(design: EmailDesign, rowId: string, mode: RepeatMo
   const spec = cur.spec ?? NEW_REPEAT();
   const members = cur.groupId ? design.rows.filter((r) => r.group === cur.groupId).length : 0;
   // A row in the middle of a group can't leave it without splitting the group.
-  if (cur.mode === 'rows' && mode === 'row' && members > 1 && !canLeaveGroup(design, rowId)) return { design, groupId: cur.groupId };
+  if (cur.mode === RepeatMode.Rows && mode === RepeatMode.Row && members > 1 && !canLeaveGroup(design, rowId)) return { design, groupId: cur.groupId };
   let d = design;
   // Leave the current mode.
-  if (cur.mode === 'row') d = mapRows(d, (r) => (r.id === rowId ? { ...r, repeat: null } : r));
-  if (cur.mode === 'rows' && cur.groupId) {
+  if (cur.mode === RepeatMode.Row) d = mapRows(d, (r) => (r.id === rowId ? { ...r, repeat: null } : r));
+  if (cur.mode === RepeatMode.Rows && cur.groupId) {
     if (members <= 1) d = ungroup(d, cur.groupId);
-    else if (mode === 'off') d = updateGroup(d, cur.groupId, { repeat: null });
+    else if (mode === RepeatMode.Off) d = updateGroup(d, cur.groupId, { repeat: null });
     else d = fixGroupContiguity(setRowGroup(d, rowId, null));
   }
   // Enter the new one.
-  if (mode === 'row') return { design: mapRows(d, (r) => (r.id === rowId ? { ...r, repeat: spec } : r)), groupId: null };
+  if (mode === RepeatMode.Row) return { design: mapRows(d, (r) => (r.id === rowId ? { ...r, repeat: spec } : r)), groupId: null };
   if (mode === 'rows') {
     const row = d.rows.find((r) => r.id === rowId);
     if (row?.group && d.groups?.[row.group]) return { design: updateGroup(d, row.group, { repeat: spec }), groupId: row.group };

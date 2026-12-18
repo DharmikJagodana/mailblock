@@ -1,6 +1,5 @@
+import type { EmailDesign } from "../src/types/design";
 import { addLanguage, setTranslation, textOnly, translatableFields } from '../src/api/translations';
-import type { EmailDesign } from '../src/schema/types';
-
 /** The demo's German, Arabic and Hebrew versions, keyed by the English text (merge tags stay as written). */
 export const VERSIONS: Record<string, { name: string; text: Record<string, string> }> = {
   de: {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as api from '../src/api';
 import * as lib from '../src/library';
+import * as host from '../examples/hostStore';
 import { renderEmail } from '../src/render/node';
 import { validateDesign } from '../src/schema';
 import { renderData } from './fixtures/deal';
@@ -9,16 +10,16 @@ let clock = 0;
 const now = () => new Date(Date.UTC(2026, 11, 15, 0, 0, clock++)).toISOString();
 
 async function setup() {
-  const store = lib.createMemoryLibrary(now);
+  const store = host.createMemoryLibrary(now);
   // A footer built with the functional API, then saved as a component.
   let { design } = api.createDesign();
   const f = api.addRow(design, { row: { name: 'Footer', blocks: [[{ type: 'text', props: { html: '<p>© Acme 2026</p>' } }, { type: 'button', props: { text: 'Contact us', href: 'https://acme.test' } }]] } });
   const [textId, buttonId] = f.design.rows[0].columns[0].blocks.map((b) => b.id);
   const slots = [{ id: 'cta', label: 'Button text', blockId: buttonId, prop: 'text' }];
-  const v1 = await lib.saveRowsAsComponent(store, f.design, { rowIds: [f.id], componentId: 'footer', name: 'Brand footer', slots, note: 'first' });
+  const v1 = await store.createComponentVersion('footer', api.componentFromRows(f.design, { rowIds: [f.id], slots }), { name: 'Brand footer', note: 'first' });
   // v2 changes the legal line.
   const changed = api.updateBlock(f.design, { blockId: textId, props: { html: '<p>© Acme Group 2027</p>' } }).design;
-  await lib.saveRowsAsComponent(store, changed, { rowIds: [f.id], componentId: 'footer', slots, note: 'new legal name' });
+  await store.createComponentVersion('footer', api.componentFromRows(changed, { rowIds: [f.id], slots }), { note: 'new legal name' });
   return { store, v1 };
 }
 
@@ -32,30 +33,26 @@ describe('versions', () => {
     expect(lib.resolveVersion(info, 'stable')).toBe(2);
     expect(() => lib.resolveVersion(info, 'v9')).toThrow(/no version v9/);
     expect(() => lib.resolveVersion(info, 'beta')).toThrow(/no tag "beta"/);
-    expect(() => lib.checkTagName('latest')).toThrow(/reserved/);
-    expect(() => lib.checkTagName('v4')).toThrow(/reserved/);
   });
 
-  it('stores immutable versions with tags', async () => {
+  it('reads versions and tags from the host catalog', async () => {
     const { store, v1 } = await setup();
-    expect(v1.version.version).toBe(1);
+    expect(v1.version).toBe(1);
     expect((await store.getComponent('footer'))!.latestVersion).toBe(2);
-    expect(await lib.tagComponentVersion(store, 'footer', 'stable', 'v1')).toBe(1);
+    await store.setComponentTag('footer', 'stable', 1);
     const versions = await store.listComponentVersions('footer');
     expect(versions.map((v) => [v.version, v.tags, v.note])).toEqual([
       [2, ['latest'], 'new legal name'],
       [1, ['stable'], 'first'],
     ]);
     expect((await lib.getComponentAt(store, 'footer', 'stable')).version).toBe(1);
-    await lib.tagComponentVersion(store, 'footer', 'stable', null);
-    expect((await store.getComponent('footer'))!.tags).toEqual({});
   });
 });
 
 describe('linked components in templates', () => {
   it('render at the chosen version, with slot overrides, and report what was used', async () => {
     const { store } = await setup();
-    await lib.tagComponentVersion(store, 'footer', 'stable', 1);
+    await store.setComponentTag('footer', 'stable', 1);
     let { design } = api.createDesign();
     design = api.addRow(design, { row: { blocks: [[{ type: 'heading', props: { html: 'Hi {{item.name}}' } }]] } }).design;
     const link = api.insertComponent(design, { componentId: 'footer', overrides: { cta: 'Reply to us' } });
@@ -75,7 +72,7 @@ describe('linked components in templates', () => {
     // A new footer version reaches every template on "latest", not the pinned one.
     const v2 = await lib.getComponentAt(store, 'footer', 2);
     v2.rows[0].columns[0].blocks[0].props = { ...v2.rows[0].columns[0].blocks[0].props, html: '<p>© Acme Holdings 2028</p>' } as never;
-    await lib.publishComponent(store, 'footer', v2, { note: 'holdings' });
+    await store.createComponentVersion('footer', v2, { note: 'holdings' });
     expect((await renderEmail(design, { components: store })).html).toContain('Acme Holdings 2028');
     expect((await renderEmail(pinned, { components: store })).html).toContain('Acme 2026');
 
@@ -99,32 +96,14 @@ describe('linked components in templates', () => {
     expect((await lib.resolveDesign(missing, store, { onMissing: 'skip' })).warnings.join(' ')).toContain('ghost');
   });
 
-  it('manages templates: versions, tags, usages, pin everywhere, detach', async () => {
+  it('pins every use and detaches a linked row', async () => {
     const { store } = await setup();
     let { design } = api.createDesign();
     const a = api.insertComponent(design, { componentId: 'footer' });
     design = api.insertComponent(a.design, { componentId: 'footer', version: 1, position: 0 }).design;
-    await lib.saveTemplate(store, 'welcome', design, { name: 'Welcome' });
     const pinnedAll = api.setComponentVersionEverywhere(design, { componentId: 'footer', version: 'v1' });
     expect(pinnedAll.count).toBe(2);
-    await lib.saveTemplate(store, 'welcome', pinnedAll.design, { note: 'pin footer' });
-    await lib.tagTemplateVersion(store, 'welcome', 'production', 1);
-
-    expect((await store.listTemplateVersions('welcome')).map((v) => [v.version, v.tags])).toEqual([
-      [2, ['latest']],
-      [1, ['production']],
-    ]);
-    const usages = await lib.findComponentUsages(store, store, 'footer', { allVersions: true });
-    expect(usages.map((u) => [u.templateVersion, u.requested, u.resolvesTo])).toEqual([
-      [1, 1, 1],
-      [1, 'latest', 2],
-      [2, 'v1', 1],
-      [2, 'v1', 1],
-    ]);
-
-    const prod = await lib.loadTemplate(store, store, 'welcome', 'production');
-    expect(prod.template.version).toBe(1);
-    expect(prod.used.map((u) => u.version)).toEqual([1, 2]);
+    expect(api.listComponentRefs(pinnedAll.design).map((u) => u.version)).toEqual(['v1', 'v1']);
 
     const det = await lib.detachComponentRow(store, design, a.id);
     expect(det.design.rows.find((r) => r.id === a.id)).toBeUndefined();

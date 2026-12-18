@@ -3,12 +3,17 @@
  * rendered HTML): alt text, links, colour contrast, image-to-text balance,
  * Gmail clipping, unknown merge tags.
  */
-import type { DataSchema } from '../data/types';
+import type { Rgba, FoundIssue } from "../types/internal";
+import type { NodeKind } from "../types/enums";
+import type { DataSchema } from "../types/data";
+import type { Block, EmailDesign, Row } from "../types/design";
+import type { CheckOptions, Issue, IssueFix } from "../types/quality";
+import type { Text } from "../types/text";
 import { GMAIL_CLIP_KB } from '../render/render';
-import type { Block, EmailDesign, Row } from '../schema/types';
 import { translationStatus } from '../api/translations';
 import { FILTER_NAMES, isFormatFilter, mergeTagRe, parseFilters } from '../data/filters';
-import { BLOCK_NAMES, english, text as tx, type Text } from '../text';
+import { BLOCK_NAMES, english, text as tx } from '../text';
+import { BlockType, Direction, IssueCode, IssueLevel, KnownFieldType, RepeaterLayout, SocialNetwork, LinkProblem } from "../types/enums";
 
 const validTimeZone = (tz: string) => {
   try {
@@ -35,65 +40,6 @@ const validUnit = (u: string) => {
     return false;
   }
 };
-
-export type IssueLevel = 'error' | 'warning' | 'info';
-
-export interface Issue {
-  level: IssueLevel;
-  code:
-    | 'image-alt'
-    | 'image-src'
-    | 'link-empty'
-    | 'link-invalid'
-    | 'contrast'
-    | 'image-ratio'
-    | 'size'
-    | 'preheader'
-    | 'merge-tag'
-    | 'heading-order'
-    | 'timer-end'
-    | 'empty-row'
-    | 'narrow-columns'
-    | 'link-text'
-    | 'lang'
-    | 'table-header'
-    | 'small-text'
-    | 'tap-target'
-    | 'translation';
-  message: string;
-  /** The message as a translatable template; the editor shows this in its own language. */
-  text?: Text;
-  /** A one-click fix the editor can offer, when there is an obvious one. */
-  fix?: IssueFix;
-  /** The row or block the issue is about, for click-to-select. */
-  nodeId?: string;
-  nodeKind?: 'row' | 'block' | 'body';
-}
-
-export interface IssueFix {
-  /** Button text, e.g. "Mark as decorative". */
-  label: string;
-  /** The button text as a translatable template. */
-  labelText?: Text;
-  /** Props to merge into the block (block issues). */
-  patch?: Record<string, unknown>;
-  /** Remove the row or block. */
-  remove?: boolean;
-}
-
-export interface CheckOptions {
-  /** Rendered HTML; enables the size check. */
-  html?: string;
-  /** Data schema; enables the unknown merge tag check. */
-  schema?: DataSchema | null;
-  /** Merge tag prefix for item fields. Default "item". */
-  tokenPrefix?: string;
-  /** Tags your send pipeline fills, e.g. ["unsubscribe_url"]. */
-  knownTags?: string[];
-  /** The language you render with (renderEmail's `lang`); counts as set for the language check. */
-  lang?: string;
-}
-
 /** Text smaller than this is hard to read on phones (iOS enlarges anything under 13px). */
 export const MIN_TEXT_PX = 14;
 /** Buttons shorter than this are hard to tap (Apple and Android guidance); under 24px fails WCAG 2.5.8. */
@@ -126,9 +72,7 @@ function tallerPadding(fontSize: number, innerPadding: string, target: number): 
 
 // ---- colour maths (WCAG 2.1) ----
 
-type RGBA = [number, number, number, number];
-
-function parseColorA(c: string | undefined | null): RGBA | null {
+function parseColorA(c: string | undefined | null): Rgba | null {
   const s = String(c ?? '').trim().toLowerCase();
   let m = /^#([0-9a-f]{3,4})$/.exec(s);
   if (m) {
@@ -209,12 +153,12 @@ export function editDistance(a: string, b: string): number {
 const stripTags = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
 const isToken = (u: string) => /^\{\{[^}]+\}\}$/.test(u.trim());
 
-function linkProblem(href: string): 'empty' | 'invalid' | null {
+function linkProblem(href: string): LinkProblem | null {
   const u = String(href ?? '').trim();
-  if (!u || u === '#' || u === 'https://' || u === 'http://') return 'empty';
+  if (!u || u === '#' || u === 'https://' || u === 'http://') return LinkProblem.Empty;
   if (/\{\{/.test(u)) return null;
   if (/^(https?:\/\/[^\s/$.?#].[^\s]*|mailto:[^\s@]+@[^\s@]+|tel:[+\d\s()-]+)$/i.test(u)) return null;
-  return 'invalid';
+  return LinkProblem.Invalid;
 }
 
 function blockLabel(b: Block): Text {
@@ -225,8 +169,7 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
   const issues: Issue[] = [];
   const body = design.body;
   const seen = new Set<string>();
-  type Found = Omit<Issue, 'message' | 'text' | 'fix'> & { text: Text; fix?: Omit<IssueFix, 'label' | 'labelText'> & { label: Text } };
-  const push = (f: Found) => {
+  const push = (f: FoundIssue) => {
     const { fix, ...rest } = f;
     const i: Issue = { ...rest, message: english(f.text), ...(fix ? { fix: { ...fix, label: english(fix.label), labelText: fix.label } } : {}) };
     // The same message on the same node once is enough.
@@ -238,15 +181,15 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
   let lastHeading = 0;
 
   if (body.lang?.trim() && !/^[a-zA-Z]{2,3}([-_][a-zA-Z0-9]{2,8})*$/.test(body.lang.trim()))
-    push({ level: 'warning', code: 'lang', text: tx('Language "{lang}" isn\'t a language code such as en, de or pt-BR, so the email will be marked as English.', { lang: body.lang }), nodeKind: 'body' });
+    push({ level: IssueLevel.Warning, code: IssueCode.Lang, text: tx('Language "{lang}" isn\'t a language code such as en, de or pt-BR, so the email will be marked as English.', { lang: body.lang }), nodeKind: 'body' });
   else if (!body.lang?.trim() && !opts.lang?.trim())
-    push({ level: 'info', code: 'lang', text: tx('No language set. Screen readers may read the email with the wrong voice and pronunciation.'), nodeKind: 'body', fix: { label: tx('Set to English'), patch: { lang: 'en' } } });
+    push({ level: IssueLevel.Info, code: IssueCode.Lang, text: tx('No language set. Screen readers may read the email with the wrong voice and pronunciation.'), nodeKind: 'body', fix: { label: tx('Set to English'), patch: { lang: 'en' } } });
   const base = (body.lang ?? opts.lang ?? '').trim().toLowerCase().split(/[-_]/)[0];
-  if (['ar', 'he', 'fa', 'ur', 'yi', 'ps', 'ckb', 'dv'].includes(base) && body.direction !== 'rtl')
-    push({ level: 'warning', code: 'lang', text: tx('This language is written right to left, but the email is set to left to right.'), nodeKind: 'body', fix: { label: tx('Switch to right to left'), patch: { direction: 'rtl' } } });
+  if (['ar', 'he', 'fa', 'ur', 'yi', 'ps', 'ckb', 'dv'].includes(base) && body.direction !== Direction.Rtl)
+    push({ level: IssueLevel.Warning, code: IssueCode.Lang, text: tx('This language is written right to left, but the email is set to left to right.'), nodeKind: 'body', fix: { label: tx('Switch to right to left'), patch: { direction: 'rtl' } } });
   if (body.fontSize && body.fontSize < MIN_TEXT_PX)
-    push({ level: body.fontSize < 12 ? 'warning' : 'info', code: 'small-text', text: tx('Default text size is {size}px; aim for at least {min}px so it reads well on phones.', { size: body.fontSize, min: MIN_TEXT_PX }), nodeKind: 'body', fix: { label: tx('Make it {size}px', { size: MIN_TEXT_PX }), patch: { fontSize: MIN_TEXT_PX } } });
-  if (!body.preheader?.trim()) push({ level: 'info', code: 'preheader', text: tx('No preheader. Inboxes will show the first words of the email instead.'), nodeKind: 'body' });
+    push({ level: body.fontSize < 12 ? IssueLevel.Warning : IssueLevel.Info, code: IssueCode.SmallText, text: tx('Default text size is {size}px; aim for at least {min}px so it reads well on phones.', { size: body.fontSize, min: MIN_TEXT_PX }), nodeKind: 'body', fix: { label: tx('Make it {size}px', { size: MIN_TEXT_PX }), patch: { fontSize: MIN_TEXT_PX } } });
+  if (!body.preheader?.trim()) push({ level: IssueLevel.Info, code: IssueCode.Preheader, text: tx('No preheader. Inboxes will show the first words of the email instead.'), nodeKind: 'body' });
 
   const known = new Set(opts.knownTags ?? []);
   const prefix = opts.tokenPrefix || 'item';
@@ -275,51 +218,51 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
     return best && (bestD === 0 || bestD <= Math.min(2, Math.floor(path.length / 4))) ? best : null;
   };
   /** Formats on a merge tag: known filter names, a real time zone and currency code. */
-  const checkFilters = (path: string, part: string, nodeId: string, kind: 'row' | 'block') => {
+  const checkFilters = (path: string, part: string, nodeId: string, kind: typeof NodeKind.Row | typeof NodeKind.Block) => {
     for (const f of parseFilters(part)) {
       if (!(FILTER_NAMES as readonly string[]).includes(f.name)) {
-        push({ level: 'warning', code: 'merge-tag', text: tx('{tag} uses an unknown format "{format}", so it is ignored. Formats: {formats}.', { tag: `{{${path}}}`, format: f.name, formats: FILTER_NAMES.join(', ') }), nodeId, nodeKind: kind });
+        push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: tx('{tag} uses an unknown format "{format}", so it is ignored. Formats: {formats}.', { tag: `{{${path}}}`, format: f.name, formats: FILTER_NAMES.join(', ') }), nodeId, nodeKind: kind });
         continue;
       }
       if (f.name === 'date' && f.args[1] && !validTimeZone(f.args[1]))
-        push({ level: 'warning', code: 'merge-tag', text: tx('{tag} names the time zone "{zone}", which doesn\'t exist. Use an IANA name such as "Europe/London".', { tag: `{{${path}}}`, zone: f.args[1] }), nodeId, nodeKind: kind });
+        push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: tx('{tag} names the time zone "{zone}", which doesn\'t exist. Use an IANA name such as "Europe/London".', { tag: `{{${path}}}`, zone: f.args[1] }), nodeId, nodeKind: kind });
       if ((f.name === 'currency' || f.name === 'accounting') && f.args[0] && !/^\d+$/.test(f.args[0]) && !validCurrency(f.args[0]))
-        push({ level: 'warning', code: 'merge-tag', text: tx('{tag} names the currency "{currency}", which isn\'t a currency code. Use a code such as "USD" or "EUR".', { tag: `{{${path}}}`, currency: f.args[0] }), nodeId, nodeKind: kind });
+        push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: tx('{tag} names the currency "{currency}", which isn\'t a currency code. Use a code such as "USD" or "EUR".', { tag: `{{${path}}}`, currency: f.args[0] }), nodeId, nodeKind: kind });
       if (f.name === 'unit' && (!f.args[0] || !validUnit(f.args[0])))
-        push({ level: 'warning', code: 'merge-tag', text: tx('{tag} needs a unit such as "kilometer", "kilogram" or "hour".', { tag: `{{${path}}}` }), nodeId, nodeKind: kind });
+        push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: tx('{tag} needs a unit such as "kilometer", "kilogram" or "hour".', { tag: `{{${path}}}` }), nodeId, nodeKind: kind });
       if (opts.schema && isFormatFilter(f)) {
         const key = path.split('.').slice(1).join('.');
         const type = opts.schema.fields.find((x) => x.id === key)?.type ?? opts.schema.childFields?.find((x) => x.id === key)?.type;
-        const dateish = type === 'date' || type === 'datetime' || type === 'date_range' || type === 'audit';
-        const numberish = type === 'number' || type === 'rating' || type === 'progress' || type === 'formula';
-        if (type && f.name === 'date' && !dateish && type !== 'text' && type !== 'formula')
-          push({ level: 'warning', code: 'merge-tag', text: tx('{tag} has a date format, but the field isn\'t a date, so it shows as it is.', { tag: `{{${path}}}` }), nodeId, nodeKind: kind });
-        if (type && f.name !== 'date' && !numberish && type !== 'text')
-          push({ level: 'warning', code: 'merge-tag', text: tx('{tag} has a number format, but the field isn\'t a number, so it shows as it is.', { tag: `{{${path}}}` }), nodeId, nodeKind: kind });
+        const dateish = type === KnownFieldType.Date || type === KnownFieldType.Datetime || type === KnownFieldType.DateRange || type === KnownFieldType.Audit;
+        const numberish = type === KnownFieldType.Number || type === KnownFieldType.Rating || type === KnownFieldType.Progress || type === 'formula';
+        if (type && f.name === 'date' && !dateish && type !== KnownFieldType.Text && type !== 'formula')
+          push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: tx('{tag} has a date format, but the field isn\'t a date, so it shows as it is.', { tag: `{{${path}}}` }), nodeId, nodeKind: kind });
+        if (type && f.name !== 'date' && !numberish && type !== KnownFieldType.Text)
+          push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: tx('{tag} has a number format, but the field isn\'t a number, so it shows as it is.', { tag: `{{${path}}}` }), nodeId, nodeKind: kind });
       }
     }
   };
 
   /** Merge tag checks on some props of a node; fixes rewrite the prop they were found in. */
-  const checkTags = (props: Record<string, string | undefined>, nested: boolean, nodeId: string, kind: 'row' | 'block') => {
+  const checkTags = (props: Record<string, string | undefined>, nested: boolean, nodeId: string, kind: typeof NodeKind.Row | typeof NodeKind.Block) => {
     for (const [prop, raw] of Object.entries(props)) {
       const text = String(raw ?? '');
       if (!text.includes('{')) continue;
       const fixWith = (from: string, to: string) => (kind === 'block' && prop !== '_path' ? { label: tx('Use {tag}', { tag: to }), patch: { [prop]: text.split(from).join(to) } } : undefined);
       // Broken braces: these show up in the email as written.
       const plain = text.replace(/<[^>]+>/g, ' ');
-      if (/\{\{(?![^{}]*\}\})/.test(plain)) push({ level: 'warning', code: 'merge-tag', text: tx('A merge tag opens with {{ but never closes with }}, so it will show as written.'), nodeId, nodeKind: kind });
-      for (const m of plain.matchAll(/(?<!\{)\{(?!\{)\s*([a-zA-Z_][\w.\-]*)\s*\}\}/g)) push({ level: 'warning', code: 'merge-tag', text: tx('"{tag}" is missing a {{ at the start, so it will show as written.', { tag: m[0] }), nodeId, nodeKind: kind, fix: fixWith(m[0], `{{${m[1]}}}`) });
-      for (const m of plain.matchAll(/\{\{\s*([a-zA-Z_][\w.\-]*)\s*\}(?!\})/g)) push({ level: 'warning', code: 'merge-tag', text: tx('"{tag}" is missing a }} at the end, so it will show as written.', { tag: m[0] }), nodeId, nodeKind: kind, fix: fixWith(m[0], `{{${m[1]}}}`) });
+      if (/\{\{(?![^{}]*\}\})/.test(plain)) push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: tx('A merge tag opens with {{ but never closes with }}, so it will show as written.'), nodeId, nodeKind: kind });
+      for (const m of plain.matchAll(/(?<!\{)\{(?!\{)\s*([a-zA-Z_][\w.\-]*)\s*\}\}/g)) push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: tx('"{tag}" is missing a {{ at the start, so it will show as written.', { tag: m[0] }), nodeId, nodeKind: kind, fix: fixWith(m[0], `{{${m[1]}}}`) });
+      for (const m of plain.matchAll(/\{\{\s*([a-zA-Z_][\w.\-]*)\s*\}(?!\})/g)) push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: tx('"{tag}" is missing a }} at the end, so it will show as written.', { tag: m[0] }), nodeId, nodeKind: kind, fix: fixWith(m[0], `{{${m[1]}}}`) });
       for (const m of plain.matchAll(/\{\{([^{}]*)\}\}/g)) {
         const whole = m[1].trim();
         const bar = whole.indexOf('|');
         const inner = (bar >= 0 ? whole.slice(0, bar) : whole).trim();
         if (bar >= 0 && /^[a-zA-Z_][\w.\-]*$/.test(inner)) checkFilters(inner, whole.slice(bar).replace(/&quot;/g, '"').replace(/&#39;/g, "'"), nodeId, kind);
-        if (!whole) push({ level: 'warning', code: 'merge-tag', text: tx('An empty merge tag {{ }} will show as written.'), nodeId, nodeKind: kind });
+        if (!whole) push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: tx('An empty merge tag {{ }} will show as written.'), nodeId, nodeKind: kind });
         else if (!/^[a-zA-Z_][\w.\-]*$/.test(inner) && !/^[#/^>!]/.test(inner) && !/^(else|this)\b/.test(inner))
-          push({ level: 'warning', code: 'merge-tag', text: /\s/.test(inner) ? tx('Merge tag {tag} has a space, which a tag can\'t hold, so it won\'t be filled.', { tag: `{{${inner}}}` }) : tx('Merge tag {tag} has characters a tag can\'t hold, so it won\'t be filled.', { tag: `{{${inner}}}` }), nodeId, nodeKind: kind });
-        else if (/\.\.|\.$/.test(inner)) push({ level: 'warning', code: 'merge-tag', text: tx('Merge tag {tag} has an empty part, so it won\'t be filled.', { tag: `{{${inner}}}` }), nodeId, nodeKind: kind });
+          push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: /\s/.test(inner) ? tx('Merge tag {tag} has a space, which a tag can\'t hold, so it won\'t be filled.', { tag: `{{${inner}}}` }) : tx('Merge tag {tag} has characters a tag can\'t hold, so it won\'t be filled.', { tag: `{{${inner}}}` }), nodeId, nodeKind: kind });
+        else if (/\.\.|\.$/.test(inner)) push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: tx('Merge tag {tag} has an empty part, so it won\'t be filled.', { tag: `{{${inner}}}` }), nodeId, nodeKind: kind });
       }
       for (const m of text.matchAll(mergeTagRe())) {
         const path = m[1];
@@ -332,11 +275,11 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
         // Tags are case-sensitive: {{Item.Name}} is not {{item.name}}.
         if (ns !== prefix && ns.toLowerCase() === prefix.toLowerCase()) {
           const to = `${prefix}.${key}`;
-          push({ level: 'warning', code: 'merge-tag', text: tx('Merge tags are case-sensitive: {tag} won\'t be filled. Did you mean {suggestion}?', { tag: `{{${path}}}`, suggestion: `{{${to}}}` }), nodeId, nodeKind: kind, fix: fixWith(m[0], tagOf(to)) });
+          push({ level: IssueLevel.Warning, code: IssueCode.MergeTag, text: tx('Merge tags are case-sensitive: {tag} won\'t be filled. Did you mean {suggestion}?', { tag: `{{${path}}}`, suggestion: `{{${to}}}` }), nodeId, nodeKind: kind, fix: fixWith(m[0], tagOf(to)) });
           continue;
         }
         if (!opts.schema) {
-          if (!path.includes('.')) push({ level: 'info', code: 'merge-tag', text: tx('{tag} has no namespace such as {prefix}. Make sure your send pipeline fills it, or add it to the known tags.', { tag: `{{${path}}}`, prefix }), nodeId, nodeKind: kind });
+          if (!path.includes('.')) push({ level: IssueLevel.Info, code: IssueCode.MergeTag, text: tx('{tag} has no namespace such as {prefix}. Make sure your send pipeline fills it, or add it to the known tags.', { tag: `{{${path}}}`, prefix }), nodeId, nodeKind: kind });
           continue;
         }
         let ok = true;
@@ -346,14 +289,14 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
         else if (globals.has(ns)) ok = !globalKeys.length || globalKeys.includes(path) || !(opts.schema?.globals ?? []).find((g) => g.namespace === ns)?.keys.length;
         else {
           const s = suggest(path, nested);
-          push({ level: s ? 'warning' : 'info', code: 'merge-tag', text: s ? tx('Merge tag {tag} isn\'t one of the data\'s tags. Did you mean {suggestion}?', { tag: `{{${path}}}`, suggestion: `{{${s}}}` }) : tx('Merge tag {tag} isn\'t one of the editor\'s tags; make sure your send pipeline fills it.', { tag: `{{${path}}}` }), nodeId, nodeKind: kind, ...(s ? { fix: fixWith(m[0], tagOf(s)) } : {}) });
+          push({ level: s ? IssueLevel.Warning : IssueLevel.Info, code: IssueCode.MergeTag, text: s ? tx('Merge tag {tag} isn\'t one of the data\'s tags. Did you mean {suggestion}?', { tag: `{{${path}}}`, suggestion: `{{${s}}}` }) : tx('Merge tag {tag} isn\'t one of the editor\'s tags; make sure your send pipeline fills it.', { tag: `{{${path}}}` }), nodeId, nodeKind: kind, ...(s ? { fix: fixWith(m[0], tagOf(s)) } : {}) });
           continue;
         }
         if (ok) continue;
         const s = !path.includes('.') && fieldIds.has(path) ? `${prefix}.${path}` : suggest(path, nested);
         push({
-          level: 'warning',
-          code: 'merge-tag',
+          level: IssueLevel.Warning,
+          code: IssueCode.MergeTag,
           text: !path.includes('.')
             ? s ? tx('Merge tag {tag} doesn\'t match a tag, so it will be empty. Did you mean {suggestion}?', { tag: `{{${path}}}`, suggestion: `{{${s}}}` }) : tx('Merge tag {tag} doesn\'t match a tag, so it will be empty.', { tag: `{{${path}}}` })
             : s ? tx('Merge tag {tag} doesn\'t match a field, so it will be empty. Did you mean {suggestion}?', { tag: `{{${path}}}`, suggestion: `{{${s}}}` }) : tx('Merge tag {tag} doesn\'t match a field, so it will be empty.', { tag: `{{${path}}}` }),
@@ -368,19 +311,19 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
   const contrast = (fg: string, bg: string, size: number, weight: number, what: Text, nodeId: string) => {
     const r = contrastRatio(blend(fg, bg), bg);
     const need = isLargeText(size, weight) ? 3 : 4.5;
-    if (r !== null && r < need) push({ level: 'warning', code: 'contrast', text: tx('{what} contrast is {ratio}:1 against its background; aim for at least {need}:1.', { what, ratio: r, need }), nodeId, nodeKind: 'block' });
+    if (r !== null && r < need) push({ level: IssueLevel.Warning, code: IssueCode.Contrast, text: tx('{what} contrast is {ratio}:1 against its background; aim for at least {need}:1.', { what, ratio: r, need }), nodeId, nodeKind: 'block' });
   };
   /** Only text the block sizes itself; text that inherits the body size is covered by the body check. */
   const small = (size: number | undefined, what: Text, nodeId: string) => {
     if (!size || size >= MIN_TEXT_PX) return;
-    push({ level: size < 12 ? 'warning' : 'info', code: 'small-text', text: tx('{what} is {size}px; aim for at least {min}px so it reads well on phones.', { what, size, min: MIN_TEXT_PX }), nodeId, nodeKind: 'block', fix: { label: tx('Make it {size}px', { size: MIN_TEXT_PX }), patch: { fontSize: MIN_TEXT_PX } } });
+    push({ level: size < 12 ? IssueLevel.Warning : IssueLevel.Info, code: IssueCode.SmallText, text: tx('{what} is {size}px; aim for at least {min}px so it reads well on phones.', { what, size, min: MIN_TEXT_PX }), nodeId, nodeKind: 'block', fix: { label: tx('Make it {size}px', { size: MIN_TEXT_PX }), patch: { fontSize: MIN_TEXT_PX } } });
   };
   // Inline colours inside rich text (spans the author coloured), and links.
   const inlineColors = (html: string) => [...String(html ?? '').matchAll(/(?<![-\w])color:\s*(#[0-9a-f]{3,8}|rgba?\([^)]*\))/gi)].map((m) => m[1]);
   const vagueLinks = (html: string, nodeId: string) => {
     for (const m of String(html ?? '').matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)) {
       const text = stripTags(m[1]);
-      if (VAGUE_LINK.test(text)) push({ level: 'info', code: 'link-text', text: tx('Link text "{text}" doesn\'t say where it goes; screen reader users often list links on their own.', { text }), nodeId, nodeKind: 'block' });
+      if (VAGUE_LINK.test(text)) push({ level: IssueLevel.Info, code: IssueCode.LinkText, text: tx('Link text "{text}" doesn\'t say where it goes; screen reader users often list links on their own.', { text }), nodeId, nodeKind: 'block' });
     }
   };
 
@@ -393,45 +336,45 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
     if (row.props.stackOnMobile === false && row.columns.length >= 3) {
       const sum = row.cells.reduce((a, b) => a + b, 0) || 1;
       const narrowest = Math.round((Math.min(...row.cells) / sum) * (320 - 16) - 20);
-      if (narrowest < 80) push({ level: 'warning', code: 'narrow-columns', text: tx('This row keeps {n} columns side by side on phones, so the narrowest is about {px}px wide on a small phone. Let the columns stack, or use fewer of them.', { n: row.columns.length, px: Math.max(0, narrowest) }), nodeId: row.id, nodeKind: 'row' });
+      if (narrowest < 80) push({ level: IssueLevel.Warning, code: IssueCode.NarrowColumns, text: tx('This row keeps {n} columns side by side on phones, so the narrowest is about {px}px wide on a small phone. Let the columns stack, or use fewer of them.', { n: row.columns.length, px: Math.max(0, narrowest) }), nodeId: row.id, nodeKind: 'row' });
     }
-    if (!blocks.length) push({ level: 'info', code: 'empty-row', text: tx('Empty row: it adds space but no content.'), nodeId: row.id, nodeKind: 'row', fix: { label: tx('Remove row'), remove: true } });
+    if (!blocks.length) push({ level: IssueLevel.Info, code: IssueCode.EmptyRow, text: tx('Empty row: it adds space but no content.'), nodeId: row.id, nodeKind: 'row', fix: { label: tx('Remove row'), remove: true } });
     row.columns.forEach((col) =>
       col.blocks.forEach((b) => {
         const bg = bgOf(row, col.props.backgroundColor, (b.props as { backgroundColor?: string }).backgroundColor ?? '');
         const id = b.id;
         switch (b.type) {
-          case 'image': {
+          case BlockType.Image: {
             images++;
-            if (!b.props.src) push({ level: 'error', code: 'image-src', text: tx('Image has no source.'), nodeId: id, nodeKind: 'block' });
-            if (!b.props.decorative && !b.props.alt.trim()) push({ level: 'warning', code: 'image-alt', text: tx('Image has no alt text. Screen readers, and readers with images off, get nothing. If it is decorative, mark it so.'), nodeId: id, nodeKind: 'block', fix: { label: tx('Mark as decorative'), patch: { decorative: true } } });
-            else if (!b.props.decorative && /\.(png|jpe?g|gif|webp|svg)$/i.test(b.props.alt.trim())) push({ level: 'warning', code: 'image-alt', text: tx('Alt text "{alt}" looks like a file name; describe the image instead.', { alt: b.props.alt }), nodeId: id, nodeKind: 'block' });
+            if (!b.props.src) push({ level: IssueLevel.Error, code: IssueCode.ImageSrc, text: tx('Image has no source.'), nodeId: id, nodeKind: 'block' });
+            if (!b.props.decorative && !b.props.alt.trim()) push({ level: IssueLevel.Warning, code: IssueCode.ImageAlt, text: tx('Image has no alt text. Screen readers, and readers with images off, get nothing. If it is decorative, mark it so.'), nodeId: id, nodeKind: 'block', fix: { label: tx('Mark as decorative'), patch: { decorative: true } } });
+            else if (!b.props.decorative && /\.(png|jpe?g|gif|webp|svg)$/i.test(b.props.alt.trim())) push({ level: IssueLevel.Warning, code: IssueCode.ImageAlt, text: tx('Alt text "{alt}" looks like a file name; describe the image instead.', { alt: b.props.alt }), nodeId: id, nodeKind: 'block' });
             if (b.props.href) {
               const p = linkProblem(b.props.href);
-              if (p === 'invalid') push({ level: 'error', code: 'link-invalid', text: tx('Image link "{href}" is not a valid URL.', { href: b.props.href }), nodeId: id, nodeKind: 'block' });
+              if (p === LinkProblem.Invalid) push({ level: IssueLevel.Error, code: IssueCode.LinkInvalid, text: tx('Image link "{href}" is not a valid URL.', { href: b.props.href }), nodeId: id, nodeKind: 'block' });
             }
             checkTags({ src: b.props.src, href: b.props.href, alt: b.props.alt }, nested, id, 'block');
             break;
           }
-          case 'video':
+          case BlockType.Video:
             images++;
-            if (!b.props.url) push({ level: 'error', code: 'link-empty', text: tx('Video has no URL.'), nodeId: id, nodeKind: 'block' });
+            if (!b.props.url) push({ level: IssueLevel.Error, code: IssueCode.LinkEmpty, text: tx('Video has no URL.'), nodeId: id, nodeKind: 'block' });
             break;
-          case 'button': {
+          case BlockType.Button: {
             textChars += b.props.text.length;
             const p = linkProblem(b.props.href);
-            if (p) push({ level: 'error', code: p === 'empty' ? 'link-empty' : 'link-invalid', text: p === 'empty' ? tx('Button "{text}" has no link.', { text: b.props.text }) : tx('Button link "{href}" is not a valid URL.', { href: b.props.href }), nodeId: id, nodeKind: 'block' });
+            if (p) push({ level: IssueLevel.Error, code: p === LinkProblem.Empty ? IssueCode.LinkEmpty : IssueCode.LinkInvalid, text: p === LinkProblem.Empty ? tx('Button "{text}" has no link.', { text: b.props.text }) : tx('Button link "{href}" is not a valid URL.', { href: b.props.href }), nodeId: id, nodeKind: 'block' });
             contrast(b.props.textColor, blend(b.props.buttonColor, bg), b.props.fontSize, b.props.fontWeight, tx('Button text'), id);
-            if (VAGUE_LINK.test(b.props.text.trim())) push({ level: 'info', code: 'link-text', text: tx('Button text "{text}" doesn\'t say what happens; try something like "View your quote".', { text: b.props.text }), nodeId: id, nodeKind: 'block' });
+            if (VAGUE_LINK.test(b.props.text.trim())) push({ level: IssueLevel.Info, code: IssueCode.LinkText, text: tx('Button text "{text}" doesn\'t say what happens; try something like "View your quote".', { text: b.props.text }), nodeId: id, nodeKind: 'block' });
             small(b.props.fontSize, tx('Button text'), id);
             const h = buttonHeight(b.props.fontSize, b.props.innerPadding);
             if (h < MIN_TAP_PX)
-              push({ level: h < 24 ? 'warning' : 'info', code: 'tap-target', text: tx('Button is about {h}px tall; aim for at least {min}px so it\'s easy to tap.', { h, min: MIN_TAP_PX }), nodeId: id, nodeKind: 'block', fix: { label: tx('Make it {h}px tall', { h: MIN_TAP_PX }), patch: { innerPadding: tallerPadding(b.props.fontSize, b.props.innerPadding, MIN_TAP_PX) } } });
+              push({ level: h < 24 ? IssueLevel.Warning : IssueLevel.Info, code: IssueCode.TapTarget, text: tx('Button is about {h}px tall; aim for at least {min}px so it\'s easy to tap.', { h, min: MIN_TAP_PX }), nodeId: id, nodeKind: 'block', fix: { label: tx('Make it {h}px tall', { h: MIN_TAP_PX }), patch: { innerPadding: tallerPadding(b.props.fontSize, b.props.innerPadding, MIN_TAP_PX) } } });
             checkTags({ text: b.props.text, href: b.props.href }, nested, id, 'block');
             break;
           }
-          case 'text':
-          case 'heading': {
+          case BlockType.Text:
+          case BlockType.Heading: {
             const t = stripTags(b.props.html);
             textChars += t.length;
             const color = b.props.color || body.textColor;
@@ -444,57 +387,57 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
             vagueLinks(b.props.html, id);
             for (const m of b.props.html.matchAll(/href="([^"]*)"/g)) {
               const p = linkProblem(m[1]);
-              if (p) push({ level: 'error', code: p === 'empty' ? 'link-empty' : 'link-invalid', text: p === 'empty' ? tx('A link in this text has no address.') : tx('Link "{href}" is not a valid URL.', { href: m[1] }), nodeId: id, nodeKind: 'block' });
+              if (p) push({ level: IssueLevel.Error, code: p === LinkProblem.Empty ? IssueCode.LinkEmpty : IssueCode.LinkInvalid, text: p === LinkProblem.Empty ? tx('A link in this text has no address.') : tx('Link "{href}" is not a valid URL.', { href: m[1] }), nodeId: id, nodeKind: 'block' });
             }
             if (b.type === 'heading') {
-              if (lastHeading && b.props.level > lastHeading + 1) push({ level: 'info', code: 'heading-order', text: tx('Heading jumps from H{from} to H{to}.', { from: lastHeading, to: b.props.level }), nodeId: id, nodeKind: 'block', fix: { label: tx('Make it H{level}', { level: lastHeading + 1 }), patch: { level: lastHeading + 1 } } });
+              if (lastHeading && b.props.level > lastHeading + 1) push({ level: IssueLevel.Info, code: IssueCode.HeadingOrder, text: tx('Heading jumps from H{from} to H{to}.', { from: lastHeading, to: b.props.level }), nodeId: id, nodeKind: 'block', fix: { label: tx('Make it H{level}', { level: lastHeading + 1 }), patch: { level: lastHeading + 1 } } });
               lastHeading = b.props.level;
             }
             checkTags({ html: b.props.html }, nested, id, 'block');
             break;
           }
-          case 'menu':
+          case BlockType.Menu:
             contrast(b.props.color || body.textColor, bg, b.props.fontSize, 400, tx('Menu text'), id);
             small(b.props.fontSize, tx('Menu text'), id);
             b.props.items.forEach((it) => {
               textChars += it.text.length;
               const p = linkProblem(it.href);
-              if (p) push({ level: 'error', code: p === 'empty' ? 'link-empty' : 'link-invalid', text: p === 'empty' ? tx('Menu item "{text}" has no link.', { text: it.text }) : tx('Menu item "{text}" has an invalid link.', { text: it.text }), nodeId: id, nodeKind: 'block' });
+              if (p) push({ level: IssueLevel.Error, code: p === LinkProblem.Empty ? IssueCode.LinkEmpty : IssueCode.LinkInvalid, text: p === LinkProblem.Empty ? tx('Menu item "{text}" has no link.', { text: it.text }) : tx('Menu item "{text}" has an invalid link.', { text: it.text }), nodeId: id, nodeKind: 'block' });
             });
             break;
-          case 'social':
+          case BlockType.Social:
             b.props.icons.forEach((ic) => {
-              if (ic.network === 'email') return;
+              if (ic.network === SocialNetwork.Email) return;
               const p = linkProblem(ic.href);
               const bare = /^https?:\/\/[^/]+\/?$/.test(ic.href.trim());
-              if (p || bare) push({ level: p === 'invalid' ? 'error' : 'warning', code: p === 'invalid' ? 'link-invalid' : 'link-empty', text: ic.href ? tx('The {network} icon links to {href}, not a profile.', { network: ic.network, href: ic.href }) : tx('The {network} icon has no link.', { network: ic.network }), nodeId: id, nodeKind: 'block' });
+              if (p || bare) push({ level: p === LinkProblem.Invalid ? IssueLevel.Error : IssueLevel.Warning, code: p === LinkProblem.Invalid ? IssueCode.LinkInvalid : IssueCode.LinkEmpty, text: ic.href ? tx('The {network} icon links to {href}, not a profile.', { network: ic.network, href: ic.href }) : tx('The {network} icon has no link.', { network: ic.network }), nodeId: id, nodeKind: 'block' });
             });
             break;
-          case 'table':
+          case BlockType.Table:
             contrast(b.props.color || body.textColor, bg, b.props.fontSize, 400, tx('Table text'), id);
             if (b.props.showHeader) contrast(b.props.headerColor || b.props.color || body.textColor, blend(b.props.headerBackground || bg, bg), b.props.fontSize, b.props.headerFontWeight, tx('Table header'), id);
             if (b.props.stripe && b.props.stripeColor) contrast(b.props.color || body.textColor, blend(b.props.stripeColor, bg), b.props.fontSize, 400, tx('Striped table rows'), id);
             b.props.rows.flat().forEach((cell) => vagueLinks(cell, id));
             small(b.props.fontSize, tx('Table text'), id);
             if (!b.props.showHeader && b.props.rows.length > 1 && (b.props.rows[0]?.length ?? 0) > 1)
-              push({ level: 'info', code: 'table-header', text: tx("Table has no header row, so screen readers can't say what each column holds."), nodeId: id, nodeKind: 'block', fix: { label: tx('Show header row'), patch: { showHeader: true } } });
+              push({ level: IssueLevel.Info, code: IssueCode.TableHeader, text: tx("Table has no header row, so screen readers can't say what each column holds."), nodeId: id, nodeKind: 'block', fix: { label: tx('Show header row'), patch: { showHeader: true } } });
             else if (b.props.showHeader && b.props.headers.some((h) => !stripTags(h)))
-              push({ level: 'info', code: 'table-header', text: tx('Some table header cells are empty; give every column a name.'), nodeId: id, nodeKind: 'block' });
+              push({ level: IssueLevel.Info, code: IssueCode.TableHeader, text: tx('Some table header cells are empty; give every column a name.'), nodeId: id, nodeKind: 'block' });
             textChars += 80;
             break;
-          case 'field':
-          case 'repeater':
+          case BlockType.Field:
+          case BlockType.Repeater:
             textChars += 80;
             if (b.type === 'field') checkTags({ _path: `{{${b.props.path.includes('.') ? b.props.path : `${prefix}.${b.props.path}`}}}` }, nested, id, 'block');
-            if (b.type === 'repeater' && b.props.layout !== 'list') {
+            if (b.type === 'repeater' && b.props.layout !== RepeaterLayout.List) {
               const onPhones = b.props.columns.filter((c) => !c.hideOnMobile).length;
-              if (onPhones >= 5) push({ level: 'warning', code: 'narrow-columns', text: tx('This table shows {n} columns on phones, which is more than fit on a small phone. Hide the less important ones on mobile.', { n: onPhones }), nodeId: id, nodeKind: 'block' });
+              if (onPhones >= 5) push({ level: IssueLevel.Warning, code: IssueCode.NarrowColumns, text: tx('This table shows {n} columns on phones, which is more than fit on a small phone. Hide the less important ones on mobile.', { n: onPhones }), nodeId: id, nodeKind: 'block' });
             }
             break;
-          case 'timer':
-            if (!b.props.endAt) push({ level: 'error', code: 'timer-end', text: tx('Countdown timer has no end time.'), nodeId: id, nodeKind: 'block' });
+          case BlockType.Timer:
+            if (!b.props.endAt) push({ level: IssueLevel.Error, code: IssueCode.TimerEnd, text: tx('Countdown timer has no end time.'), nodeId: id, nodeKind: 'block' });
             break;
-          case 'html':
+          case BlockType.Html:
             textChars += stripTags(b.props.html).length;
             images += (b.props.html.match(/<img\b/gi) ?? []).length;
             break;
@@ -504,21 +447,21 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
   });
 
   if (images > 0 && textChars / images < 120) {
-    push({ level: 'warning', code: 'image-ratio', text: images > 1 ? tx('{n} images and little text ({chars} characters). Image-heavy emails are more likely to land in spam; aim for at least 60% text.', { n: images, chars: textChars }) : tx('1 image and little text ({chars} characters). Image-heavy emails are more likely to land in spam; aim for at least 60% text.', { chars: textChars }), nodeKind: 'body' });
+    push({ level: IssueLevel.Warning, code: IssueCode.ImageRatio, text: images > 1 ? tx('{n} images and little text ({chars} characters). Image-heavy emails are more likely to land in spam; aim for at least 60% text.', { n: images, chars: textChars }) : tx('1 image and little text ({chars} characters). Image-heavy emails are more likely to land in spam; aim for at least 60% text.', { chars: textChars }), nodeKind: 'body' });
   }
 
   if (opts.html) {
     const kb = Math.round((new TextEncoder().encode(opts.html).length / 1024) * 10) / 10;
-    if (kb > GMAIL_CLIP_KB) push({ level: 'error', code: 'size', text: tx('The email is {kb} KB. Gmail cuts off anything over {max} KB and hides the rest behind a link.', { kb, max: GMAIL_CLIP_KB }), nodeKind: 'body' });
-    else if (kb > GMAIL_CLIP_KB * 0.8) push({ level: 'warning', code: 'size', text: tx('The email is {kb} KB, close to Gmail\'s {max} KB cutoff.', { kb, max: GMAIL_CLIP_KB }), nodeKind: 'body' });
+    if (kb > GMAIL_CLIP_KB) push({ level: IssueLevel.Error, code: IssueCode.Size, text: tx('The email is {kb} KB. Gmail cuts off anything over {max} KB and hides the rest behind a link.', { kb, max: GMAIL_CLIP_KB }), nodeKind: 'body' });
+    else if (kb > GMAIL_CLIP_KB * 0.8) push({ level: IssueLevel.Warning, code: IssueCode.Size, text: tx('The email is {kb} KB, close to Gmail\'s {max} KB cutoff.', { kb, max: GMAIL_CLIP_KB }), nodeKind: 'body' });
   }
 
   // Language versions: untranslated or outdated fields, and translations that lost a merge tag.
   for (const [code, v] of Object.entries(design.translations ?? {})) {
     const name = v.name || code;
     const st = translationStatus(design, code);
-    if (st.missing) push({ level: 'warning', code: 'translation', text: tx('{language}: {missing} of {total} fields not translated yet. Readers see the main language there.', { language: name, missing: st.missing, total: st.total }), nodeKind: 'body' });
-    if (st.outdated) push({ level: 'warning', code: 'translation', text: st.outdated > 1 ? tx('{language}: {n} translations out of date. The main text changed since.', { language: name, n: st.outdated }) : tx('{language}: 1 translation out of date. The main text changed since.', { language: name }), nodeKind: 'body' });
+    if (st.missing) push({ level: IssueLevel.Warning, code: IssueCode.Translation, text: tx('{language}: {missing} of {total} fields not translated yet. Readers see the main language there.', { language: name, missing: st.missing, total: st.total }), nodeKind: 'body' });
+    if (st.outdated) push({ level: IssueLevel.Warning, code: IssueCode.Translation, text: st.outdated > 1 ? tx('{language}: {n} translations out of date. The main text changed since.', { language: name, n: st.outdated }) : tx('{language}: 1 translation out of date. The main text changed since.', { language: name }), nodeKind: 'body' });
     const tagsOf = (x: unknown) => new Set([...JSON.stringify(x ?? '').matchAll(/\{\{\s*([\w.\-]+)\s*(?:\|[^{}]*)?\}\}/g)].map((m) => m[1]));
     for (const f of st.fields) {
       if (f.text === undefined) continue;
@@ -527,7 +470,7 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
       if (lost.length) {
         const dot = f.key.lastIndexOf('.');
         const nodeId = f.key.startsWith('email.') ? undefined : f.key.slice(0, dot);
-        push({ level: 'warning', code: 'translation', text: tx('{language} version of {where} is missing {tags}.', { language: name, where: f.whereText ?? f.where, tags: lost.map((x) => `{{${x}}}`).join(', ') }), ...(nodeId ? { nodeId, nodeKind: 'block' as const } : { nodeKind: 'body' as const }) });
+        push({ level: IssueLevel.Warning, code: IssueCode.Translation, text: tx('{language} version of {where} is missing {tags}.', { language: name, where: f.whereText ?? f.where, tags: lost.map((x) => `{{${x}}}`).join(', ') }), ...(nodeId ? { nodeId, nodeKind: 'block' as const } : { nodeKind: 'body' as const }) });
       }
     }
   }

@@ -12,7 +12,6 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "types": ["node", "vitest/globals"],
-    "baseUrl": ".",
     "paths": {
       "@mailblock/core": ["../src/index.ts"],
       "@mailblock/core/*": ["../src/*"]

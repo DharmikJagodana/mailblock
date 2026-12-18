@@ -1,7 +1,7 @@
+import type { EmailDesign } from "../../src/types/design";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_STARTERS } from '../../src/editor';
 import { renderEmailInBrowser } from '../../src/render/browser';
-import type { EmailDesign } from '../../src/schema/types';
 import type { LocalDb } from './db';
 import { seed, starterDesign, stressStarter } from './seed';
 import { download, relativeTime, RENDERERS, sampleData, slug } from './shared';
