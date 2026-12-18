@@ -820,8 +820,8 @@ export function blockPreviewHtml(block: Block, design: EmailDesign, data?: Rende
     return css.join(';');
   };
   return out
-    .replace(/<mj-text([^>]*)>/g, (_m, a: string) => `<div style="${styleOf(a)}">`)
+    .replace(/<mj-text([^<>]*)>/g, (_m, a: string) => `<div style="${styleOf(a)}">`)
     .replace(/<\/mj-text>/g, '</div>')
-    .replace(/<mj-table([^>]*)>/g, (_m, a: string) => `<div style="${styleOf(a)}"><table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">`)
+    .replace(/<mj-table([^<>]*)>/g, (_m, a: string) => `<div style="${styleOf(a)}"><table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">`)
     .replace(/<\/mj-table>/g, '</table></div>');
 }

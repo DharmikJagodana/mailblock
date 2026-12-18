@@ -1,7 +1,7 @@
 import type { Block, BodyProps, EmailDesign, RepeatSpec, Row, RowGroup } from "../types/design";
 import type { PathOption } from '../types/internal';
 import React from 'react';
-import { canLeaveGroup, findBlock, findColumn, findRow, removeGroup, repeatOf, setRepeatMode, setRowCells, setRowGroup, ungroup, updateBlock, updateBlockProps, updateBody, updateColumn, updateGroup, updateRow } from '../schema/ops';
+import { canLeaveGroup, findBlock, findColumn, findRow, removeGroup, repeatOf, setRepeatMode, setRowCells, setRowGroup, ungroup, updateBlock, updateBlockProps, updateBody, setSubject, updateColumn, updateGroup, updateRow } from '../schema/ops';
 import { defaultProps, ROW_LAYOUTS } from '../schema/defaults';
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
@@ -17,7 +17,7 @@ import { componentFromRows, linkRows, setComponentOverrides, setComponentVersion
 import { detachComponentRow } from '../library/manage';
 import { useComponents } from './hooks';
 import { ColoursSection, StyleSection } from './ThemeControls';
-import { BlockType, BorderStyle, CustomFieldKind, Device, Direction, EditorIcon, LabelPosition, ListStyle, NodeKind, Orientation, RepeatMode, RepeaterLayout, SocialNetwork, SocialShape, VAlign, DeviceChoice } from '../types/enums';
+import { BlockType, BorderStyle, CustomFieldKind, Device, Direction, EditorErrorSource, EditorIcon, LabelPosition, ListStyle, NodeKind, Orientation, RepeatMode, RepeaterLayout, SocialNetwork, SocialShape, VAlign, DeviceChoice } from '../types/enums';
 
 export function Inspector() {
   const t = useT();
@@ -101,6 +101,14 @@ export function Inspector() {
       </div>
     </aside>
   );
+}
+
+/** The path inside a value that is one merge tag ("{{ item.close_date }}" → "item.close_date"), or "". Scans, no regex, so long input stays fast. */
+function tagPath(value: string | undefined): string {
+  const v = (value ?? '').trim();
+  if (!v.startsWith('{{') || !v.endsWith('}}')) return '';
+  const inner = v.slice(2, -2).trim();
+  return inner && !inner.includes('{') && !inner.includes('}') ? inner : '';
 }
 
 function LockSection({ kind, id }: { kind: typeof NodeKind.Row | typeof NodeKind.Block; id: string }) {
@@ -194,27 +202,20 @@ function DarkModeEditor() {
 
 function BodyPanel() {
   const t = useT();
-  const { design, update, subject } = useEditor();
+  const { design, update } = useEditor();
   const b = design.body;
   const set = (patch: Partial<BodyProps>, key?: string) => update((d) => updateBody(d, patch), key);
   return (
     <>
-      {subject && (
-        <Section title="Inbox">
-          <Field label="Subject" hint={subject.onChange ? 'Saved by your app. Type {{ or use the merge tag button to add one.' : 'Set by your app.'}>
-            <MergeTagInput value={subject.value} onChange={subject.onChange} placeholder="What the inbox shows first" />
-          </Field>
-          <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
-            <MergeTagInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
-          </Field>
-        </Section>
-      )}
+      <Section title="Inbox">
+        <Field label="Subject" hint="Type {{ or use the merge tag button to add one.">
+          <MergeTagInput value={design.meta?.subject ?? ''} onChange={(subject) => update((d) => setSubject(d, subject), 'subject')} placeholder="What the inbox shows first" />
+        </Field>
+        <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
+          <MergeTagInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
+        </Field>
+      </Section>
       <Section title="General">
-        {!subject && (
-          <Field label="Preheader" hint="Preview text shown after the subject in the inbox">
-            <MergeTagInput value={b.preheader} onChange={(preheader) => set({ preheader }, 'body-pre')} />
-          </Field>
-        )}
         <Field label="Content width">
           <NumberInput value={b.width} min={320} max={900} step={10} unit="px" onChange={(width) => set({ width }, 'body-w')} />
         </Field>
@@ -759,7 +760,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
             </Field>
             <Field label="Or use a date field">
               <Select
-                value={(/^\{\{\s*([^}]+?)\s*\}\}$/.exec(p.endAt)?.[1] ?? '').replace(/^item\./, '')}
+                value={tagPath(p.endAt).replace(/^item\./, '')}
                 onChange={(v) => v && set({ endAt: `{{${v.includes('.') ? v : `item.${v}`}}}` })}
                 options={[{ value: '', label: 'Choose a field…' }, ...options.filter((o) => !o.type || /date|time/.test(o.type)).map((o) => ({ value: o.value, label: o.label, raw: true }))]}
               />
@@ -1049,7 +1050,7 @@ function CustomFields({ block, set }: { block: Extract<Block, { type: typeof Blo
 
 function LinkedRowPanel({ row }: { row: Row }) {
   const t = useT();
-  const { components, update, select, onEditComponent, design, schema } = useEditor();
+  const { components, update, select, onEditComponent, design, schema, reportError } = useEditor();
   const ref = row.component!;
   const info = useComponent(components, ref.componentId);
   const versions = useComponentVersions(components, ref.componentId);
@@ -1121,6 +1122,7 @@ function LinkedRowPanel({ row }: { row: Row }) {
                 update(() => r.design);
                 select({ kind: 'row', id: r.rowIds[0] });
               } catch (e) {
+                reportError?.(EditorErrorSource.Component, e);
                 setError(e instanceof Error ? e.message : String(e));
               }
             }}
@@ -1138,7 +1140,7 @@ function LinkedRowPanel({ row }: { row: Row }) {
 /** Hand rows to the host as a new component, or a new version of one, and link them. The host stores it. */
 function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultName: string }) {
   const t = useT();
-  const { components, onSaveComponent, design, update, select } = useEditor();
+  const { components, onSaveComponent, design, update, select, reportError } = useEditor();
   const list = useComponents(components);
   const [target, setTarget] = React.useState('__new');
   const [name, setName] = React.useState(defaultName);
@@ -1180,6 +1182,7 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
               select({ kind: 'row', id: linked.id });
             }
           } catch (e) {
+            reportError?.(EditorErrorSource.Component, e);
             setMsg(e instanceof Error ? e.message : String(e));
           } finally {
             setBusy(false);

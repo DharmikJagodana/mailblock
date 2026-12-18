@@ -1,11 +1,11 @@
 /** The React editor: props, callbacks, handle, config and the shapes it shares with the host. */
 
 import type * as React from 'react';
-import type { BlockGroup, BlockType, CustomFieldKind, Density, Device, Direction, EditorColorScheme, EditorIcon, SidebarTab, NodeKind } from './enums';
+import type { BlockGroup, BlockType, ChangeSource, CustomFieldKind, Density, Device, Direction, EditorColorScheme, EditorErrorSource, EditorIcon, SidebarTab, NodeKind } from './enums';
 import type { ComponentCatalog, SaveComponentRequest, ThemeCatalog, VersionInfo } from './library';
 import type { CustomBlockContext, RenderOptions, RenderResult } from './render';
 import type { DataSchema, RenderData } from './data';
-import type { EmailDesign, ExportJsonOptions, Row } from './design';
+import type { DesignChange, EmailDesign, ExportJsonOptions, Row } from './design';
 import type { Issue } from './quality';
 import type { ResolvedTheme, ThemeContent } from './theme';
 
@@ -124,10 +124,56 @@ export interface FontOption {
   url?: string;
 }
 
+/** What onChange says about a change. */
+export interface EditorChange {
+  /** An edit, an undo or a redo. */
+  source: ChangeSource;
+  /** The language version the edit went to; null is the main language. */
+  language: string | null;
+  /** The design before the change. */
+  previous: EmailDesign;
+  /**
+   * What changed, worked out from `previous` and the new design the first
+   * time you read it (the same list the History panel shows).
+   */
+  readonly changes: DesignChange[];
+}
+
+/** An error the editor caught, reported through onError. */
+export interface EditorError {
+  /** Which part of the editor it came from. */
+  source: EditorErrorSource;
+  /** A short, readable message. */
+  message: string;
+  /** What was thrown or rejected. */
+  error: unknown;
+}
+
+/**
+ * What onSave may return. Return false, or a promise of false, when the save
+ * failed: the email then stays marked as having unsaved changes.
+ */
+export type SaveResult = void | boolean | Promise<void | boolean>;
+
 export interface EmailEditorProps {
   /** Initial design. Changing it later replaces the design and clears history. */
   value?: EmailDesign | null;
-  onChange?: (design: EmailDesign) => void;
+  /** Called after every edit, undo and redo, with what caused it and what changed. */
+  onChange?: (design: EmailDesign, change: EditorChange) => void;
+  /**
+   * Called when someone presses Ctrl+S (Cmd+S on a Mac) in the editor, or your
+   * app calls `save()` on the handle. Store the design; once it returns (or its
+   * promise resolves) with anything but false, the email counts as saved.
+   */
+  onSave?: (design: EmailDesign) => SaveResult;
+  /** Called when the email gets unsaved changes, and again when they are saved or undone. */
+  onDirtyChange?: (dirty: boolean) => void;
+  /**
+   * Called when something the editor does for your app fails: an upload, a
+   * save, loading a component, rendering a preview. The editor still shows its
+   * own message; use this to log it or show your own.
+   */
+  onError?: (error: EditorError) => void;
   /** Fields of the record the email is about; drives the field, repeater and merge tag pickers. */
   dataSchema?: DataSchema | null;
   /** Data for the canvas and preview. Defaults to generated sample data from the schema. */
@@ -166,12 +212,10 @@ export interface EmailEditorProps {
    */
   onSaveComponent?: (request: SaveComponentRequest) => Promise<{ componentId: string; version: number }>;
   /**
-   * The subject line, owned by your app. When given, Email settings shows it
-   * with merge tag help and reports edits through onSubjectChange; the editor
-   * never stores it in the design.
+   * Called when the canvas switches to another language version (its code), or
+   * back to the main language (null). Edits to words, links and images go to it.
    */
-  subject?: string;
-  onSubjectChange?: (subject: string) => void;
+  onLanguageChange?: (language: string | null) => void;
   /** Called when someone switches Light/Dark/System or density in the More menu, so your app can remember it. */
   onAppearanceChange?: (appearance: { theme: string; density: Density }) => void;
   /**
@@ -266,6 +310,15 @@ export interface EmailEditorHandle {
   canRedo: () => boolean;
   /** Forget undo and redo steps, e.g. after your app saved. */
   clearHistory: () => void;
+  /** Call onSave with the current design, as Ctrl+S does. Resolves true when it saved. */
+  save: () => Promise<boolean>;
+  /** Has the email changed since it was loaded or last saved? */
+  isDirty: () => boolean;
+  /**
+   * Count the email as saved, e.g. after your app saved it some other way.
+   * Pass the design you stored if the user may have edited it since.
+   */
+  markSaved: (design?: EmailDesign) => void;
   getViewport: () => EditorViewport;
   setViewport: (viewport: EditorViewport) => void;
   getSelection: () => Selection;
@@ -348,10 +401,33 @@ export interface StarterTemplate {
   needsData?: boolean;
 }
 
-/** Where the History panel reads versions from. */
+/** What the History panel asks for: a page of versions, newest first. */
+export interface VersionPageRequest {
+  /** The `next` cursor of the page before; absent for the first page. */
+  cursor?: string;
+  /** How many versions to return at most (the panel's pageSize). */
+  limit: number;
+}
+
+/** One page of versions. */
+export interface VersionPage {
+  /** Newest first. */
+  items: VersionInfo[];
+  /** Pass back as `cursor` for the next, older page; absent or null on the last page. */
+  next?: string | null;
+}
+
+/**
+ * Where the History panel reads versions from. Your app keeps the versions;
+ * the panel only reads them.
+ */
 export interface VersionSource {
-  /** Versions, any order (the panel shows newest first). */
-  list(): Promise<VersionInfo[]>;
+  /**
+   * Versions. Return a page ({ items, next }) to load them a page at a time,
+   * newest first; "Load older versions" asks for the next page. Or return
+   * every version as an array, in any order, and ignore the request.
+   */
+  list(page: VersionPageRequest): Promise<VersionInfo[] | VersionPage>;
   /** The design saved as that version. */
   get(version: number): Promise<EmailDesign | null>;
 }

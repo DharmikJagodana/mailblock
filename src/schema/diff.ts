@@ -132,5 +132,45 @@ export function diffDesigns(before: EmailDesign, after: EmailDesign): DesignChan
   const gk = changedKeys(before.groups as Record<string, unknown> | undefined, after.groups as Record<string, unknown> | undefined);
   if (gk.length) out.push({ kind: DesignChangeKind.Changed, node: ChangeTarget.Group, summary: ChangeText.groupsChanged(gk.length) });
 
+  if (!same(before.meta?.subject ?? '', after.meta?.subject ?? '')) out.push({ kind: DesignChangeKind.Changed, node: ChangeTarget.Subject, summary: ChangeText.subjectChanged() });
+  out.push(...diffTranslations(before, after));
+  if (!same(before.contract ?? null, after.contract ?? null)) out.push({ kind: DesignChangeKind.Changed, node: ChangeTarget.Contract, summary: ChangeText.contractChanged() });
+
   return [...out, ...removed];
+}
+
+/** "German" for "de", in English like the other summaries; the code when the runtime doesn't know it. */
+function languageLabel(code: string): string {
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** Language versions added, removed or edited, one change per language. */
+function diffTranslations(before: EmailDesign, after: EmailDesign): DesignChange[] {
+  const out: DesignChange[] = [];
+  const a = before.translations ?? {};
+  const b = after.translations ?? {};
+  const name = (code: string) => b[code]?.name || a[code]?.name || languageLabel(code);
+  for (const code of [...new Set([...Object.keys(b), ...Object.keys(a)])].sort()) {
+    if (!a[code]) {
+      out.push({ kind: DesignChangeKind.Added, node: ChangeTarget.Translation, language: code, summary: ChangeText.languageAdded(name(code)) });
+      continue;
+    }
+    if (!b[code]) {
+      out.push({ kind: DesignChangeKind.Removed, node: ChangeTarget.Translation, language: code, summary: ChangeText.languageRemoved(name(code)) });
+      continue;
+    }
+    // Only the translated text counts; a changed source alone shows as an outdated translation, not an edit.
+    const text = (v: (typeof a)[string]) => Object.fromEntries(Object.entries(v.content).map(([k, x]) => [k, x.text]));
+    const keys = changedKeys(text(a[code]), text(b[code]));
+    if (keys.length) {
+      const ids = [...new Set(keys.map((k) => k.split('.')[0]).filter((id) => id !== 'email'))];
+      out.push({ kind: DesignChangeKind.Changed, node: ChangeTarget.Translation, language: code, keys, ...(ids.length === 1 ? { id: ids[0] } : {}), summary: ChangeText.translationChanged(name(code), keys.length) });
+    }
+    if (a[code].name !== b[code].name || a[code].direction !== b[code].direction) out.push({ kind: DesignChangeKind.Changed, node: ChangeTarget.Translation, language: code, summary: ChangeText.languageSettingsChanged(name(code)) });
+  }
+  return out;
 }

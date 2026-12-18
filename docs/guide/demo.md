@@ -30,11 +30,12 @@ CREATE TABLE tags (kind TEXT, item_id TEXT, tag TEXT, version INTEGER, PRIMARY K
 
 ```ts
 import { EmailEditor, HistoryPanel } from '@mailblock/core/editor';
+import { versionPage } from '@mailblock/core/library';
 
 const lib = sqliteLibrary(db); // the demo's own store; mailblock only reads from it
 
 <EmailEditor value={design} onChange={saveDraft} components={lib} themes={lib} onSaveComponent={saveComponentTo(lib)} />;
-<HistoryPanel source={{ list: () => lib.listTemplateVersions(templateId), get: async (v) => (await lib.getTemplateVersion(templateId, v))?.design ?? null }} design={design} onClose={close} />;
+<HistoryPanel source={{ list: async (page) => versionPage(await lib.listTemplateVersions(templateId), page), get: async (v) => (await lib.getTemplateVersion(templateId, v))?.design ?? null }} design={design} onClose={close} />;
 ```
 
 ## Run it yourself

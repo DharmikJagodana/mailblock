@@ -10,5 +10,11 @@ export const ChangeText = {
   blockMoved: (block: string, row: number) => `${block} moved to row ${row}`,
   blockChanged: (what: string, row: number) => `${what} changed in row ${row}`,
   blockRemoved: (block: string, row: number) => `${block} removed from row ${row}`,
+  subjectChanged: () => 'Subject changed',
+  languageAdded: (language: string) => `${language} version added`,
+  languageRemoved: (language: string) => `${language} version removed`,
+  translationChanged: (language: string, count: number) => `${language} text changed (${count} ${count === 1 ? 'field' : 'fields'})`,
+  languageSettingsChanged: (language: string) => `${language} version settings changed`,
+  contractChanged: () => 'Data notes changed',
   groupsChanged: (count: number) => (count === 1 ? 'A repeating group changed' : `${count} repeating groups changed`),
 } as const;

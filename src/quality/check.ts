@@ -150,7 +150,7 @@ export function editDistance(a: string, b: string): number {
   return prev[b.length];
 }
 
-const stripTags = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
+const stripTags = (h: string) => h.replace(/<[^<>]*>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim();
 const isToken = (u: string) => /^\{\{[^}]+\}\}$/.test(u.trim());
 
 function linkProblem(href: string): LinkProblem | null {

@@ -80,7 +80,7 @@ describe('every sample renders for every language and mail app', () => {
     const demo = all.find((s) => s.name === 'demo-hebrew')!;
     const r = await renderEmail(demo.design, { data: demo.data, language: 'he', now: new Date('2026-12-15T12:00:00Z') });
     expect(r.html).toMatch(/<html lang="he" dir="rtl"/);
-    expect(r.html).toContain('<title>הצעת המחיר שלכם מוכנה</title>');
+    expect(r.html).toContain('<title>הצעת המחיר עבור חידוש החוזה של Acme</title>');
     // Countdown labels, dates and shekel amounts in Hebrew.
     for (const t of ['>ימים<', '>שעות<', '31 דצמ׳ 2026', '05 ינו׳ 2027', '32,000.00', '₪', 'פריט', 'לעיון ולחתימה']) expect(r.html).toContain(t);
     expect(r.html).not.toContain('$');

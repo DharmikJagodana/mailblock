@@ -489,6 +489,17 @@ export type BlockOf<T extends BlockType> = Extract<Block, { type: T }>;
 
 export type PropsOf<T extends BlockType> = BlockOf<T>['props'];
 
+/** Metadata stored with a design. */
+export interface DesignMeta {
+  /**
+   * The subject line; merge tags allowed. This is its only home: the editor's
+   * Email settings edit it, translations translate it (content key "email.subject")
+   * and renderRequest sends it.
+   */
+  subject?: string;
+  [key: string]: unknown;
+}
+
 export interface EmailDesign {
   schemaVersion: typeof SCHEMA_VERSION;
   body: BodyProps;
@@ -497,8 +508,8 @@ export interface EmailDesign {
   groups?: Record<string, RowGroup>;
   /** The theme this design follows. Without one, the design's own values are used as they are. */
   theme?: ThemeRef | null;
-  /** Free metadata (importer warnings, source, etc). */
-  meta?: Record<string, unknown>;
+  /** The subject line and free metadata (importer warnings, source, etc). */
+  meta?: DesignMeta;
   /**
    * Other language versions of this email, by language code ("de", "ar-AE").
    * The design itself is the default language (body.lang).
@@ -534,6 +545,10 @@ export interface DesignChange {
   row?: number;
   /** Prop names that changed, for "changed". */
   props?: string[];
+  /** For translation changes: the language code ("de"). */
+  language?: string;
+  /** For translation changes: the content keys that changed ("b_x1.html", "email.subject"). */
+  keys?: string[];
   /** One sentence: "Button text changed in row 2". */
   summary: string;
 }
