@@ -193,6 +193,8 @@
     "build:mcp": "cd mcp && tsup",
     "tokens": "UPDATE_TOKENS=1 vitest run test/tokens.test.ts",
     "messages": "UPDATE_MESSAGES=1 vitest run test/messages.test.ts",
+    "strings": "vite-node scripts/strings.ts",
+    "strings:fix": "STRINGS_FIX=1 vite-node scripts/strings.ts",
     "e2e": "playwright test",
     "demo": "vite --config demo/vite.config.ts",
     "build:demo": "vite build --config demo/vite.config.ts"

@@ -1,6 +1,6 @@
 # Code conventions
 
-mailblock keeps three things in one place each, so a name, a type or a sentence is never defined twice. A test (`test/central.test.ts`) fails when code breaks one of these rules.
+mailblock keeps three things in one place each, so a name, a type or a sentence is never defined twice. `npm test` fails when code breaks one of these rules (`test/central.test.ts`, `test/strings.test.ts` and `test/ui-text.test.ts`).
 
 ## Types live in `src/types`
 
@@ -39,6 +39,18 @@ export type Direction = (typeof Direction)[keyof typeof Direction];
 - Never write a union of string literals (`'ltr' | 'rtl'`) outside `enums.ts`. Unions of property names inside `Pick`, `Omit`, `Extract` or `Record` are fine.
 - Strings that belong to the platform stay as the platform spells them: DOM attributes, CSS values, `Intl` options, keyboard keys, `typeof` checks, and other editors' formats in importers.
 
+### Finding hard-coded strings
+
+```bash
+npm run strings       # list every hard-coded string that should be an enum member
+npm run strings:fix   # rewrite them, then list what is left
+```
+
+The checker (`scripts/check-strings.ts`) uses the TypeScript type checker, so it knows what each spot expects:
+
+- A string where the code expects an enum, like `type === 'button'`, `{ dir: 'rtl' }`, `case 'error':` or `createBlock('heading')`. It suggests `BlockType.Button`, `Direction.Rtl` and so on.
+- An enum member where the code expects some other string, like `role={RepeaterLayout.List}`. The value matches, but the name is wrong, so it suggests the plain string.
+
 ## Messages live in `src/catalog`
 
 Every sentence mailblock reports from code without the editor's translator is in the catalog:
@@ -61,4 +73,4 @@ Editor interface text is different: it goes through the translator (`t('Close')`
 1. A new type goes in the `src/types` file for its area (or `internal.ts` if only mailblock uses it).
 2. A new set of allowed strings goes in `enums.ts`, with a one-line comment.
 3. A new error or warning goes in `ErrorText` or `WarningText`.
-4. Run `npm test`. The central test names any file that breaks the rules.
+4. Run `npm test`. The checks name any file and line that breaks the rules. `npm run strings:fix` fixes hard-coded enum strings for you.
