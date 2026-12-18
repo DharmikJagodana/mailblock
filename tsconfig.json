@@ -13,5 +13,6 @@
     "isolatedModules": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["src", "test", "scripts", "playground", "demo", "examples", "e2e", "playwright.config.ts"]
+  "include": ["src", "test", "scripts", "playground", "demo", "examples", "e2e", "playwright.config.ts"],
+  "exclude": ["examples/nextjs"]
 }
