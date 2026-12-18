@@ -1,9 +1,4 @@
-/**
- * A small drop-down menu for the top bar: actions, check items and radio
- * items, keyboard friendly (arrows, Home, End, Escape). Exported so host apps
- * can put their own controls in one compact button (toolbarExtra).
- */
-import type { ToolbarMenuItem } from '../types';
+import type { ToolbarMenuItem } from "../types/editor";
 import React, { useEffect, useId, useRef, useState } from 'react';
 
 export function ToolbarMenu({

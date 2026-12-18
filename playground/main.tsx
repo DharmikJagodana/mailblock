@@ -1,4 +1,4 @@
-import type { EmailDesign } from '../src/types';
+import type { EmailDesign } from "../src/types/design";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CustomBlockDef, EditorConfig, EmailEditor, EmailEditorHandle, EmailPreview, FontOption, HistoryPanel, SavedRow, ToolbarMenu } from '../src/editor';

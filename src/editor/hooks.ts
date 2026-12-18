@@ -1,8 +1,7 @@
-/**
- * React hooks over the component and theme catalogs your app passes in. They
- * only read, so data stays in your system.
- */
-import type { AsyncState, ComponentCatalog, ComponentVersion, ResolvedTheme, ThemeCatalog, ThemeVersion, VersionSpec } from '../types';
+import type { VersionSpec } from "../types/design";
+import type { AsyncState } from "../types/editor";
+import type { ComponentCatalog, ComponentVersion, ThemeCatalog, ThemeVersion } from "../types/library";
+import type { ResolvedTheme } from "../types/theme";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getThemeAt, loadTheme } from '../library/themes';
 import { getComponentAt } from '../library/manage';

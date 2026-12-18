@@ -6,7 +6,7 @@
  * told where each tag sits.
  */
 import type { TagFill, ReplacedTag } from "../types/internal";
-import type { FillTagsOptions, TagContext, TagFunction, TagResult } from '../types';
+import type { FillTagsOptions, TagContext, TagFunction, TagResult } from "../types/send";
 import { nextToken, decodeEntities, escapeAttr, escapeText, mapAttrs } from './html';
 import { MissingTagPolicy, TagWhere } from "../types/enums";
 

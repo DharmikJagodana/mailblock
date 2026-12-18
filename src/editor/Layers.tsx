@@ -1,4 +1,4 @@
-import type { Block, Row } from '../types';
+import type { Block, Row } from "../types/design";
 import React from 'react';
 import { moveBlock, moveRow, rowRuns } from '../schema/ops';
 import { useEditor } from './context';

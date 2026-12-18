@@ -1,4 +1,4 @@
-import type { Border, Padding } from '../types';
+import type { Border, Padding } from "../types/design";
 import React, { useRef, useState } from 'react';
 import { FONT_STACKS } from '../schema/defaults';
 import { useEditor } from './context';

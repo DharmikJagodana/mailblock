@@ -1,5 +1,4 @@
-/** Fills a new browser database with a few templates, shared parts and themes. */
-import type { EmailDesign } from '../../src/types';
+import type { EmailDesign } from "../../src/types/design";
 import { DEFAULT_STARTERS } from '../../src/editor';
 import { createDesign } from '../../src/schema/defaults';
 import { seedDemoLibrary } from '../../playground/library';

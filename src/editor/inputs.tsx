@@ -1,8 +1,5 @@
-/**
- * Richer inputs: a text field that shows merge tags as chips, a searchable
- * merge tag picker, and a searchable language picker.
- */
-import type { MergeTag, TagFilter, Translate } from '../types';
+import type { TagFilter } from "../types/data";
+import type { MergeTag, Translate } from "../types/editor";
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EditorContext } from './context';
 import { useIcon, useT, useUiLocale } from './config';

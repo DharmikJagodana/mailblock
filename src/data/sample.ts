@@ -1,8 +1,4 @@
-/**
- * Sample data for the editor preview when no real item is chosen. Values are
- * generated per field type so every field and repeater shows something.
- */
-import type { DataItem, DataSchema, FieldDef, FieldValue, RenderData } from '../types';
+import type { DataItem, DataSchema, FieldDef, FieldValue, RenderData } from "../types/data";
 import { KnownFieldType } from "../types/enums";
 
 const STATUS = [

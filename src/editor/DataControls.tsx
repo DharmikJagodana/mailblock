@@ -1,4 +1,5 @@
-import type { Condition, DataSource, FieldType, RepeatSpec, RepeaterColumn, SortSpec } from '../types';
+import type { FieldType } from "../types/data";
+import type { Condition, DataSource, RepeatSpec, RepeaterColumn, SortSpec } from "../types/design";
 import type { PathOption } from '../types/internal';
 import React from 'react';
 import { defaultRepeaterColumn } from '../schema/defaults';

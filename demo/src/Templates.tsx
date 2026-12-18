@@ -1,4 +1,4 @@
-import type { EmailDesign } from '../../src/types';
+import type { EmailDesign } from "../../src/types/design";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_STARTERS } from '../../src/editor';
 import { renderEmailInBrowser } from '../../src/render/browser';

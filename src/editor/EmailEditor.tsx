@@ -1,4 +1,10 @@
-import type { ComponentCatalog, CustomBlockDef, DataSchema, EditorConfig, EditorTokenOverrides, EditorViewport, EmailDesign, EmailEditorHandle, EmailEditorProps, ExportJsonOptions, FontOption, Issue, MergeTag, RenderData, RenderOptions, RenderResult, ResolvedTheme, SaveComponentRequest, SavedRow, Selection, ThemeCatalog, ThemeContent, ToolbarMenuItem, ToolbarOptions } from '../types';
+import type { DataSchema, RenderData } from "../types/data";
+import type { EmailDesign, ExportJsonOptions } from "../types/design";
+import type { CustomBlockDef, EditorConfig, EditorTokenOverrides, EditorViewport, EmailEditorHandle, EmailEditorProps, FontOption, MergeTag, SavedRow, Selection, ToolbarMenuItem, ToolbarOptions } from "../types/editor";
+import type { ComponentCatalog, SaveComponentRequest, ThemeCatalog } from "../types/library";
+import type { Issue } from "../types/quality";
+import type { RenderOptions, RenderResult } from "../types/render";
+import type { ResolvedTheme, ThemeContent } from "../types/theme";
 import type { EditorCtx } from '../types/internal';
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useSensor, useSensors, KeyboardSensor, CollisionDetection, Modifier } from '@dnd-kit/core';

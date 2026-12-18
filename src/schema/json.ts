@@ -1,8 +1,4 @@
-/**
- * JSON in and out of the editor's format. Your app stores the string (or the
- * object) wherever it likes; mailblocks never saves anything itself.
- */
-import type { EmailDesign, ExportJsonOptions, ImportJsonResult, ValidationIssue } from '../types';
+import type { EmailDesign, ExportJsonOptions, ImportJsonResult, ValidationIssue } from "../types/design";
 import { normalizeDesign } from './normalize';
 import { validateDesign } from './zod';
 import { ErrorText } from '../catalog';

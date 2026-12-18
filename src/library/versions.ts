@@ -1,4 +1,5 @@
-import type { Tags, VersionSpec } from '../types';
+import type { VersionSpec } from "../types/design";
+import type { Tags } from "../types/library";
 import { MailblocksError } from '../api/functions';
 import { ErrorText } from '../catalog';
 import { ErrorCode } from '../types/enums';

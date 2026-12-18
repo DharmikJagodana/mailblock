@@ -13,8 +13,7 @@
  *  - entity-encoded hrefs (`?a=1&amp;b=2`) and trailing sentence punctuation.
  */
 import type { LinkWalk } from "../types/internal";
-import type { FoundLink, LinkOptions, LinkRewriter, UnsafeLink, UtmOptions } from '../types';
-
+import type { FoundLink, LinkOptions, LinkRewriter, UnsafeLink, UtmOptions } from "../types/send";
 import { nextToken, decodeEntities, escapeAttr, parseAttrs } from './html';
 import { LinkKind, UnsafeLinkReason } from "../types/enums";
 

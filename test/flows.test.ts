@@ -1,4 +1,4 @@
-import type { EmailDesign } from '../src/types';
+import type { EmailDesign } from "../src/types/design";
 import { describe, expect, it } from 'vitest';
 import { endOfContent } from '../src/schema/ops';
 const row = (id: string, extra: Record<string, unknown> = {}, text = 'Hello') => ({ id, cells: [1], columns: [{ id: `${id}c`, blocks: [{ id: `${id}b`, type: 'text', props: { html: text } }] }], ...extra });

@@ -1,13 +1,6 @@
-/**
- * Content for AI (and any other writer): the words, links and images of a
- * design, separate from its layout and style. Read them with getContent,
- * describe them with contentSchema (Zod / JSON Schema built from the design,
- * one entry per block, by block type), and write them back with setContent.
- *
- * Layout and theme stay as the designer made them, so generated copy can't
- * break the email.
- */
-import type { Block, ContentField, ContentWarning, EmailDesign, Text } from '../types';
+import type { ContentField, ContentWarning } from "../types/api";
+import type { Block, EmailDesign } from "../types/design";
+import type { Text } from "../types/text";
 import { z } from 'zod';
 import { safeUrl } from '../data/format';
 import { sanitizeRichText } from '../render/sanitize';

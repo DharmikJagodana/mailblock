@@ -1,4 +1,4 @@
-import type { EmailDesign } from '../src/types';
+import type { EmailDesign } from "../src/types/design";
 import { createBlock, createDesign, createRow, defaultRepeaterColumn } from '../src/schema/defaults';
 import { AggregateFn, Align, ConditionMatch, ConditionOp, FieldRenderer, LabelPosition, NumberStyle, RepeaterLayout, TextAlign } from "../src/types/enums";
 

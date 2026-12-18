@@ -1,8 +1,5 @@
-/**
- * Reading components from the catalog your app provides. Nothing here saves:
- * creating components and versions is up to your app.
- */
-import type { ComponentSource, ComponentVersion, EmailDesign, VersionSpec } from '../types';
+import type { EmailDesign, VersionSpec } from "../types/design";
+import type { ComponentSource, ComponentVersion } from "../types/library";
 import { MailblocksError } from '../api/functions';
 import { detachComponent } from '../api/components';
 import { resolveVersion } from './versions';

@@ -1,4 +1,4 @@
-import type { DataItem, DataSchema, FieldDef, FieldType, FieldValue, FromPlainOptions, PersonRef, PlainData, PlainItem, RenderData } from '../types';
+import type { DataItem, DataSchema, FieldDef, FieldType, FieldValue, FromPlainOptions, PersonRef, PlainData, PlainItem, RenderData } from "../types/data";
 import { KnownFieldType } from "../types/enums";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

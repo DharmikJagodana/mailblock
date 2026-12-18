@@ -1,4 +1,5 @@
-import type { FieldFormat, FieldType, FieldValue, FormatContext, Formatted, PersonRef } from '../types';
+import type { FieldType, FieldValue, FormatContext, Formatted, PersonRef } from "../types/data";
+import type { FieldFormat } from "../types/design";
 import { formatDateIn, formatNumberIn, formatRelative, localeTag } from './dates';
 import { FieldRenderer, KnownFieldType, NumberStyle, FormatKind } from "../types/enums";
 

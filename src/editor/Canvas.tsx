@@ -1,4 +1,4 @@
-import type { Block, Column, Row, RowRun } from '../types';
+import type { Block, Column, Row, RowRun } from "../types/design";
 import { IssueMarker } from './IssueMarker';
 import React from 'react';
 import { useDndMonitor, useDraggable, useDroppable } from '@dnd-kit/core';

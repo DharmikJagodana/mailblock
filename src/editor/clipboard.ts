@@ -1,5 +1,5 @@
-/** Copy and paste of rows and blocks, kept in memory for this page only. Nothing is written to browser storage. */
-import type { Block, EmailDesign, Row, Selection } from '../types';
+import type { Block, EmailDesign, Row } from "../types/design";
+import type { Selection } from "../types/editor";
 import { cloneWithNewIds } from '../schema/defaults';
 import { findBlock, findColumn, findRow, insertBlock, insertRow } from '../schema/ops';
 import { NodeKind } from '../types/enums';

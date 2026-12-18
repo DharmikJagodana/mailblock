@@ -1,4 +1,4 @@
-import type { Block, EmailDesign } from '../types';
+import type { Block, EmailDesign } from "../types/design";
 import { defaultBody, defaultColumnProps, defaultProps, defaultRowProps } from './defaults';
 import { SCHEMA_VERSION } from './version';
 import { WarningText } from '../catalog';

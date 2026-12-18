@@ -5,7 +5,10 @@
  */
 import type { Rgba, FoundIssue } from "../types/internal";
 import type { NodeKind } from "../types/enums";
-import type { Block, CheckOptions, DataSchema, EmailDesign, Issue, IssueFix, Row, Text } from '../types';
+import type { DataSchema } from "../types/data";
+import type { Block, EmailDesign, Row } from "../types/design";
+import type { CheckOptions, Issue, IssueFix } from "../types/quality";
+import type { Text } from "../types/text";
 import { GMAIL_CLIP_KB } from '../render/render';
 import { translationStatus } from '../api/translations';
 import { FILTER_NAMES, isFormatFilter, mergeTagRe, parseFilters } from '../data/filters';

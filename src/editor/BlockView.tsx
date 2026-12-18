@@ -1,4 +1,5 @@
-import type { Block, CustomBlockDef, EmailDesign } from '../types';
+import type { Block, EmailDesign } from "../types/design";
+import type { CustomBlockDef } from "../types/editor";
 import React, { useEffect, useMemo, useState } from 'react';
 import { safeUrl } from '../data/format';
 import { blockPreviewHtml, videoThumbnail } from '../render/toMjml';

@@ -1,4 +1,6 @@
-import type { BodyProps, CustomBlockRenderer, EmailDesign, Issue } from '../types';
+import type { BodyProps, EmailDesign } from "../types/design";
+import type { Issue } from "../types/quality";
+import type { CustomBlockRenderer } from "../types/render";
 import React, { useEffect, useMemo, useState } from 'react';
 import { checkDesign } from '../quality/check';
 import { renderEmailInBrowser } from '../render/browser';

@@ -1,5 +1,5 @@
 import { FormatFilter, enumValues } from '../types/enums';
-import type { TagFilter } from '../types';
+import type { TagFilter } from "../types/data";
 
 /**
  * Formats inside merge tags, Liquid style:

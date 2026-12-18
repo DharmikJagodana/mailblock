@@ -1,12 +1,6 @@
-/**
- * Design JSON (+ optional item data) → MJML markup.
- *
- * Without data, merge tags stay as {{tokens}} and field blocks emit an
- * {{item.<fieldId>}} token (prefix configurable), so a send pipeline that does
- * its own token swap can still fill them in.
- * With data, every token, field, repeater and condition is resolved here.
- */
-import type { Block, BodyProps, Border, ButtonProps, Column, CustomBlockContext, EmailDesign, FieldProps, RenderData, RepeatSpec, RepeaterColumn, RepeaterProps, Row, RowRun, Scope, TableStyle, ToMjmlOptions, ToMjmlResult } from '../types';
+import type { RenderData, Scope } from "../types/data";
+import type { Block, BodyProps, Border, ButtonProps, Column, EmailDesign, FieldProps, RepeatSpec, RepeaterColumn, RepeaterProps, Row, RowRun, TableStyle } from "../types/design";
+import type { CustomBlockContext, ToMjmlOptions, ToMjmlResult } from "../types/render";
 import type { TemplateState, RenderContext } from '../types/internal';
 import { escapeHtml, formatValue, safeUrl } from '../data/format';
 import {

@@ -1,10 +1,5 @@
-/**
- * Languages panel: the email's language versions with their progress, adding
- * and removing languages, translating field by field, exporting a file for a
- * translator and importing it back. "Edit on canvas" shows the email in that
- * language so words, links and images can be changed in place.
- */
-import type { EmailDesign, TranslationField } from '../types';
+import type { EmailDesign } from "../types/design";
+import type { TranslationField } from "../types/translations";
 import React, { useMemo, useRef, useState } from 'react';
 import {
   addLanguage,

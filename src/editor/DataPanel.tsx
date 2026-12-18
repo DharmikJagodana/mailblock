@@ -1,10 +1,5 @@
-/**
- * "Data this email needs": the data contract worked out from the email's merge
- * tags, field blocks, repeaters and conditions. Authors mark values required or
- * optional and describe them; developers copy the JSON Schema; anyone can check
- * sample data before a send.
- */
-import type { ContractField, DataIssue, DataSchema, EmailDesign, RenderData } from '../types';
+import type { ContractField, DataIssue, DataSchema, RenderData } from "../types/data";
+import type { EmailDesign } from "../types/design";
 import React, { useMemo, useState } from 'react';
 import { contractJsonSchema, dataContract, setDataRequirements, validateData } from '../data/contract';
 import { useIcon, useT, useTx } from './config';

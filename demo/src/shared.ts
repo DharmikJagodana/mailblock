@@ -1,5 +1,4 @@
-/** Things every page of the demo shares: sample data, custom blocks, fonts, downloads. */
-import type { RenderData } from '../../src/types';
+import type { RenderData } from "../../src/types/data";
 import type { CustomBlockDef, FontOption, MergeTag } from '../../src/editor';
 import { dealSchema, renderData } from '../../test/fixtures/deal';
 import { CustomFieldKind } from "../../src/types/enums";

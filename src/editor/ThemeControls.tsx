@@ -1,5 +1,5 @@
 import type { BodyColourKey, ThemeTargetNode } from '../types/internal';
-import type { Block, Column, EmailDesign, Row, RowGroup } from '../types';
+import type { Block, Column, EmailDesign, Row, RowGroup } from "../types/design";
 import React from 'react';
 import { setSurface, setTheme, setThemeOverrides, setVariant, resetStyle } from '../api/theme';
 import { tokenizeDesign } from '../theme/tokenize';

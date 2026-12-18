@@ -1,10 +1,5 @@
-/**
- * The stress-test email: every block type, most of their options, every row
- * layout and every data feature in one realistic quote email. It is the
- * hardest case for the renderer and for mail apps, and the samples run it in
- * every language at phone, tablet and desktop widths.
- */
-import type { Block, CustomBlockRenderer, EmailDesign, RepeatSpec, Row } from '../../src/types';
+import type { Block, EmailDesign, RepeatSpec, Row } from "../../src/types/design";
+import type { CustomBlockRenderer } from "../../src/types/render";
 import { createBlock, createDesign, createRow, defaultRepeaterColumn } from '../../src/schema/defaults';
 const repeat = (source: RepeatSpec['source'], extra: Partial<RepeatSpec> = {}): RepeatSpec => ({ source, filter: null, sort: null, limit: 0, moreText: '', ...extra });
 const hide = <T extends Block | Row>(node: T, on: 'mobile' | 'desktop'): T => ({ ...node, hideOn: on });

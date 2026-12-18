@@ -1,9 +1,6 @@
-/**
- * The starter screen an empty email shows: a few ready-made layouts to begin
- * from, plus "Start blank". Hosts add their own with config.starters, or turn
- * it off with starters: false.
- */
-import type { DataSchema, Row, StarterTemplate } from '../types';
+import type { DataSchema } from "../types/data";
+import type { Row } from "../types/design";
+import type { StarterTemplate } from "../types/editor";
 import React from 'react';
 import { createBlock, createRow } from '../schema/defaults';
 import { useEditor } from './context';

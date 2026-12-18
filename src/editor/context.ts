@@ -1,4 +1,9 @@
-import type { ComponentCatalog, CustomBlockContext, DataSchema, EmailDesign, Issue, RenderData, RepeatSpec, ResolvedTheme, SaveComponentRequest, ThemeCatalog } from '../types';
+import type { DataSchema, RenderData } from "../types/data";
+import type { EmailDesign, RepeatSpec } from "../types/design";
+import type { ComponentCatalog, SaveComponentRequest, ThemeCatalog } from "../types/library";
+import type { Issue } from "../types/quality";
+import type { CustomBlockContext } from "../types/render";
+import type { ResolvedTheme } from "../types/theme";
 import type { EditorCtx } from '../types/internal';
 import { createContext, useContext } from 'react';
 import { ErrorText } from '../catalog';

@@ -1,9 +1,6 @@
-/**
- * Format pickers: how a date or number shows, with live previews in the
- * email's own locale. Used by merge tag chips, the Field block and the
- * email's Formats settings.
- */
-import type { EmailFormats, NumberSpec, TagFilter, Translate } from '../types';
+import type { NumberSpec, TagFilter } from "../types/data";
+import type { EmailFormats } from "../types/design";
+import type { Translate } from "../types/editor";
 import React, { useContext, useMemo, useState } from 'react';
 import { EditorContext } from './context';
 import { useT } from './config';

@@ -1,11 +1,7 @@
-/**
- * Version history: the saved versions of the email, what changed since each,
- * a side-by-side compare, and restore. The editor never stores versions: the
- * host passes a VersionSource over its own data. Restoring is an ordinary,
- * undoable edit; saving it as a new version is up to the host, as with any
- * other edit.
- */
-import type { DesignChange, EmailDesign, RenderOptions, RenderResult, Selection, VersionInfo, VersionSource } from '../types';
+import type { DesignChange, EmailDesign } from "../types/design";
+import type { Selection, VersionSource } from "../types/editor";
+import type { VersionInfo } from "../types/library";
+import type { RenderOptions, RenderResult } from "../types/render";
 import React, { useEffect, useMemo, useState } from 'react';
 import { diffDesigns } from '../schema/diff';
 import { normalizeDesign } from '../schema/normalize';

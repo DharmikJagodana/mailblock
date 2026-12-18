@@ -1,4 +1,5 @@
-import type { Block, BlockOf, BlockType, BodyProps, Column, ColumnProps, EmailDesign, PropsOf, RepeaterColumn, Row, RowProps, TableStyle } from '../types';
+import type { Block, BlockOf, BodyProps, Column, ColumnProps, EmailDesign, PropsOf, RepeaterColumn, Row, RowProps, TableStyle } from "../types/design";
+import type { BlockType } from "../types/enums";
 import {
   SCHEMA_VERSION
 } from './version';

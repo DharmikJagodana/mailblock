@@ -1,9 +1,5 @@
-/**
- * Data scope for rendering: which item the merge tags point at (the email's
- * item, or the current row inside a repeater), plus path lookup, array
- * sources, filters, sorting and display conditions.
- */
-import type { Condition, ConditionRule, DataItem, DataSource, FieldValue, FormatContext, NumberSpec, RenderData, Scope, SortSpec, TagFilter } from '../types';
+import type { DataItem, FieldValue, FormatContext, NumberSpec, RenderData, Scope, TagFilter } from "../types/data";
+import type { Condition, ConditionRule, DataSource, SortSpec } from "../types/design";
 import { contextLocale, escapeHtml, formatValue, formatDate, valueDate } from './format';
 import { formatNumberIn } from './dates';
 import { mergeTagRe, parseFilters, isFormatFilter } from './filters';

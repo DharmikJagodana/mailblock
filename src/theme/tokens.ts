@@ -1,4 +1,4 @@
-import type { ThemeTokens, TokenResolver, TokenValue } from '../types';
+import type { ThemeTokens, TokenResolver, TokenValue } from "../types/theme";
 
 /** "{color.primary}" — single braces, so it never clashes with {{merge tags}}. */
 const REF = /(?<!\{)\{([a-zA-Z][\w-]*)\.([\w-]+)\}(?!\})/g;

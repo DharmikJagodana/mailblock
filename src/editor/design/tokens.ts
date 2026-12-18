@@ -1,14 +1,4 @@
-/**
- * The editor's design system. Every colour, size, radius, shadow and timing the
- * editor UI uses is a token here, exposed as a CSS custom property (--mb-*).
- * styles.css only reads tokens, so a theme is just a set of token values:
- * pass one to <EmailEditor appearance={{ theme }}>, or set the variables in your
- * own CSS on .mb-editor (or [data-mb-theme="your-name"]).
- *
- * These tokens style the editor's chrome, not the email. The email's look comes
- * from email themes (@mailblock/core/theme).
- */
-import type { EditorTokenOverrides, EditorTokens } from '../../types';
+import type { EditorTokenOverrides, EditorTokens } from "../../types/editor";
 
 const shared = {
   font: {

@@ -1,5 +1,6 @@
 import type { LocaleTagParts } from "../types/internal";
-import type { BodyProps, EmailDesign, RecipientLocale, RenderData } from '../types';
+import type { RecipientLocale, RenderData } from "../types/data";
+import type { BodyProps, EmailDesign } from "../types/design";
 import { validLocale } from './dates';
 const KEYS = ['locale', 'timezone', 'calendar', 'numbering', 'currency', 'dateFormat'] as const;
 

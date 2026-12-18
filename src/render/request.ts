@@ -6,7 +6,11 @@
  * support.
  */
 import { ImportPolicy, TemplateLanguage, enumValues } from "../types/enums";
-import type { ComponentSource, CustomBlockRenderer, DataIssue, DataSchema, EmailDesign, MjmlCompiler, PlainData, RenderData, RenderEnv, RenderResponse, RenderResult, ThemeContent, ThemeSource } from '../types';
+import type { DataIssue, DataSchema, PlainData, RenderData } from "../types/data";
+import type { EmailDesign } from "../types/design";
+import type { ComponentSource, ThemeSource } from "../types/library";
+import type { CustomBlockRenderer, MjmlCompiler, RenderEnv, RenderResponse, RenderResult } from "../types/render";
+import type { ThemeContent } from "../types/theme";
 import type { CompatReport } from '../types/compat';
 import { z } from 'zod';
 import { setContent } from '../api/content';

@@ -1,4 +1,4 @@
-import type { Text } from './types';
+import type { Text } from "./types/text";
 
 export const text = (key: string, params?: Text['params']): Text => (params ? { key, params } : { key });
 

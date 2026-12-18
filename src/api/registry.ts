@@ -5,7 +5,8 @@
  * same functions and agree on the same inputs.
  */
 import { Direction, Edge, enumValues } from "../types/enums";
-import type { BatchStep, BlockTypeName, EmailDesign, OpOutcome, Operation } from '../types';
+import type { BatchStep, OpOutcome, Operation } from "../types/api";
+import type { BlockTypeName, EmailDesign } from "../types/design";
 import { z } from 'zod';
 import {
   BLOCK_TYPES,

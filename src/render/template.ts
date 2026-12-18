@@ -1,10 +1,5 @@
-/**
- * Template-language output: instead of resolving data, the renderer writes
- * Liquid or Handlebars tags (loops, conditions, variables) so an email
- * platform can fill the email at send time. Pair it with toTemplateData(),
- * which flattens RenderData into the shape these tags expect.
- */
-import type { Condition, ConditionRule, DataItem, DataSource, FieldValue, RenderData, RepeatSpec, TagFilter } from '../types';
+import type { DataItem, FieldValue, RenderData, TagFilter } from "../types/data";
+import type { Condition, ConditionRule, DataSource, RepeatSpec } from "../types/design";
 import type { TemplateState } from '../types/internal';
 import { escapeHtml, formatValue } from '../data/format';
 import { listItems } from '../data/scope';

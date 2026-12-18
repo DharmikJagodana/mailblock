@@ -7,7 +7,8 @@
  * exported HTML chunk for it), and listed in `warnings`.
  */
 import type { Device } from "../types/enums";
-import type { Block, Border, Column, EmailDesign, Row, UnlayerImportResult } from '../types';
+import type { Block, Border, Column, EmailDesign, Row } from "../types/design";
+import type { UnlayerImportResult } from "../types/importers";
 import { createDesign, defaultBody, defaultColumnProps, defaultProps, defaultRowProps, newId } from '../schema/defaults';
 import { WarningText } from '../catalog';
 import { Align, BlockType, BorderStyle, Direction, Orientation, SocialNetwork, SocialShape } from "../types/enums";

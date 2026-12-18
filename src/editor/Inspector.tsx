@@ -1,4 +1,4 @@
-import type { Block, BodyProps, EmailDesign, RepeatSpec, Row, RowGroup } from '../types';
+import type { Block, BodyProps, EmailDesign, RepeatSpec, Row, RowGroup } from "../types/design";
 import type { PathOption } from '../types/internal';
 import React from 'react';
 import { canLeaveGroup, findBlock, findColumn, findRow, removeGroup, repeatOf, setRepeatMode, setRowCells, setRowGroup, ungroup, updateBlock, updateBlockProps, updateBody, updateColumn, updateGroup, updateRow } from '../schema/ops';

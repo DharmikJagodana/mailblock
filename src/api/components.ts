@@ -1,9 +1,6 @@
-/**
- * Pure functions for linked (central) components inside a design. They work
- * on the design only; loading and saving versions is done through a store
- * (see mailblocks/library).
- */
-import type { Block, ComponentContent, ComponentRef, ComponentUse, CreateResult, EmailDesign, Position, Result, Row, RowGroup, Slot, VersionSpec } from '../types';
+import type { CreateResult, Position, Result } from "../types/api";
+import type { Block, ComponentRef, EmailDesign, Row, RowGroup, VersionSpec } from "../types/design";
+import type { ComponentContent, ComponentUse, Slot } from "../types/library";
 import { z } from 'zod';
 import { createRow, newId } from '../schema/defaults';
 import { BlockPropsSchemas, VersionSpecSchema } from '../schema/zod';

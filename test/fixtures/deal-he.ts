@@ -1,9 +1,4 @@
-/**
- * The demo quote with Hebrew data: Hebrew names, stages and line items, a
- * Latin brand name inside Hebrew text, shekel amounts and an Israeli locale.
- * Used with the demo's Hebrew version to check a fully Hebrew email.
- */
-import type { DataItem, RenderData } from '../../src/types';
+import type { DataItem, RenderData } from "../../src/types/data";
 import { dealItem } from './deal';
 
 const line = (id: string, name: string, qty: number, price: number, status: string, color: string, due: string, done = false): DataItem => ({

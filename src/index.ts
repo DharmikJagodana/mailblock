@@ -6,5 +6,5 @@ export * from './quality';
 export * from './compat';
 export { text, english, fillTemplate, BLOCK_NAMES } from './text';
 export * from './send';
-export type * from './types';
 export * from './types/enums';
+export type * from './types/text';

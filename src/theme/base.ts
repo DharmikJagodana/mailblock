@@ -1,4 +1,4 @@
-import type { ThemeContent } from '../types';
+import type { ThemeContent } from "../types/theme";
 import { DEFAULT_FONT } from '../schema/defaults';
 /**
  * The built-in base theme. Every theme sits on top of it, so a theme only

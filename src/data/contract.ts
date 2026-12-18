@@ -1,5 +1,7 @@
 import type { TextSource, JsonObjectSchema } from "../types/internal";
-import type { Block, Condition, ContractField, ContractOptions, DataContract, DataIssue, DataItem, DataSchema, DataSource, EmailDesign, FieldDef, FieldValue, PlainData, RenderData, Row, Text } from '../types';
+import type { ContractField, ContractOptions, DataContract, DataIssue, DataItem, DataSchema, FieldDef, FieldValue, PlainData, RenderData } from "../types/data";
+import type { Block, Condition, DataSource, EmailDesign, Row } from "../types/design";
+import type { Text } from "../types/text";
 import { fromPlainData, isRenderData } from './plain';
 import { listItems, resolvePath, rootScope } from './scope';
 import { MERGE_TAG } from './filters';

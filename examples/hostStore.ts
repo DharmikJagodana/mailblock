@@ -1,4 +1,6 @@
-import type { ComponentCatalog, ComponentContent, ComponentInfo, ComponentVersion, EmailDesign, SaveComponentRequest, Tags, ThemeCatalog, ThemeContent, ThemeInfo, ThemeVersion, VersionInfo } from '../src/types';
+import type { EmailDesign } from "../src/types/design";
+import type { ComponentCatalog, ComponentContent, ComponentInfo, ComponentVersion, SaveComponentRequest, Tags, ThemeCatalog, ThemeInfo, ThemeVersion, VersionInfo } from "../src/types/library";
+import type { ThemeContent } from "../src/types/theme";
 import { MailblocksError } from '../src/api/functions';
 import { ErrorCode } from "../src/types/enums";
 

@@ -1,4 +1,5 @@
-import type { MergeTag, RenderData } from '../types';
+import type { RenderData } from "../types/data";
+import type { MergeTag } from "../types/editor";
 import React, { useContext, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { EditorContext } from './context';

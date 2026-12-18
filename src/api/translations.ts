@@ -1,4 +1,7 @@
-import type { ContentField, EmailDesign, LanguageSummary, LanguageVersion, Text, TranslationField, TranslationFile, TranslationStatus } from '../types';
+import type { ContentField } from "../types/api";
+import type { EmailDesign, LanguageVersion } from "../types/design";
+import type { Text } from "../types/text";
+import type { LanguageSummary, TranslationField, TranslationFile, TranslationStatus } from "../types/translations";
 import { contentFields, setContent } from './content';
 import { MailblocksError } from './functions';
 import { ErrorText } from '../catalog';

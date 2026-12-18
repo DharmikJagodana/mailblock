@@ -1,8 +1,4 @@
-/**
- * Pure, immutable edit operations on a design. The editor's store and the
- * tests both use these, so every edit is easy to undo (keep the old object).
- */
-import type { Block, BlockLocation, BodyProps, Column, EmailDesign, RepeatSpec, Row, RowGroup, RowRun } from '../types';
+import type { Block, BlockLocation, BodyProps, Column, EmailDesign, RepeatSpec, Row, RowGroup, RowRun } from "../types/design";
 import { cloneWithNewIds, createColumn, newId } from './defaults';
 import { NodeKind, RepeatMode } from '../types/enums';
 

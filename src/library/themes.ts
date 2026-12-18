@@ -1,8 +1,6 @@
-/**
- * Reading themes from the catalog your app provides: get a theme at a
- * version or tag and follow `extends`. Nothing here saves.
- */
-import type { EmailDesign, ResolvedTheme, ThemeContent, ThemeRef, ThemeSource, ThemeVersion, VersionSpec } from '../types';
+import type { EmailDesign, ThemeRef, VersionSpec } from "../types/design";
+import type { ThemeSource, ThemeVersion } from "../types/library";
+import type { ResolvedTheme, ThemeContent } from "../types/theme";
 import { MailblocksError } from '../api/functions';
 import { mergeThemes, resolveTheme } from '../theme/apply';
 import { resolveVersion } from './versions';

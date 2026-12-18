@@ -4,7 +4,7 @@
  * REST API, a script), and to produce JSON Schema for tool definitions.
  */
 import { AggregateFn, Align, BorderStyle, ConditionMatch, ConditionOp, Device, Direction, FieldRenderer, LabelPosition, ListStyle, NumberStyle, Orientation, RepeaterLayout, SocialNetwork, SocialShape, SortDirection, TextAlign, VAlign, enumValues } from '../types/enums';
-import type { BlockTypeName, ValidationIssue } from '../types';
+import type { BlockTypeName, ValidationIssue } from "../types/design";
 import { z } from 'zod';
 
 const color = z.string().describe('CSS colour such as #1f2328, or "" for none/inherit');

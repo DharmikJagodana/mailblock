@@ -183,7 +183,7 @@
   },
   "scripts": {
     "dev": "vite --config playground/vite.config.ts",
-    "build": "tsup",
+    "build": "node --max-old-space-size=4096 node_modules/tsup/dist/cli-default.js",
     "build:playground": "vite build --config playground/vite.config.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",

@@ -1,4 +1,6 @@
-import type { DataSchema, DataSource, FieldDef, MergeTag } from '../types';
+import type { DataSchema, FieldDef } from "../types/data";
+import type { DataSource } from "../types/design";
+import type { MergeTag } from "../types/editor";
 import type { PathOption } from '../types/internal';
 import { KnownFieldType } from '../types/enums';
 

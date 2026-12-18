@@ -1,13 +1,6 @@
-/**
- * Editor configuration: text, icons, which blocks and panels show, and slots for
- * your own UI. Pass it as <EmailEditor config={...}>. Everything is optional;
- * the defaults are the English editor with every block and panel.
- *
- * Text is keyed by its English wording ("gettext" style), so a translation is a
- * plain object: { 'Undo': 'Rückgängig', 'Move up': 'Nach oben' }. Placeholders
- * look like {name}: 'Row {n}'.
- */
-import type { BlockType, EditorConfig, FieldOptions, IconName, StarterTemplate, Text, Translate } from '../types';
+import type { EditorConfig, FieldOptions, IconName, StarterTemplate, Translate } from "../types/editor";
+import type { BlockType } from "../types/enums";
+import type { Text } from "../types/text";
 import type { ResolvedConfig } from '../types/internal';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { SVG_ICONS } from './design/icons';

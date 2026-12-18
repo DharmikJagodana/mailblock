@@ -1,20 +1,6 @@
-/**
- * The functional interface: small, pure functions that each make one change to
- * a design and return a new design. They never mutate their input, check every
- * argument, and throw a MailblocksError with a code and a readable message when
- * something is wrong. The editor, an MCP server, a REST API or a script can all
- * call them directly.
- *
- * Conventions
- * - Every change function takes (design, input) and returns { design } plus
- *   the id it created, if any: { design, id }.
- * - Positions are final indexes: position 0 puts the node first; "end" (the
- *   default) puts it last; { before: id } / { after: id } place it next to a
- *   sibling.
- * - Partial props are merged over the type's defaults, so callers only send
- *   what they want to change.
- */
-import type { Block, BlockInput, BodyProps, Column, ColumnProps, Condition, CreateResult, Device, EmailDesign, OutlineRow, Position, RepeatSpec, Result, Row, RowGroup, RowInput, RowProps, Visibility } from '../types';
+import type { BlockInput, CreateResult, OutlineRow, Position, Result, RowInput } from "../types/api";
+import type { Block, BodyProps, Column, ColumnProps, Condition, EmailDesign, RepeatSpec, Row, RowGroup, RowProps, Visibility } from "../types/design";
+import type { Device } from "../types/enums";
 import { z } from 'zod';
 import {
   cloneWithNewIds,

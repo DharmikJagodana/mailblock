@@ -6,7 +6,8 @@
  * builder can produce, plus what custom HTML and CSS can bring in.
  */
 import type { CompatRule } from "../types/internal";
-import { CompatIssue, CompatReport, EmailDesign } from '../types';
+import { CompatIssue, CompatReport } from "../types/compat";
+import { EmailDesign } from "../types/design";
 import { ClientId, IssueLevel } from "../types/enums";
 
 export const CLIENTS: Record<ClientId, string> = {

@@ -1,4 +1,4 @@
-import type { EmailDesign } from '../src/types';
+import type { EmailDesign } from "../src/types/design";
 import { describe, expect, it } from 'vitest';
 import * as api from '../src/api';
 import { normalizeDesign, validateDesign } from '../src/schema';

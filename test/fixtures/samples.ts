@@ -1,9 +1,7 @@
-/**
- * Every sample email (the starters, the playground demo, an Unlayer import
- * and one with every block type), each with German, Arabic and Japanese
- * versions, for checks that the rendered HTML holds up in each language.
- */
-import type { BlockType, CustomBlockRenderer, EmailDesign, RenderData, Row } from '../../src/types';
+import type { RenderData } from "../../src/types/data";
+import type { EmailDesign, Row } from "../../src/types/design";
+import type { BlockType } from "../../src/types/enums";
+import type { CustomBlockRenderer } from "../../src/types/render";
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { addLanguage, setTranslation, textOnly, translatableFields } from '../../src/api/translations';

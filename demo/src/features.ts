@@ -1,4 +1,5 @@
-import type { DataSchema, EmailDesign, RenderData } from '../../src/types';
+import type { DataSchema, RenderData } from "../../src/types/data";
+import type { EmailDesign } from "../../src/types/design";
 import { importUnlayerDesign } from '../../src/importers/unlayer';
 import { createBlock, createDesign, createRow } from '../../src/schema/defaults';
 import { demoDesign } from '../../playground/demo';

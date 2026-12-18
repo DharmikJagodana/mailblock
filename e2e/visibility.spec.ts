@@ -1,4 +1,4 @@
-import type { Block, Row } from '../src/types';
+import type { Block, Row } from "../src/types/design";
 import { expect, test } from '@playwright/test';
 import { renderEmail } from '../src/render/node';
 import { createBlock, createDesign, createRow } from '../src/schema';

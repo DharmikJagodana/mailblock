@@ -1,4 +1,4 @@
-import type { BlockType } from '../types';
+import type { BlockType } from "../types/enums";
 import { BLOCK_NAMES } from '../text';
 import { BlockGroup } from '../types/enums';
 

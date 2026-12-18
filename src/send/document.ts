@@ -1,10 +1,4 @@
-/**
- * The parts of an email around its content: the inbox preview text
- * (preheader), the <title>, the language and direction, and the <meta> tags
- * mail apps read. mailblock's own renders already have all of these; use
- * these for HTML from other editors, or to set them per recipient.
- */
-import type { PreheaderOptions } from '../types';
+import type { PreheaderOptions } from "../types/send";
 import type { Token } from '../types/internal';
 import { nextToken, escapeAttr, escapeText } from './html';
 import { ErrorText } from '../catalog';

@@ -1,5 +1,5 @@
 import { DateStyle, enumValues, UnitDisplay, NumberStyle, CurrencyDisplay } from '../types/enums';
-import type { LocaleOptions, NumberSpec } from '../types';
+import type { LocaleOptions, NumberSpec } from "../types/data";
 
 /**
  * Locale-aware date and number formatting, built on Intl so every language,

@@ -1,17 +1,5 @@
-/**
- * Theme resolution: theme + design → a design with every style value filled
- * in and every token swapped for its value. The renderer then works on plain
- * values, so the HTML that goes out has no theme logic in it.
- *
- * For each style prop the first of these that gives a value wins:
- *   1. the node's own value (a fixed value or a token reference)
- *   2. the node's variant         theme.elements.button.outline
- *   3. the surface it sits on     nearest column, row or group surface (colours only)
- *   4. the element's default      theme.elements.button.default
- * A prop counts as "own value" unless it is missing, "" or still the
- * builder's default, so existing designs keep every value they changed.
- */
-import type { ApplyThemeResult, Block, BodyProps, Column, ElementStyle, EmailDesign, ResolvedTheme, Row, RowGroup, Surface, ThemeContent, ThemeElements, ThemeTokens, TokenResolver, TokenValue, WebFont } from '../types';
+import type { Block, BodyProps, Column, EmailDesign, Row, RowGroup, WebFont } from "../types/design";
+import type { ApplyThemeResult, ElementStyle, ResolvedTheme, Surface, ThemeContent, ThemeElements, ThemeTokens, TokenResolver, TokenValue } from "../types/theme";
 import { defaultBody, defaultColumnProps, defaultProps, defaultRowProps } from '../schema/defaults';
 import { BASE_THEME } from './base';
 import { BODY_STYLE_KEYS_PUBLIC, CONTENT_KEYS } from './keys';

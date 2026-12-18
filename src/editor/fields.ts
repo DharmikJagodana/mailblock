@@ -1,4 +1,4 @@
-import type { FieldOptions } from '../types';
+import type { FieldOptions } from "../types/editor";
 import type { ResolvedField } from '../types/internal';
 import React, { useContext } from 'react';
 import { useConfig } from './config';

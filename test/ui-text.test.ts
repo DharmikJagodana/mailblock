@@ -1,4 +1,4 @@
-import type { Text } from '../src/types';
+import type { Text } from "../src/types/text";
 import { describe, expect, it } from 'vitest';
 import { EDITOR_MESSAGES } from '../src/editor/messages';
 import { BUILT_IN_LOCALES } from '../src/editor/i18n';

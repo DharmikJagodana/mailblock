@@ -1,5 +1,5 @@
-/** Server entry: render with the Node MJML compiler. */
-import type { EmailDesign, RenderEnv, RenderOptions, RenderResponse, RenderResult } from '../types';
+import type { EmailDesign } from "../types/design";
+import type { RenderEnv, RenderOptions, RenderResponse, RenderResult } from "../types/render";
 import mjml2html from 'mjml';
 import { renderWith } from './render';
 

@@ -1,5 +1,5 @@
-/** Browser entry: loads mjml-browser lazily (about 1 MB) the first time it is needed. */
-import type { EmailDesign, MjmlCompiler, RenderEnv, RenderOptions, RenderResponse, RenderResult } from '../types';
+import type { EmailDesign } from "../types/design";
+import type { MjmlCompiler, RenderEnv, RenderOptions, RenderResponse, RenderResult } from "../types/render";
 import { renderWith } from './render';
 
 let compiler: Promise<MjmlCompiler> | null = null;

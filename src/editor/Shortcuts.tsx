@@ -1,5 +1,4 @@
-/** The keyboard shortcuts dialog ("?" or the keyboard button in the top bar). */
-import type { ShortcutGroup } from '../types';
+import type { ShortcutGroup } from "../types/editor";
 import React, { useEffect, useRef } from 'react';
 import { useIcon, useT } from './config';
 import { EditorIcon } from '../types/enums';

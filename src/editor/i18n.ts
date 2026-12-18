@@ -1,14 +1,4 @@
-/**
- * The editor's own language: which translation its buttons, panels and hints
- * use, and which way it reads (left to right or right to left).
- *
- * Translations are plain objects keyed by the English text, one per language:
- *   { "Undo": "تراجع", "{n} columns": "{n} أعمدة" }
- * Built-in ones load on demand; pass your own with config.locales, or
- * override single strings with config.messages. Lookups fall back from the
- * full locale to its language to English (de-CH → de → en), using i18next.
- */
-import type { EditorMessages } from '../types';
+import type { EditorMessages } from "../types/editor";
 import i18next, { type i18n as I18n } from 'i18next';
 import { Direction } from '../types/enums';
 

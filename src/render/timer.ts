@@ -1,5 +1,5 @@
-/** Countdown timer helpers: parse the end time, work out what is left, draw a static countdown. */
-import type { Remaining, TimerProps } from '../types';
+import type { TimerProps } from "../types/design";
+import type { Remaining } from "../types/render";
 import { escapeHtml } from '../data/format';
 import { Align, UnitDisplay } from "../types/enums";
 

@@ -4,7 +4,9 @@
  * itself lives in your ThemeCatalog.
  */
 import type { ThemeTarget } from "../types/internal";
-import type { Block, BlockType, EmailDesign, Row, ThemeRef, VersionSpec, Result } from '../types';
+import type { Result } from "../types/api";
+import type { Block, EmailDesign, Row, ThemeRef, VersionSpec } from "../types/design";
+import type { BlockType } from "../types/enums";
 import { defaultBody, defaultColumnProps, defaultProps, defaultRowProps } from '../schema/defaults';
 import { styleKeys } from '../theme/apply';
 import { MailblocksError } from './functions';

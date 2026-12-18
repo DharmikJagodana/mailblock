@@ -1,5 +1,4 @@
-/** The editor screen: a template from the database, or a feature demo. */
-import type { EmailDesign } from '../../src/types';
+import type { EmailDesign } from "../../src/types/design";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { saveComponentTo, templateVersions } from '../../examples/hostStore';
 import { EmailEditor, EmailPreview, HistoryPanel, type EditorConfig, type EmailEditorHandle, type SavedRow } from '../../src/editor';

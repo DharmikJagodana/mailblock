@@ -1,5 +1,10 @@
 import type { PreviewProps } from '../types/internal';
-import type { ComponentSource, CustomBlockRenderer, EditorConfig, EmailDesign, RenderData, RenderResult, ResolvedTheme, ThemeSource } from '../types';
+import type { RenderData } from "../types/data";
+import type { EmailDesign } from "../types/design";
+import type { EditorConfig } from "../types/editor";
+import type { ComponentSource, ThemeSource } from "../types/library";
+import type { CustomBlockRenderer, RenderResult } from "../types/render";
+import type { ResolvedTheme } from "../types/theme";
 import React, { useEffect, useMemo, useState } from 'react';
 import { renderEmailInBrowser } from '../render/browser';
 import { EditorContext } from './context';

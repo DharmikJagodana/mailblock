@@ -1,4 +1,5 @@
-import type { ComponentSource, ComponentVersion, EmailDesign, ResolveOptions, ResolvedUse, Row, RowGroup, VersionSpec } from '../types';
+import type { EmailDesign, Row, RowGroup, VersionSpec } from "../types/design";
+import type { ComponentSource, ComponentVersion, ResolveOptions, ResolvedUse } from "../types/library";
 import { MailblocksError } from '../api/functions';
 import { instantiate } from '../api/components';
 import { resolveVersion } from './versions';

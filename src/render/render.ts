@@ -1,4 +1,8 @@
-import type { ComponentSource, EmailDesign, MjmlCompiler, RecipientLocale, RenderData, RenderOptions, RenderResult, ResolvedTheme, ResolvedUse, ThemeContent, ThemeSource, ToMjmlOptions } from '../types';
+import type { RecipientLocale, RenderData } from "../types/data";
+import type { EmailDesign } from "../types/design";
+import type { ComponentSource, ResolvedUse, ThemeSource } from "../types/library";
+import type { MjmlCompiler, RenderOptions, RenderResult, ToMjmlOptions } from "../types/render";
+import type { ResolvedTheme, ThemeContent } from "../types/theme";
 import { resolveDesign } from '../library/resolve';
 import { loadTheme } from '../library/themes';
 import { applyTheme, designUsesTokens } from '../theme/apply';

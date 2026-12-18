@@ -1,4 +1,4 @@
-import type { EmailDesign } from '../src/types';
+import type { EmailDesign } from "../src/types/design";
 import * as api from '../src/api';
 import { createMemoryLibrary, type ComponentStore, type TemplateStore, type ThemeStore } from '../examples/hostStore';
 import { demoDesign } from './demo';

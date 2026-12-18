@@ -1,4 +1,4 @@
-import type { Block, DesignChange, EmailDesign, Row } from '../types';
+import type { Block, DesignChange, EmailDesign, Row } from "../types/design";
 import { ChangeText } from '../catalog';
 import { ChangeTarget, DesignChangeKind } from '../types/enums';
 

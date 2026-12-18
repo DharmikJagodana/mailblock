@@ -1,4 +1,5 @@
-import type { EmailDesign, ResolvedTheme, TokenizeOptions } from '../types';
+import type { EmailDesign } from "../types/design";
+import type { ResolvedTheme, TokenizeOptions } from "../types/theme";
 import { BODY_STYLE_KEYS_PUBLIC, isContentKey } from './keys';
 import { tokenRef, tokenResolver } from './tokens';
 /** Preferred colour token per prop name, when several tokens hold the same value. */
