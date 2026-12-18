@@ -696,6 +696,8 @@ const es: Record<string, string> = {
   "Underline links": "Subrayar enlaces",
   Undo: "Deshacer",
   "Undo (Ctrl+Z)": "Deshacer (Ctrl+Z)",
+  Save: "Guardar",
+  "Couldn’t save the email.": "No se pudo guardar el correo.",
   Undone: "Deshecho",
   Ungroup: "Desagrupar",
   "Ungroup (keep rows)": "Desagrupar (conservar filas)",

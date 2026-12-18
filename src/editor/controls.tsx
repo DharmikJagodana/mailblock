@@ -4,7 +4,7 @@ import { FONT_STACKS } from '../schema/defaults';
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
 import { FieldOptionsContext, useFieldOptions } from './fields';
-import { Align, BorderStyle, EditorIcon, FormatKind, RepeaterLayout } from '../types/enums';
+import { Align, BorderStyle, EditorErrorSource, EditorIcon, FormatKind, RepeaterLayout } from '../types/enums';
 
 /** `aliases` are earlier titles of the same section, so `hiddenSections` written for them keep working. */
 export function Section({ title, children, defaultOpen = true, aliases }: { title: string; children: React.ReactNode; defaultOpen?: boolean; aliases?: string[] }) {
@@ -467,7 +467,7 @@ export function CropModal({ file, onDone, onCancel, maxWidth = 1200 }: { file: F
 }
 
 export function ImageInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const { uploadImage } = useEditor();
+  const { uploadImage, reportError } = useEditor();
   const ref = useRef<HTMLInputElement>(null);
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -481,6 +481,7 @@ export function ImageInput({ value, onChange }: { value: string; onChange: (v: s
     try {
       onChange(await uploadImage(f));
     } catch (err) {
+      reportError?.(EditorErrorSource.Upload, err);
       setError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
       setBusy(false);

@@ -20,6 +20,26 @@ test.describe('editing', () => {
     await expect.poll(() => blockCount(page)).toBe(before + 1);
   });
 
+  test('reports what changed, unsaved changes and Ctrl+S to the app', async ({ page }) => {
+    await openEditor(page);
+    const events = () => page.evaluate(() => ((window as unknown as { __mbEvents?: { type: string }[] }).__mbEvents ?? []).map((e) => JSON.stringify(e)));
+    await expect(page.locator('.pg-title')).toContainText('No unsaved changes');
+    await page.locator('.mb-palette-item', { hasText: 'Divider' }).click();
+    await expect(page.locator('.pg-title')).toContainText('Unsaved changes');
+    await expect.poll(events).toContainEqual(expect.stringContaining('"type":"change","source":"edit","language":null,"changes":["Row'));
+    expect(await events()).toContainEqual('{"type":"dirty","dirty":true}');
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    // Back to the design as loaded: nothing left to save.
+    await expect.poll(events).toContainEqual('{"type":"dirty","dirty":false}');
+    await expect.poll(events).toContainEqual(expect.stringContaining('"source":"undo"'));
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await page.locator('.mb-canvas').click({ position: { x: 6, y: 6 } });
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.pg-title')).toContainText(/Saved as v\d+/);
+    await expect.poll(events).toContainEqual(expect.stringMatching(/"type":"save"/));
+    expect((await events()).at(-1)).toBe('{"type":"dirty","dirty":false}');
+  });
+
   test('selecting a block shows its settings', async ({ page }) => {
     await openEditor(page);
     await page.locator('.mb-canvas .mb-block', { hasText: 'Your quote is ready' }).first().click();

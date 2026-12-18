@@ -696,6 +696,8 @@ const ar: Record<string, string> = {
   "Underline links": "تسطير الروابط",
   Undo: "تراجع",
   "Undo (Ctrl+Z)": "تراجع (Ctrl+Z)",
+  Save: "حفظ",
+  "Couldn’t save the email.": "تعذّر حفظ الرسالة.",
   Undone: "تم التراجع",
   Ungroup: "فك التجميع",
   "Ungroup (keep rows)": "فك التجميع (إبقاء الصفوف)",

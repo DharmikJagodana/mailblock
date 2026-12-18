@@ -100,7 +100,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
   const [brand, setBrand] = useState(false);
   // The app owns the subject, saving, preview and history; the editor only edits.
   const [subject, setSubject] = useState(() => localStorage.getItem(SUBJECT_KEY) ?? (START_LANG === 'he' ? 'הצעת המחיר עבור {{item.name}}' : 'Your quote for {{item.name}}'));
-  const [status, setStatus] = useState('All changes saved');
+  const [status, setStatus] = useState('No unsaved changes');
   const [panel, setPanel] = useState<'history' | 'preview' | null>(null);
   // Until someone picks a language, the editor follows the browser's ("auto").
   const [uiLocale, setUiLocale] = useState(() => localStorage.getItem('mb-ui-locale') || 'auto');
@@ -160,13 +160,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
         <button
           type="button"
           className="pg-btn pg-primary"
-          onClick={async () => {
-            const d = ref.current?.getDesign();
-            if (!d) return;
-            const v = await store.createTemplateVersion('welcome', d, { note: 'Saved from the playground', createdBy: 'You' });
-            setHistoryKey((k) => k + 1);
-            setStatus(`Saved as v${v.version}`);
-          }}
+          onClick={() => void ref.current?.save()}
         >
           Save<span className="pg-long"> version</span>
         </button>
@@ -176,10 +170,25 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
       <EmailEditor
         ref={ref}
         value={initial}
-        onChange={(d) => {
+        onChange={(d, change) => {
+          // A draft survives a reload; a version is made only when someone saves.
           localStorage.setItem(KEY, JSON.stringify(d));
           setCurrent(d);
-          setStatus('All changes saved');
+          log({ type: 'change', source: change.source, language: change.language, changes: change.changes.map((c) => c.summary) });
+        }}
+        onSave={async (d) => {
+          const v = await store.createTemplateVersion('welcome', d, { note: 'Saved from the playground', createdBy: 'You' });
+          setHistoryKey((k) => k + 1);
+          setStatus(`Saved as v${v.version}`);
+          log({ type: 'save', version: v.version });
+        }}
+        onDirtyChange={(dirty) => {
+          if (dirty) setStatus('Unsaved changes');
+          log({ type: 'dirty', dirty });
+        }}
+        onError={(e) => {
+          console.warn(`[editor] ${e.source}: ${e.message}`);
+          log({ type: 'error', source: e.source, message: e.message });
         }}
         subject={subject}
         onSubjectChange={(v) => {
@@ -252,6 +261,11 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
       )}
     </div>
   );
+}
+
+/** What the editor reported, for the end-to-end tests to read. */
+function log(event: Record<string, unknown>) {
+  ((window as unknown as { __mbEvents?: unknown[] }).__mbEvents ??= []).push(event);
 }
 
 function confirmReset() {

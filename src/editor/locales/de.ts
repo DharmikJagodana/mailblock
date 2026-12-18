@@ -696,6 +696,8 @@ const de: Record<string, string> = {
   "Underline links": "Links unterstreichen",
   Undo: "Rückgängig",
   "Undo (Ctrl+Z)": "Rückgängig (Strg+Z)",
+  Save: "Speichern",
+  "Couldn’t save the email.": "Die E-Mail konnte nicht gespeichert werden.",
   Undone: "Rückgängig gemacht",
   Ungroup: "Gruppierung aufheben",
   "Ungroup (keep rows)": "Gruppierung aufheben (Zeilen behalten)",

@@ -1,9 +1,10 @@
-import type { History } from '../types/internal';
+import type { History, HistoryListener } from '../types/internal';
+import { ChangeSource } from '../types/enums';
 import { useCallback, useRef, useState } from 'react';
 const LIMIT = 100;
 const MERGE_MS = 800;
 
-export function useHistory<T>(initial: T, onChange?: (v: T) => void): History<T> {
+export function useHistory<T>(initial: T, onChange?: HistoryListener<T>): History<T> {
   const [state, setState] = useState({ past: [] as T[], present: initial, future: [] as T[] });
   const last = useRef<{ key?: string; at: number }>({ at: 0 });
   const cb = useRef(onChange);
@@ -16,7 +17,7 @@ export function useHistory<T>(initial: T, onChange?: (v: T) => void): History<T>
       const now = Date.now();
       const merge = !!mergeKey && last.current.key === mergeKey && now - last.current.at < MERGE_MS;
       last.current = { key: mergeKey, at: now };
-      queueMicrotask(() => cb.current?.(value));
+      queueMicrotask(() => cb.current?.(value, s.present, ChangeSource.Edit));
       return {
         past: merge ? s.past : [...s.past, s.present].slice(-LIMIT),
         present: value,
@@ -30,7 +31,7 @@ export function useHistory<T>(initial: T, onChange?: (v: T) => void): History<T>
       if (!s.past.length) return s;
       const prev = s.past[s.past.length - 1];
       last.current = { at: 0 };
-      queueMicrotask(() => cb.current?.(prev));
+      queueMicrotask(() => cb.current?.(prev, s.present, ChangeSource.Undo));
       return { past: s.past.slice(0, -1), present: prev, future: [s.present, ...s.future] };
     });
   }, []);
@@ -40,7 +41,7 @@ export function useHistory<T>(initial: T, onChange?: (v: T) => void): History<T>
       if (!s.future.length) return s;
       const next = s.future[0];
       last.current = { at: 0 };
-      queueMicrotask(() => cb.current?.(next));
+      queueMicrotask(() => cb.current?.(next, s.present, ChangeSource.Redo));
       return { past: [...s.past, s.present], present: next, future: s.future.slice(1) };
     });
   }, []);

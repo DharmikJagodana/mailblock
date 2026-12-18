@@ -696,6 +696,8 @@ const he: Record<string, string> = {
   "Underline links": "קו תחתון לקישורים",
   Undo: "ביטול",
   "Undo (Ctrl+Z)": "ביטול (Ctrl+Z)",
+  Save: "שמירה",
+  "Couldn’t save the email.": "לא ניתן היה לשמור את האימייל.",
   Undone: "בוטל",
   Ungroup: "פירוק קבוצה",
   "Ungroup (keep rows)": "פירוק קבוצה (שמירת השורות)",

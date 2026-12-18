@@ -4,12 +4,12 @@ import { getComponentAt } from '../library/manage';
 import { useEditor } from './context';
 import { useIcon, useT } from './config';
 import { useComponents } from './hooks';
-import { NodeKind } from '../types/enums';
+import { EditorErrorSource, NodeKind } from '../types/enums';
 
 /** Central components from your store, inserted as a live link or as an editable copy. */
 export function ComponentLibrary() {
   const t = useT();
-  const { components, update, select, selection, design, readOnly } = useEditor();
+  const { components, update, select, selection, design, readOnly, reportError } = useEditor();
   const list = useComponents(components);
   const [error, setError] = useState('');
   if (!components) return null;
@@ -65,6 +65,7 @@ export function ComponentLibrary() {
                         return { ...d, rows, groups: { ...(d.groups ?? {}), ...inst.groups } };
                       });
                     } catch (e) {
+                      reportError?.(EditorErrorSource.Component, e);
                       setError(e instanceof Error ? e.message : String(e));
                     }
                   }}

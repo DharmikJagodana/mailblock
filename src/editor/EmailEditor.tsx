@@ -1,6 +1,6 @@
 import type { DataSchema, RenderData } from "../types/data";
-import type { EmailDesign, ExportJsonOptions } from "../types/design";
-import type { CustomBlockDef, EditorConfig, EditorTokenOverrides, EditorViewport, EmailEditorHandle, EmailEditorProps, FontOption, MergeTag, SavedRow, Selection, ToolbarMenuItem, ToolbarOptions } from "../types/editor";
+import type { DesignChange, EmailDesign, ExportJsonOptions } from "../types/design";
+import type { CustomBlockDef, EditorChange, EditorConfig, EditorTokenOverrides, EditorViewport, EmailEditorHandle, EmailEditorProps, FontOption, MergeTag, SavedRow, Selection, ToolbarMenuItem, ToolbarOptions } from "../types/editor";
 import type { ComponentCatalog, SaveComponentRequest, ThemeCatalog } from "../types/library";
 import type { Issue } from "../types/quality";
 import type { RenderOptions, RenderResult } from "../types/render";
@@ -13,6 +13,7 @@ import { renderEmailInBrowser } from '../render/browser';
 import { cloneWithNewIds, createBlock, createDesign, createRow } from '../schema/defaults';
 import { normalizeDesign } from '../schema/normalize';
 import { exportJson } from '../schema/json';
+import { diffDesigns } from '../schema/diff';
 import { tokensToCssVars } from './design/tokens';
 import { ConfigContext, useResolvedConfig } from './config';
 import { NumberDraft } from './controls';
@@ -37,7 +38,7 @@ import { defaultLanguage, editInLanguage, listLanguages, localizeDesign } from '
 import { ToolbarMenu } from './Menu';
 import { languageName } from './langCodes';
 import { trapTab } from './dialog';
-import { BlockType, Density, Device, EditorColorScheme, EditorIcon, EditorPanel, IssueLevel, NodeKind, EditorDrawer } from '../types/enums';
+import { BlockType, Density, Device, EditorColorScheme, EditorErrorSource, EditorIcon, EditorPanel, IssueLevel, NodeKind, EditorDrawer } from '../types/enums';
 
 /** Width below which emails switch to their mobile layout (stacked columns, mobile-only blocks). */
 export const MOBILE_BREAKPOINT = 480;
@@ -88,7 +89,7 @@ const chipAtCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform })
 };
 
 export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
-  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = Device.Desktop, onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, onSaveComponent, subject, onSubjectChange, onAppearanceChange, themes = null, theme: themeProp = null } = props;
+  const { value, onChange, onSave, onDirtyChange, onError, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = Device.Desktop, onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, onSaveComponent, subject, onSubjectChange, onAppearanceChange, themes = null, theme: themeProp = null } = props;
   const cfg = useResolvedConfig(config);
   const uiLocale = cfg.locale;
   const customBlocks = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, d])), [customList]);
@@ -102,11 +103,45 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   /** Bumped to move focus into the palette search. */
   const [searchTick, setSearchTick] = useState(0);
-  const history = useHistory<EmailDesign>(normalizeDesign(value ?? createDesign()).design, onChange);
+  /** Language each pending edit went to, read when onChange is called for it. */
+  const langRef = useRef<string | null>(null);
+  const changeCb = useRef(onChange);
+  changeCb.current = onChange;
+  const history = useHistory<EmailDesign>(normalizeDesign(value ?? createDesign()).design, (next, previous, source) => {
+    const cb = changeCb.current;
+    if (!cb) return;
+    let changes: DesignChange[] | undefined;
+    const change: EditorChange = {
+      source,
+      language: langRef.current,
+      previous,
+      get changes() {
+        return (changes ??= diffDesigns(previous, next));
+      },
+    };
+    cb(next, change);
+  });
   const design = history.value;
   const lang = editLang && design.translations?.[editLang] ? editLang : null;
-  const langRef = useRef(lang);
   langRef.current = lang;
+  /** The design as last loaded or saved; anything else is an unsaved change. */
+  const [saved, setSaved] = useState<EmailDesign>(design);
+  const dirty = design !== saved;
+  const dirtyCb = useRef(onDirtyChange);
+  dirtyCb.current = onDirtyChange;
+  const firstDirty = useRef(true);
+  useEffect(() => {
+    if (firstDirty.current) {
+      firstDirty.current = false;
+      return;
+    }
+    dirtyCb.current?.(dirty);
+  }, [dirty]);
+  const errorCb = useRef(onError);
+  errorCb.current = onError;
+  const reportError = useCallback((source: EditorErrorSource, error: unknown) => {
+    errorCb.current?.({ source, message: error instanceof Error ? error.message : String(error), error });
+  }, []);
   /** What the canvas and inspector show: the design in the chosen language. */
   const shown = useMemo(() => (lang ? localizeDesign(design, lang) : design), [design, lang]);
   const [selection, setSelectionState] = useState<Selection>({ kind: 'body' });
@@ -195,8 +230,14 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   /** Set before undo/redo so the change isn't reported as an add or delete. */
   const fromHistory = useRef(false);
 
+  /** Replace the design without undo steps, and count it as saved. */
+  const load = useCallback((d: EmailDesign) => {
+    const next = normalizeDesign(d).design;
+    history.reset(next);
+    setSaved(next);
+  }, [history]);
   useEffect(() => {
-    if (value && value !== design) history.reset(normalizeDesign(value).design);
+    if (value && value !== design) load(value);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
@@ -205,6 +246,9 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const mergeTags = useMemo(() => buildMergeTags(dataSchema, extraTags, tokenPrefix), [dataSchema, extraTags, tokenPrefix]);
 
   const loaded = useResolvedTheme(themeProp ? null : themes, design.theme);
+  useEffect(() => {
+    if (loaded.error) reportError(EditorErrorSource.Load, loaded.error);
+  }, [loaded.error, reportError]);
   const theme: ResolvedTheme | null = useMemo(() => {
     if (themeProp) return 'sources' in themeProp ? (themeProp as ResolvedTheme) : resolveTheme(themeProp as ThemeContent, { id: design.theme?.themeId, overrides: design.theme?.overrides });
     if (loaded.data) return loaded.data;
@@ -292,9 +336,32 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     historyCb.current?.({ canUndo: history.canUndo, canRedo: history.canRedo });
   }, [history.canUndo, history.canRedo]);
 
+  // Saving: Ctrl/Cmd+S and handle.save() hand the design to onSave.
+  const saveCb = useRef(onSave);
+  saveCb.current = onSave;
+  const designRef = useRef(design);
+  designRef.current = design;
+  const save = useCallback(async (): Promise<boolean> => {
+    const cb = saveCb.current;
+    if (!cb) return false;
+    const d = designRef.current;
+    try {
+      const ok = (await cb(d)) !== false;
+      if (ok) setSaved(d);
+      return ok;
+    } catch (e) {
+      reportError(EditorErrorSource.Save, e);
+      announceRef.current(cfgRef.current.t('Couldn’t save the email.'));
+      return false;
+    }
+  }, [reportError]);
+
   useImperativeHandle(ref, () => ({
     getDesign: () => design,
-    setDesign: (d) => history.reset(normalizeDesign(d).design),
+    setDesign: load,
+    save,
+    isDirty: () => designRef.current !== saved,
+    markSaved: (d) => setSaved(d ?? designRef.current),
     exportJson: (opts) => exportJson(design, opts),
     exportHtml: (opts) => renderWith(design, opts),
     renderHtml: (d, opts) => renderWith(normalizeDesign(d).design, opts),
@@ -316,7 +383,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     setLanguage: (l) => setEditLang(l && l !== defaultLanguage(design) ? l : null),
     openData: () => setPanel(EditorPanel.Data),
     closeData: () => setPanel((p) => (p === EditorPanel.Data ? null : p)),
-  }), [design, lang, history, renderWith, viewport, setViewport, selection, setSelection]);
+  }), [design, lang, history, renderWith, viewport, setViewport, selection, setSelection, load, save, saved]);
 
   const isLocked = useCallback(
     (id: string) => {
@@ -514,7 +581,11 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
       if (!inEditor) return;
       const typing = el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key.toLowerCase() === 'z' && !typing) {
+      if (mod && e.key.toLowerCase() === 's' && !e.shiftKey && !e.altKey && saveCb.current) {
+        // Works while typing too, like Save does everywhere else.
+        e.preventDefault();
+        void save();
+      } else if (mod && e.key.toLowerCase() === 'z' && !typing) {
         e.preventDefault();
         if (e.shiftKey) redo();
         else undo();
@@ -595,7 +666,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [config, history, undo, redo, selection, update, readOnly, design, isLocked, components, onEditComponent]);
+  }, [config, history, undo, redo, selection, update, readOnly, design, isLocked, components, onEditComponent, save]);
 
   const allKnownTags = useMemo(() => [...(knownTags ?? []), ...(extraTags ?? []).map((x) => x.value)], [knownTags, extraTags]);
   // A quick check (no rendering) for the count on the Check button.
@@ -654,6 +725,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     openIssue,
     setOpenIssue,
     subject: subject !== undefined ? { value: subject, onChange: onSubjectChange } : undefined,
+    reportError,
   };
 
   const { t, icon } = cfg;
@@ -882,7 +954,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
           </div>
           <DragOverlay dropAnimation={null} modifiers={[chipAtCursor]}>{dragLabel ? <div className="mb-drag-overlay">{dragLabel}</div> : null}</DragOverlay>
         </DndContext>
-        {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+        {shortcutsOpen && <ShortcutsDialog canSave={!!onSave} onClose={() => setShortcutsOpen(false)} />}
       </div>
     </EditorContext.Provider>
     </ConfigContext.Provider>

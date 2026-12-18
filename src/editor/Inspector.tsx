@@ -17,7 +17,7 @@ import { componentFromRows, linkRows, setComponentOverrides, setComponentVersion
 import { detachComponentRow } from '../library/manage';
 import { useComponents } from './hooks';
 import { ColoursSection, StyleSection } from './ThemeControls';
-import { BlockType, BorderStyle, CustomFieldKind, Device, Direction, EditorIcon, LabelPosition, ListStyle, NodeKind, Orientation, RepeatMode, RepeaterLayout, SocialNetwork, SocialShape, VAlign, DeviceChoice } from '../types/enums';
+import { BlockType, BorderStyle, CustomFieldKind, Device, Direction, EditorErrorSource, EditorIcon, LabelPosition, ListStyle, NodeKind, Orientation, RepeatMode, RepeaterLayout, SocialNetwork, SocialShape, VAlign, DeviceChoice } from '../types/enums';
 
 export function Inspector() {
   const t = useT();
@@ -1049,7 +1049,7 @@ function CustomFields({ block, set }: { block: Extract<Block, { type: typeof Blo
 
 function LinkedRowPanel({ row }: { row: Row }) {
   const t = useT();
-  const { components, update, select, onEditComponent, design, schema } = useEditor();
+  const { components, update, select, onEditComponent, design, schema, reportError } = useEditor();
   const ref = row.component!;
   const info = useComponent(components, ref.componentId);
   const versions = useComponentVersions(components, ref.componentId);
@@ -1121,6 +1121,7 @@ function LinkedRowPanel({ row }: { row: Row }) {
                 update(() => r.design);
                 select({ kind: 'row', id: r.rowIds[0] });
               } catch (e) {
+                reportError?.(EditorErrorSource.Component, e);
                 setError(e instanceof Error ? e.message : String(e));
               }
             }}
@@ -1138,7 +1139,7 @@ function LinkedRowPanel({ row }: { row: Row }) {
 /** Hand rows to the host as a new component, or a new version of one, and link them. The host stores it. */
 function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultName: string }) {
   const t = useT();
-  const { components, onSaveComponent, design, update, select } = useEditor();
+  const { components, onSaveComponent, design, update, select, reportError } = useEditor();
   const list = useComponents(components);
   const [target, setTarget] = React.useState('__new');
   const [name, setName] = React.useState(defaultName);
@@ -1180,6 +1181,7 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
               select({ kind: 'row', id: linked.id });
             }
           } catch (e) {
+            reportError?.(EditorErrorSource.Component, e);
             setMsg(e instanceof Error ? e.message : String(e));
           } finally {
             setBusy(false);
