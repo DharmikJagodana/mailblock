@@ -76,6 +76,23 @@ describe('diffDesigns', () => {
     expect(changes.find((c) => c.node === 'body')!.summary).toMatch(/preheader/);
     expect(diffDesigns(before, before)).toEqual([]);
   });
+
+  it('sees translations, the subject and data notes', () => {
+    const t = createBlock('text', { html: '<p>Hello</p>' });
+    const base = { ...createDesign([createRow([1], [[t]])]), translations: { de: { content: { [`${t.id}.html`]: { text: '<p>Hallo</p>', source: '<p>Hello</p>' } } } } };
+    const edited = { ...base, translations: { de: { content: { [`${t.id}.html`]: { text: '<p>Servus</p>', source: '<p>Hello</p>' } } } } };
+    const [c] = diffDesigns(base, edited);
+    expect(c).toMatchObject({ kind: 'changed', node: 'translation', language: 'de', keys: [`${t.id}.html`], id: t.id, summary: 'German text changed (1 field)' });
+    const added = diffDesigns(base, { ...base, translations: { ...base.translations, fr: { content: {} } } });
+    expect(added.map((x) => x.summary)).toEqual(['French version added']);
+    const removed = diffDesigns(base, { ...base, translations: {} });
+    expect(removed.map((x) => x.summary)).toEqual(['German version removed']);
+    // A changed source alone is an outdated translation, not an edit.
+    const source = { ...base, translations: { de: { content: { [`${t.id}.html`]: { text: '<p>Hallo</p>', source: '<p>Hi</p>' } } } } };
+    expect(diffDesigns(base, source)).toEqual([]);
+    expect(diffDesigns(base, { ...base, meta: { subject: 'New' } }).map((x) => x.node)).toEqual(['subject']);
+    expect(diffDesigns(base, { ...base, contract: { fields: { 'item.name': { required: true } } } }).map((x) => x.node)).toEqual(['contract']);
+  });
 });
 
 describe('starters and shortcuts', () => {

@@ -534,6 +534,10 @@ export interface DesignChange {
   row?: number;
   /** Prop names that changed, for "changed". */
   props?: string[];
+  /** For translation changes: the language code ("de"). */
+  language?: string;
+  /** For translation changes: the content keys that changed ("b_x1.html", "email.subject"). */
+  keys?: string[];
   /** One sentence: "Button text changed in row 2". */
   summary: string;
 }

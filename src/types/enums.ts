@@ -241,6 +241,9 @@ export const ChangeTarget = {
   Block: 'block',
   Group: 'group',
   Theme: 'theme',
+  Subject: 'subject',
+  Translation: 'translation',
+  Contract: 'contract',
 } as const;
 export type ChangeTarget = (typeof ChangeTarget)[keyof typeof ChangeTarget];
 
