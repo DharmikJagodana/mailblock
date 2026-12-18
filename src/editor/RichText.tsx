@@ -1,9 +1,11 @@
+import type { RichTextProps } from '../types/internal';
 import { focusIntent } from './focus';
 import React, { useEffect, useRef, useState } from 'react';
 import { sanitizeRichText } from '../render/sanitize';
 import { useEditor } from './context';
 import { useIcon, useT } from './config';
 import { MergeTagMenu } from './inputs';
+import { EditorIcon } from '../types/enums';
 
 const coarsePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
@@ -34,20 +36,11 @@ function placeCaretAtPointer(el: HTMLElement): void {
   sel?.addRange(range);
 }
 
-interface Props {
-  html: string;
-  onChange: (html: string) => void;
-  style?: React.CSSProperties;
-  tag?: 'div' | 'h1' | 'h2' | 'h3' | 'h4';
-  /** Headings are one line: no lists. */
-  inline?: boolean;
-}
-
 /**
  * Inline rich text editing on the canvas. Uses contentEditable and the
  * browser's editing commands; the stored HTML is sanitised on every change.
  */
-export function RichText({ html, onChange, style, tag = 'div', inline }: Props) {
+export function RichText({ html, onChange, style, tag = 'div', inline }: RichTextProps) {
   const ref = useRef<HTMLElement>(null);
   const last = useRef(html);
 
@@ -171,14 +164,14 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
         <button type="button" title={t('Italic')} aria-label={t('Italic')} onMouseDown={cmd('italic')}><i>I</i></button>
         <button type="button" title={t('Underline')} aria-label={t('Underline')} onMouseDown={cmd('underline')}><u>U</u></button>
         <button type="button" title={t('Strikethrough')} aria-label={t('Strikethrough')} onMouseDown={cmd('strikeThrough')}><s>S</s></button>
-        <button type="button" title={t('Link')} aria-label={t('Link')} onMouseDown={link}>{icon('link')}</button>
+        <button type="button" title={t('Link')} aria-label={t('Link')} onMouseDown={link}>{icon(EditorIcon.Link)}</button>
         {!inline && (
           <>
             <button type="button" title={t('Bulleted list')} aria-label={t('Bulleted list')} onMouseDown={cmd('insertUnorderedList')}>•≡</button>
             <button type="button" title={t('Numbered list')} aria-label={t('Numbered list')} onMouseDown={cmd('insertOrderedList')}>1≡</button>
           </>
         )}
-        <button type="button" title={t('Clear formatting')} aria-label={t('Clear formatting')} onMouseDown={cmd('removeFormat')}>{icon('clearFormat')}</button>
+        <button type="button" title={t('Clear formatting')} aria-label={t('Clear formatting')} onMouseDown={cmd('removeFormat')}>{icon(EditorIcon.ClearFormat)}</button>
         {mergeTags.length > 0 && (
           <button
             type="button"

@@ -3,24 +3,12 @@
  * from, plus "Start blank". Hosts add their own with config.starters, or turn
  * it off with starters: false.
  */
+import type { DataSchema, Row, StarterTemplate } from '../types';
 import React from 'react';
 import { createBlock, createRow } from '../schema/defaults';
-import type { DataSchema } from '../data/types';
-import type { Row } from '../schema/types';
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
-
-export interface StarterTemplate {
-  id: string;
-  /** English name; translated through the editor's messages. */
-  name: string;
-  description?: string;
-  icon?: React.ReactNode;
-  /** The rows to begin with. Called each time, so ids stay unique. */
-  rows: (ctx: { schema: DataSchema | null; tokenPrefix: string }) => Row[];
-  /** Only offer it when there's a data schema (data-driven starters). */
-  needsData?: boolean;
-}
+import { Align, BlockType, EditorIcon, TextAlign } from '../types/enums';
 
 const p = (s: string) => `<p>${s}</p>`;
 
@@ -44,10 +32,10 @@ export const DEFAULT_STARTERS: StarterTemplate[] = [
     rows: () => [
       createRow([1], [[createBlock('heading', { html: 'This month' }), createBlock('text', { html: p('A one-line intro to this issue.') })]]),
       createRow([1, 1], [
-        [createBlock('heading', { html: 'First story', level: 2, fontSize: 20 }), createBlock('text', { html: p('A short summary of the story.') }), createBlock('button', { text: 'Read the first story', href: 'https://example.com', align: 'left' })],
-        [createBlock('heading', { html: 'Second story', level: 2, fontSize: 20 }), createBlock('text', { html: p('A short summary of the story.') }), createBlock('button', { text: 'Read the second story', href: 'https://example.com', align: 'left' })],
+        [createBlock('heading', { html: 'First story', level: 2, fontSize: 20 }), createBlock('text', { html: p('A short summary of the story.') }), createBlock('button', { text: 'Read the first story', href: 'https://example.com', align: Align.Left })],
+        [createBlock('heading', { html: 'Second story', level: 2, fontSize: 20 }), createBlock('text', { html: p('A short summary of the story.') }), createBlock('button', { text: 'Read the second story', href: 'https://example.com', align: Align.Left })],
       ]),
-      createRow([1], [[createBlock('divider'), createBlock('text', { html: p('You get this email because you subscribed. <a href="{{unsubscribe_url}}">Unsubscribe from this list</a>.'), align: 'center' })]]),
+      createRow([1], [[createBlock('divider'), createBlock('text', { html: p('You get this email because you subscribed. <a href="{{unsubscribe_url}}">Unsubscribe from this list</a>.'), align: TextAlign.Center })]]),
     ],
   },
   {
@@ -84,13 +72,13 @@ export function StarterScreen({ onStart, onBlank }: { onStart: (rows: Row[]) => 
       <div className="mb-starter-grid">
         {starters.map((s) => (
           <button key={s.id} type="button" className="mb-starter-card" onClick={() => onStart(s.rows({ schema: schema ?? null, tokenPrefix }))}>
-            <span className="mb-starter-icon">{s.icon ?? icon(s.needsData ? 'data' : 'blocks')}</span>
+            <span className="mb-starter-icon">{s.icon ?? icon(s.needsData ? EditorIcon.Data : EditorIcon.Blocks)}</span>
             <span className="mb-starter-name">{t(s.name)}</span>
             {s.description && <span className="mb-starter-desc">{t(s.description)}</span>}
           </button>
         ))}
         <button type="button" className="mb-starter-card is-blank" onClick={onBlank}>
-          <span className="mb-starter-icon">{icon('text')}</span>
+          <span className="mb-starter-icon">{icon(BlockType.Text)}</span>
           <span className="mb-starter-name">{t('Start blank')}</span>
           <span className="mb-starter-desc">{t('One empty column to fill yourself')}</span>
         </button>

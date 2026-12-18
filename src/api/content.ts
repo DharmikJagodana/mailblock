@@ -7,75 +7,57 @@
  * Layout and theme stay as the designer made them, so generated copy can't
  * break the email.
  */
+import type { Block, ContentField, ContentWarning, EmailDesign, Text } from '../types';
 import { z } from 'zod';
 import { safeUrl } from '../data/format';
 import { sanitizeRichText } from '../render/sanitize';
-import type { Block, BlockType, EmailDesign } from '../schema/types';
 import { MailblocksError } from './functions';
-import { BLOCK_NAMES, text, type Text } from '../text';
-
-/** One writable piece of content. */
-export interface ContentField {
-  /** Key in the content object: "email.subject", or "<blockId>.<prop>". */
-  key: string;
-  blockId?: string;
-  blockType?: BlockType;
-  prop: string;
-  kind: 'text' | 'richText' | 'url' | 'imageUrl' | 'list' | 'table' | 'dateTime' | 'values';
-  /** Where it sits, for a writer: "Row 2 (Hero) › column 1 › heading (h1)". */
-  where: string;
-  /** The same place as a translatable template, for the editor. */
-  whereText?: Text;
-  /** Suggested limit in characters (plain text). */
-  maxLength?: number;
-  required?: boolean;
-  hint: string;
-  value: unknown;
-}
-
+import { BLOCK_NAMES, text } from '../text';
+import { ErrorText, WarningText } from '../catalog';
+import { ErrorCode, ContentKind, BlockType } from '../types/enums';
 const strip = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const RICH = 'Inline HTML: <p>, <strong>, <em>, <a href>, <br>, <ul>/<ol>/<li>, <span>. Merge tags such as {{item.name}} stay as written.';
 const URL_HINT = 'https:// URL, mailto:, tel: or a merge tag such as {{item.url}}';
 
 /** Which props of each block type are content, and how to write them. */
 const BLOCK_CONTENT: Partial<Record<BlockType, { prop: string; kind: ContentField['kind']; hint: string; maxLength?: number; required?: boolean }[]>> = {
-  heading: [{ prop: 'html', kind: 'richText', hint: 'Heading text. Short and specific. Inline tags only: <strong>, <em>, <a>, <br>.', maxLength: 80, required: true }],
-  text: [{ prop: 'html', kind: 'richText', hint: `Body copy. ${RICH}`, maxLength: 1200, required: true }],
+  heading: [{ prop: 'html', kind: ContentKind.RichText, hint: 'Heading text. Short and specific. Inline tags only: <strong>, <em>, <a>, <br>.', maxLength: 80, required: true }],
+  text: [{ prop: 'html', kind: ContentKind.RichText, hint: `Body copy. ${RICH}`, maxLength: 1200, required: true }],
   button: [
-    { prop: 'text', kind: 'text', hint: 'Button label: a verb and what happens ("Review the quote").', maxLength: 30, required: true },
-    { prop: 'href', kind: 'url', hint: URL_HINT, required: true },
+    { prop: 'text', kind: ContentKind.Text, hint: 'Button label: a verb and what happens ("Review the quote").', maxLength: 30, required: true },
+    { prop: 'href', kind: ContentKind.Url, hint: URL_HINT, required: true },
   ],
   image: [
-    { prop: 'src', kind: 'imageUrl', hint: 'https:// image URL (PNG, JPG or GIF; SVG and WebP fail in Gmail or Outlook).' },
-    { prop: 'alt', kind: 'text', hint: 'What the image shows, for screen readers and blocked images. Empty only for decoration.', maxLength: 125, required: true },
-    { prop: 'href', kind: 'url', hint: `Optional link. ${URL_HINT}` },
+    { prop: 'src', kind: ContentKind.ImageUrl, hint: 'https:// image URL (PNG, JPG or GIF; SVG and WebP fail in Gmail or Outlook).' },
+    { prop: 'alt', kind: ContentKind.Text, hint: 'What the image shows, for screen readers and blocked images. Empty only for decoration.', maxLength: 125, required: true },
+    { prop: 'href', kind: ContentKind.Url, hint: `Optional link. ${URL_HINT}` },
   ],
   video: [
-    { prop: 'url', kind: 'url', hint: 'YouTube or Vimeo URL; the email shows a linked thumbnail.' },
-    { prop: 'alt', kind: 'text', hint: 'What the video is about.', maxLength: 125 },
+    { prop: 'url', kind: ContentKind.Url, hint: 'YouTube or Vimeo URL; the email shows a linked thumbnail.' },
+    { prop: 'alt', kind: ContentKind.Text, hint: 'What the video is about.', maxLength: 125 },
   ],
-  menu: [{ prop: 'items', kind: 'list', hint: 'Links: [{ text, href }]. Keep labels to one or two words.' }],
-  social: [{ prop: 'icons', kind: 'list', hint: 'Profiles: [{ network, href }]. network is facebook, x, instagram, linkedin, youtube, tiktok, pinterest, github, whatsapp, web or email.' }],
+  menu: [{ prop: 'items', kind: ContentKind.List, hint: 'Links: [{ text, href }]. Keep labels to one or two words.' }],
+  social: [{ prop: 'icons', kind: ContentKind.List, hint: 'Profiles: [{ network, href }]. network is facebook, x, instagram, linkedin, youtube, tiktok, pinterest, github, whatsapp, web or email.' }],
   table: [
-    { prop: 'headers', kind: 'list', hint: 'Column headings, one string per column.' },
-    { prop: 'rows', kind: 'table', hint: 'Rows of cells (inline HTML), same number of cells as headings.' },
+    { prop: 'headers', kind: ContentKind.List, hint: 'Column headings, one string per column.' },
+    { prop: 'rows', kind: ContentKind.Table, hint: 'Rows of cells (inline HTML), same number of cells as headings.' },
   ],
-  html: [{ prop: 'html', kind: 'richText', hint: 'Raw HTML. Tables and inline styles only; scripts and forms are removed.' }],
+  html: [{ prop: 'html', kind: ContentKind.RichText, hint: 'Raw HTML. Tables and inline styles only; scripts and forms are removed.' }],
   field: [
-    { prop: 'label', kind: 'text', hint: 'Label shown before the value.', maxLength: 40 },
-    { prop: 'fallback', kind: 'text', hint: 'Shown when the value is empty.', maxLength: 60 },
+    { prop: 'label', kind: ContentKind.Text, hint: 'Label shown before the value.', maxLength: 40 },
+    { prop: 'fallback', kind: ContentKind.Text, hint: 'Shown when the value is empty.', maxLength: 60 },
   ],
   repeater: [
-    { prop: 'headers', kind: 'list', hint: 'Column headings of the table layout, one string per column, in order.' },
-    { prop: 'emptyText', kind: 'text', hint: 'Shown when there are no items.', maxLength: 80 },
-    { prop: 'totalsLabel', kind: 'text', hint: 'Label of the totals row.', maxLength: 30 },
+    { prop: 'headers', kind: ContentKind.List, hint: 'Column headings of the table layout, one string per column, in order.' },
+    { prop: 'emptyText', kind: ContentKind.Text, hint: 'Shown when there are no items.', maxLength: 80 },
+    { prop: 'totalsLabel', kind: ContentKind.Text, hint: 'Label of the totals row.', maxLength: 30 },
   ],
   timer: [
-    { prop: 'endAt', kind: 'dateTime', hint: 'End time: ISO date-time ("2026-12-31T18:00") or a merge tag.' },
-    { prop: 'expiredText', kind: 'text', hint: 'Shown once the time has passed.', maxLength: 80 },
-    { prop: 'labels', kind: 'values', hint: 'Unit labels: { days, hours, minutes, seconds }. Left at the English defaults, each language version uses its own words.' },
+    { prop: 'endAt', kind: ContentKind.DateTime, hint: 'End time: ISO date-time ("2026-12-31T18:00") or a merge tag.' },
+    { prop: 'expiredText', kind: ContentKind.Text, hint: 'Shown once the time has passed.', maxLength: 80 },
+    { prop: 'labels', kind: ContentKind.Values, hint: 'Unit labels: { days, hours, minutes, seconds }. Left at the English defaults, each language version uses its own words.' },
   ],
-  custom: [{ prop: 'values', kind: 'values', hint: 'The custom block\'s values object.' }],
+  custom: [{ prop: 'values', kind: ContentKind.Values, hint: 'The custom block\'s values object.' }],
 };
 
 /** Content that lives inside other props: a repeater's column headings sit in its columns. */
@@ -100,22 +82,22 @@ const KIND_SCHEMA: Record<ContentField['kind'], () => z.ZodTypeAny> = {
 };
 
 function blockText(b: Block): Text {
-  if (b.type === 'heading') return text('Heading (H{level})', { level: b.props.level });
-  if (b.type === 'custom') return text('Custom block "{kind}"', { kind: b.props.kind });
+  if (b.type === BlockType.Heading) return text('Heading (H{level})', { level: b.props.level });
+  if (b.type === BlockType.Custom) return text('Custom block "{kind}"', { kind: b.props.kind });
   return text(BLOCK_NAMES[b.type] ?? b.type);
 }
 
 function blockLabel(b: Block): string {
-  if (b.type === 'heading') return `heading (h${b.props.level})`;
-  if (b.type === 'custom') return `custom block "${b.props.kind}"`;
+  if (b.type === BlockType.Heading) return `heading (h${b.props.level})`;
+  if (b.type === BlockType.Custom) return `custom block "${b.props.kind}"`;
   return b.type;
 }
 
 /** Every writable piece of content in the design, in reading order. */
 export function contentFields(design: EmailDesign): ContentField[] {
   const out: ContentField[] = [
-    { key: 'email.subject', prop: 'subject', kind: 'text', where: 'Email', whereText: text('Subject'), maxLength: 60, required: true, hint: 'Subject line. Under 60 characters; the main benefit first.', value: (design.meta?.subject as string) ?? '' },
-    { key: 'email.preheader', prop: 'preheader', kind: 'text', where: 'Email', whereText: text('Preheader'), maxLength: 100, hint: 'Inbox preview text after the subject. Adds to it; does not repeat it.', value: design.body.preheader },
+    { key: 'email.subject', prop: 'subject', kind: ContentKind.Text, where: 'Email', whereText: text('Subject'), maxLength: 60, required: true, hint: 'Subject line. Under 60 characters; the main benefit first.', value: (design.meta?.subject as string) ?? '' },
+    { key: 'email.preheader', prop: 'preheader', kind: ContentKind.Text, where: 'Email', whereText: text('Preheader'), maxLength: 100, hint: 'Inbox preview text after the subject. Adds to it; does not repeat it.', value: design.body.preheader },
   ];
   design.rows.forEach((row, ri) => {
     if (row.component) return; // Linked components are written through their slots (setComponentOverrides).
@@ -175,11 +157,6 @@ export function contentJsonSchema(design: EmailDesign): Record<string, unknown> 
   return z.toJSONSchema(contentSchema(design), { unrepresentable: 'any' }) as Record<string, unknown>;
 }
 
-export interface ContentWarning {
-  key: string;
-  message: string;
-}
-
 const isTokenOnly = (s: string) => /^\s*\{\{[^}]+\}\}\s*$/.test(s);
 
 /**
@@ -196,7 +173,7 @@ export function setContent(design: EmailDesign, input: { content: Record<string,
   const fields = new Map(contentFields(design).map((f) => [f.key, f]));
   const parsed = contentSchema(design).safeParse(input.content);
   if (!parsed.success) {
-    throw new MailblocksError('invalid_input', parsed.error.issues.map((i) => `${i.path.join('.') || 'content'}: ${i.message}`).join('; '), parsed.error.issues);
+    throw new MailblocksError(ErrorCode.InvalidInput, parsed.error.issues.map((i) => `${i.path.join('.') || 'content'}: ${i.message}`).join('; '), parsed.error.issues);
   }
   const warnings: ContentWarning[] = [];
   const byBlock = new Map<string, Record<string, unknown>>();
@@ -205,14 +182,14 @@ export function setContent(design: EmailDesign, input: { content: Record<string,
     if (raw === undefined) continue;
     const f = fields.get(key)!;
     let v: unknown = raw;
-    if (f.kind === 'richText') v = f.blockType === 'html' ? String(raw) : sanitizeRichText(String(raw));
-    if ((f.kind === 'url' || f.kind === 'imageUrl') && v) {
+    if (f.kind === ContentKind.RichText) v = f.blockType === BlockType.Html ? String(raw) : sanitizeRichText(String(raw));
+    if ((f.kind === ContentKind.Url || f.kind === ContentKind.ImageUrl) && v) {
       const s = String(v);
-      if (!isTokenOnly(s) && !safeUrl(s)) throw new MailblocksError('invalid_input', `${key}: "${s}" is not a safe link. ${URL_HINT}.`);
-      if (f.kind === 'imageUrl' && /\.(svg|webp)(\?|$)/i.test(s)) warnings.push({ key, message: 'SVG and WebP images do not show in Gmail or Outlook on Windows; use PNG or JPG.' });
+      if (!isTokenOnly(s) && !safeUrl(s)) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.unsafeLink(key, s, URL_HINT));
+      if (f.kind === ContentKind.ImageUrl && /\.(svg|webp)(\?|$)/i.test(s)) warnings.push({ key, message: WarningText.imageFormat() });
     }
-    if (f.maxLength && typeof v === 'string' && strip(v).length > f.maxLength) warnings.push({ key, message: `${strip(v).length} characters; about ${f.maxLength} reads best here.` });
-    if (f.prop === 'alt' && !String(v).trim()) warnings.push({ key, message: 'Empty alt text: fine for decoration, otherwise describe the image.' });
+    if (f.maxLength && typeof v === 'string' && strip(v).length > f.maxLength) warnings.push({ key, message: WarningText.tooLong(strip(v).length, f.maxLength) });
+    if (f.prop === 'alt' && !String(v).trim()) warnings.push({ key, message: WarningText.emptyAlt() });
     if (key === 'email.subject') next = { ...next, meta: { ...(next.meta ?? {}), subject: String(v) } };
     else if (key === 'email.preheader') next = { ...next, body: { ...next.body, preheader: String(v) } };
     else byBlock.set(f.blockId!, { ...(byBlock.get(f.blockId!) ?? {}), [f.prop]: v });

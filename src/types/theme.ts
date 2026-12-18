@@ -1,4 +1,7 @@
-import type { VersionSpec, WebFont } from '../schema/types';
+/** Themes: tokens, surfaces, elements and how they apply. */
+
+import type { EmailDesign, VersionSpec, WebFont } from './design';
+import type { TokenGroup } from './enums';
 
 export type TokenValue = string | number;
 
@@ -74,4 +77,24 @@ export interface ResolvedTheme {
   webFonts: WebFont[];
   /** The theme versions merged into this one, base first. */
   sources: { themeId: string; version: number }[];
+}
+
+export interface ApplyThemeResult {
+  design: EmailDesign;
+  warnings: string[];
+  theme: ResolvedTheme;
+}
+
+export interface TokenResolver {
+  /** Swap every token reference in a value (deep) for its value. */
+  value: <T>(v: T) => T;
+  /** One token, or undefined when the theme has none. */
+  get: (group: string, name: string) => TokenValue | undefined;
+  /** Token references that had no value. */
+  missing: Set<string>;
+}
+
+export interface TokenizeOptions {
+  /** Which kinds of values to convert. Default colours and fonts. */
+  include?: (TokenGroup)[];
 }

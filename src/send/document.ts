@@ -4,7 +4,11 @@
  * mail apps read. mailblock's own renders already have all of these; use
  * these for HTML from other editors, or to set them per recipient.
  */
-import { nextToken, escapeAttr, escapeText, type Token } from './html';
+import type { PreheaderOptions } from '../types';
+import type { Token } from '../types/internal';
+import { nextToken, escapeAttr, escapeText } from './html';
+import { ErrorText } from '../catalog';
+import { Direction } from "../types/enums";
 
 /** The first opening tag with this name, outside comments. */
 function findOpen(html: string, name: string, from = 0): Token | null {
@@ -42,11 +46,6 @@ function setAttrs(tok: Token, values: Record<string, string | null | undefined>)
 // Invisible characters after the preview text, so inbox previews don't pull in the start of the email.
 const FILLER = '&#847;&zwnj;&nbsp;'.repeat(60);
 const HIDDEN = 'display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;';
-
-export interface PreheaderOptions {
-  /** Invisible characters after the text so the preview stops there. Default true. */
-  filler?: boolean;
-}
 
 /**
  * Sets the inbox preview text (preheader): a hidden block at the top of the
@@ -96,8 +95,8 @@ export function setTitle(html: string, title: string): string {
 const RTL = new Set(['ar', 'arc', 'ckb', 'dv', 'fa', 'he', 'iw', 'ks', 'ku', 'ps', 'sd', 'ug', 'ur', 'yi']);
 
 /** 'rtl' for languages written right to left (Arabic, Hebrew, Persian, Urdu…), else 'ltr'. */
-export function textDirection(lang: string): 'ltr' | 'rtl' {
-  return RTL.has(String(lang ?? '').toLowerCase().split(/[-_]/)[0]) ? 'rtl' : 'ltr';
+export function textDirection(lang: string): Direction {
+  return RTL.has(String(lang ?? '').toLowerCase().split(/[-_]/)[0]) ? Direction.Rtl : Direction.Ltr;
 }
 
 /**
@@ -105,9 +104,9 @@ export function textDirection(lang: string): 'ltr' | 'rtl' {
  * use lang to pick a voice and pronunciation; dir makes right-to-left
  * languages read and align correctly. `dir` defaults to the language's own direction.
  */
-export function setLanguage(html: string, lang: string, dir: 'ltr' | 'rtl' = textDirection(lang)): string {
+export function setLanguage(html: string, lang: string, dir: Direction = textDirection(lang)): string {
   let s = String(html ?? '');
-  if (!/^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8})*$/.test(String(lang ?? ''))) throw new Error(`Not a language code: ${JSON.stringify(lang)}`);
+  if (!/^[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8})*$/.test(String(lang ?? ''))) throw new Error(ErrorText.notLanguageCode(lang));
   const tag = lang.replace(/_/g, '-');
   const root = findOpen(s, 'html');
   if (root) s = s.slice(0, root.start) + setAttrs(root, { lang: tag, 'xml:lang': /xmlns=/i.test(root.attrs ?? '') ? tag : undefined, dir }) + s.slice(root.end);

@@ -1,51 +1,10 @@
-/**
- * Data contracts: the data a template needs, worked out from its merge tags,
- * field and repeater blocks, repeated rows and conditions, plus what the
- * author adds (design.contract: optional fields, descriptions, examples).
- *
- * Use it to tell the sending system what to provide (contractJsonSchema), and
- * to check data before a send (validateData), so an email never goes out with
- * an empty name or a missing order list.
- */
-import type { Block, Condition, DataSource, EmailDesign, Row } from '../schema/types';
-import type { DataItem, DataSchema, FieldDef, FieldValue, RenderData } from './types';
-import { fromPlainData, isRenderData, type PlainData } from './plain';
+import type { TextSource, JsonObjectSchema } from "../types/internal";
+import type { Block, Condition, ContractField, ContractOptions, DataContract, DataIssue, DataItem, DataSchema, DataSource, EmailDesign, FieldDef, FieldValue, PlainData, RenderData, Row, Text } from '../types';
+import { fromPlainData, isRenderData } from './plain';
 import { listItems, resolvePath, rootScope } from './scope';
 import { MERGE_TAG } from './filters';
-import { BLOCK_NAMES, english, text as tx, type Text } from '../text';
-
-/** A place in the design: plain English for APIs, and a template the editor translates. */
-type Where = { s: string; t: Text };
-
-export type ContractUse = 'text' | 'link' | 'image' | 'field' | 'list' | 'condition' | 'date';
-
-export interface ContractField {
-  /** "item.status", "company.name", "item.children[].qty", or a list itself: "item.children[]". */
-  path: string;
-  /** Field type from the data schema ("number", "date"...), "list" for lists, or "unknown". */
-  type: string;
-  /** Must have a value for the email to read right. Fields only used in conditions, or with a fallback, are optional. */
-  required: boolean;
-  /** Where the template uses it. */
-  usedIn: { nodeId?: string; where: string; whereText?: Text; as: ContractUse }[];
-  description?: string;
-  example?: string;
-  /** For list entries: the list it belongs to ("item.children[]"). */
-  list?: string;
-}
-
-export interface DataContract {
-  fields: ContractField[];
-}
-
-export interface ContractOptions {
-  schema?: DataSchema | null;
-  /** Merge tag prefix for the item. Default "item". */
-  tokenPrefix?: string;
-  /** Tags your send pipeline fills ("unsubscribe_url"); left out of the contract. */
-  knownTags?: string[];
-}
-
+import { BLOCK_NAMES, english, text as tx } from '../text';
+import { BlockType, ContractUse } from "../types/enums";
 const TAG = MERGE_TAG;
 const LOOP_VARS = new Set(['index', 'count', 'total']);
 
@@ -88,7 +47,7 @@ export function dataContract(design: EmailDesign, opts: ContractOptions = {}): D
   const byPath = new Map<string, ContractField>();
   const lists = new Map<string, DataSource>();
 
-  const add = (path: string, as: ContractUse, where: Where, nodeId: string | undefined, required: boolean, list?: string) => {
+  const add = (path: string, as: ContractUse, where: TextSource, nodeId: string | undefined, required: boolean, list?: string) => {
     const f = byPath.get(path) ?? { path, type: 'unknown', required: false, usedIn: [], ...(list ? { list } : {}) };
     f.required = f.required || required;
     if (!f.usedIn.some((u) => u.nodeId === nodeId && u.as === as)) f.usedIn.push({ ...(nodeId ? { nodeId } : {}), where: where.s, whereText: where.t, as });
@@ -110,7 +69,7 @@ export function dataContract(design: EmailDesign, opts: ContractOptions = {}): D
     return p; // globals: company.name
   };
 
-  const scanText = (text: unknown, as: ContractUse, where: Where, nodeId: string | undefined, scopes: string[]) => {
+  const scanText = (text: unknown, as: ContractUse, where: TextSource, nodeId: string | undefined, scopes: string[]) => {
     if (typeof text !== 'string') return;
     for (const m of text.matchAll(TAG)) {
       const p = toPath(m[1], scopes);
@@ -118,65 +77,65 @@ export function dataContract(design: EmailDesign, opts: ContractOptions = {}): D
       if (p) add(p, as, where, nodeId, !/\|\s*default\b/.test(m[2] ?? ''), scopes.length > 1 && p.startsWith(scopes[scopes.length - 1] + '.') ? scopes[scopes.length - 1] : undefined);
     }
   };
-  const scanCondition = (c: Condition | null | undefined, where: Where, nodeId: string | undefined, scopes: string[]) => {
+  const scanCondition = (c: Condition | null | undefined, where: TextSource, nodeId: string | undefined, scopes: string[]) => {
     for (const r of c?.rules ?? []) {
       const p = toPath(r.path.includes('.') || scopes.length > 1 ? r.path : `${prefix}.${r.path}`, scopes);
-      if (p) add(p, 'condition', where, nodeId, false);
+      if (p) add(p, ContractUse.Condition, where, nodeId, false);
     }
   };
-  const enterList = (src: DataSource, scopes: string[], where: Where, nodeId: string, required: boolean) => {
+  const enterList = (src: DataSource, scopes: string[], where: TextSource, nodeId: string, required: boolean) => {
     const list = sourcePath(scopes[scopes.length - 1], src);
     lists.set(list, src);
-    add(list, 'list', where, nodeId, required);
+    add(list, ContractUse.List, where, nodeId, required);
     return [...scopes, list];
   };
 
-  const scanBlock = (b: Block, where: Where, scopes: string[]) => {
-    const w: Where = { s: `${where.s} › ${b.type}`, t: tx('{where} › {block}', { where: where.t, block: tx(BLOCK_NAMES[b.type] ?? b.type) }) };
+  const scanBlock = (b: Block, where: TextSource, scopes: string[]) => {
+    const w: TextSource = { s: `${where.s} › ${b.type}`, t: tx('{where} › {block}', { where: where.t, block: tx(BLOCK_NAMES[b.type] ?? b.type) }) };
     scanCondition(b.condition, w, b.id, scopes);
     const props = b.props as unknown as Record<string, unknown>;
     switch (b.type) {
-      case 'field': {
+      case BlockType.Field: {
         const raw = b.props.path.includes('.') ? b.props.path : `${prefix}.${b.props.path}`;
         const p = toPath(raw, scopes);
-        if (p) add(p, 'field', w, b.id, !b.props.fallback?.trim(), scopes.length > 1 ? scopes[scopes.length - 1] : undefined);
-        scanText(b.props.label, 'text', w, b.id, scopes);
+        if (p) add(p, ContractUse.Field, w, b.id, !b.props.fallback?.trim(), scopes.length > 1 ? scopes[scopes.length - 1] : undefined);
+        scanText(b.props.label, ContractUse.Text, w, b.id, scopes);
         return;
       }
-      case 'repeater': {
+      case BlockType.Repeater: {
         const inner = enterList(b.props.source, scopes, w, b.id, !b.props.emptyText?.trim());
         const list = inner[inner.length - 1];
-        for (const c of b.props.columns) if (c.path && c.path !== 'index') add(`${list}.${c.path.replace(new RegExp(`^${prefix}\\.`), '')}`, 'field', w, b.id, false, list);
+        for (const c of b.props.columns) if (c.path && c.path !== 'index') add(`${list}.${c.path.replace(new RegExp(`^${prefix}\\.`), '')}`, ContractUse.Field, w, b.id, false, list);
         scanCondition(b.props.filter, w, b.id, inner);
         return;
       }
-      case 'timer':
-        scanText(b.props.endAt, 'date', w, b.id, scopes);
+      case BlockType.Timer:
+        scanText(b.props.endAt, ContractUse.Date, w, b.id, scopes);
         return;
-      case 'image':
-        scanText(b.props.src, 'image', w, b.id, scopes);
-        scanText(b.props.href, 'link', w, b.id, scopes);
-        scanText(b.props.alt, 'text', w, b.id, scopes);
+      case BlockType.Image:
+        scanText(b.props.src, ContractUse.Image, w, b.id, scopes);
+        scanText(b.props.href, ContractUse.Link, w, b.id, scopes);
+        scanText(b.props.alt, ContractUse.Text, w, b.id, scopes);
         return;
-      case 'button':
-        scanText(b.props.text, 'text', w, b.id, scopes);
-        scanText(b.props.href, 'link', w, b.id, scopes);
+      case BlockType.Button:
+        scanText(b.props.text, ContractUse.Text, w, b.id, scopes);
+        scanText(b.props.href, ContractUse.Link, w, b.id, scopes);
         return;
       default:
         for (const v of Object.values(props)) {
-          if (typeof v === 'string') scanText(v, 'text', w, b.id, scopes);
-          else if (Array.isArray(v)) scanText(JSON.stringify(v), 'text', w, b.id, scopes);
-          else if (v && typeof v === 'object') scanText(JSON.stringify(v), 'text', w, b.id, scopes);
+          if (typeof v === 'string') scanText(v, ContractUse.Text, w, b.id, scopes);
+          else if (Array.isArray(v)) scanText(JSON.stringify(v), ContractUse.Text, w, b.id, scopes);
+          else if (v && typeof v === 'object') scanText(JSON.stringify(v), ContractUse.Text, w, b.id, scopes);
         }
     }
   };
 
-  scanText(design.meta?.subject, 'text', { s: 'Subject', t: tx('Subject') }, undefined, ['item']);
-  scanText(design.body.preheader, 'text', { s: 'Preheader', t: tx('Preheader') }, undefined, ['item']);
+  scanText(design.meta?.subject, ContractUse.Text, { s: 'Subject', t: tx('Subject') }, undefined, ['item']);
+  scanText(design.body.preheader, ContractUse.Text, { s: 'Preheader', t: tx('Preheader') }, undefined, ['item']);
   const groupScopes = new Map<string, string[]>();
   design.rows.forEach((row: Row, ri) => {
     if (row.component) return;
-    const where: Where = { s: `Row ${ri + 1}${row.name ? ` (${row.name})` : ''}`, t: row.name ? tx('Row {n} ({name})', { n: ri + 1, name: row.name }) : tx('Row {n}', { n: ri + 1 }) };
+    const where: TextSource = { s: `Row ${ri + 1}${row.name ? ` (${row.name})` : ''}`, t: row.name ? tx('Row {n} ({name})', { n: ri + 1, name: row.name }) : tx('Row {n}', { n: ri + 1 }) };
     let scopes = ['item'];
     const g = row.group ? design.groups?.[row.group] : null;
     if (g?.repeat) {
@@ -231,8 +190,7 @@ function leafSchema(type: string): Record<string, unknown> {
   }
 }
 
-type Obj = { type: 'object'; properties: Record<string, any>; required: string[] };
-const obj = (): Obj => ({ type: 'object', properties: {}, required: [] });
+const obj = (): JsonObjectSchema => ({ type: 'object', properties: {}, required: [] });
 
 /**
  * A JSON Schema for the data to send with this template, in the plain shape
@@ -245,9 +203,9 @@ export function contractJsonSchema(contract: DataContract): Record<string, unkno
   root.properties.item = item;
   root.required.push('item');
 
-  const container = (segments: string[]): Obj => {
+  const container = (segments: string[]): JsonObjectSchema => {
     // segments like ["item", "children[]"] → item.properties.children.items
-    let cur: Obj = segments[0] === 'item' ? item : (globals.properties[segments[0]] ??= obj());
+    let cur: JsonObjectSchema = segments[0] === 'item' ? item : (globals.properties[segments[0]] ??= obj());
     for (const s of segments.slice(1)) {
       const key = s.replace(/\[\]$/, '');
       if (key === 'children' && s.endsWith('[]')) {
@@ -284,9 +242,9 @@ export function contractJsonSchema(contract: DataContract): Record<string, unkno
   }
   if (Object.keys(globals.properties).length) {
     root.properties.globals = globals;
-    const req = Object.values(globals.properties).some((g: Obj) => g.required.length);
+    const req = Object.values(globals.properties).some((g: JsonObjectSchema) => g.required.length);
     if (req) {
-      globals.required = Object.entries(globals.properties).filter(([, g]) => (g as Obj).required.length).map(([k]) => k);
+      globals.required = Object.entries(globals.properties).filter(([, g]) => (g as JsonObjectSchema).required.length).map(([k]) => k);
       root.required.push('globals');
     }
   }
@@ -301,15 +259,6 @@ export function contractJsonSchema(contract: DataContract): Record<string, unkno
 }
 
 // ---- validating data against the contract ----
-
-export interface DataIssue {
-  path: string;
-  level: 'error' | 'warning';
-  message: string;
-  /** The message as a translatable template. */
-  text?: Text;
-}
-
 const isEmptyValue = (fv: FieldValue | undefined) => !fv || (!String(fv.text ?? '').trim() && !fv.people?.length && !fv.files?.length && !fv.tags?.length && fv.number === undefined && fv.date === undefined);
 
 function listOf(item: DataItem, src: DataSource | undefined, key: string): DataItem[] {

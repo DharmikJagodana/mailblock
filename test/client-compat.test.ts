@@ -5,12 +5,12 @@
  * padding on links and lists, and can't hide nested tables with CSS: these
  * tests keep the renderer on the patterns that work there.
  */
+import type { Block, EmailDesign } from '../src/types';
 import { describe, expect, it } from 'vitest';
 import { renderEmail } from '../src/render/node';
 import { checkClientSupport } from '../src/compat';
 import { createBlock, createDesign, createRow, defaultRepeaterColumn } from '../src/schema';
 import { BLOCK_TYPES } from '../src/schema/zod';
-import type { Block, EmailDesign } from '../src/schema/types';
 import { renderData } from './fixtures/deal';
 
 const IMG = 'https://example.com/photo.jpg';

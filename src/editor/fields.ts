@@ -1,45 +1,13 @@
+import type { FieldOptions } from '../types';
+import type { ResolvedField } from '../types/internal';
 import React, { useContext } from 'react';
 import { useConfig } from './config';
-
-/**
- * How one inspector field looks and behaves. Fields are named by their English
- * label, the same name `hiddenSections` and `data-mb-field` use.
- *
- * Set your own through `config.inspector.fields`; anything you leave out keeps
- * the built-in default from {@link DEFAULT_FIELDS}.
- */
-export interface FieldOptions {
-  /** Hide the field. */
-  hidden?: boolean;
-  /** Show another label (English, translated like the rest of the editor). */
-  label?: string;
-  /** Replace the hint under the field, or false for none. */
-  hint?: string | false;
-  /**
-   * Lines a one-line text field shows before it scrolls. Above 1 the text wraps
-   * instead of scrolling sideways; the value stays on one line.
-   */
-  rows?: number;
-  /** Offer a large editor for the field (the expand button, or Ctrl/Cmd+Shift+E). */
-  expandable?: boolean;
-  /** A recommended length: the field counts characters and warns past it. */
-  maxChars?: number;
-  /** What the large editor shows next to the field. 'inbox' previews subject and preheader as an inbox list. */
-  preview?: 'inbox';
-}
-
 /** The built-in field options. Subject and preheader get room to write and an inbox preview. */
 export const DEFAULT_FIELDS: Readonly<Record<string, FieldOptions>> = {
   Subject: { rows: 2, expandable: true, maxChars: 60, preview: 'inbox' },
   Preheader: { rows: 2, expandable: true, maxChars: 100, preview: 'inbox' },
   'Alt text': { rows: 2, expandable: true },
 };
-
-/** The options of the field being rendered, with its English label. */
-export interface ResolvedField extends FieldOptions {
-  name: string;
-}
-
 export const FieldOptionsContext = React.createContext<ResolvedField | null>(null);
 
 /** True inside the large field editor, so its own fields don't offer to expand again. */

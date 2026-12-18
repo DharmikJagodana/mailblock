@@ -1,12 +1,6 @@
-/**
- * Feature demos: each opens the editor on an email built to show one thing,
- * with notes on what to try. Nothing here is saved unless you copy it into
- * your templates.
- */
-import type { DataSchema, RenderData } from '../../src/data/types';
+import type { DataSchema, EmailDesign, RenderData } from '../../src/types';
 import { importUnlayerDesign } from '../../src/importers/unlayer';
 import { createBlock, createDesign, createRow } from '../../src/schema/defaults';
-import type { EmailDesign } from '../../src/schema/types';
 import { demoDesign } from '../../playground/demo';
 import { seedDemoLibrary } from '../../playground/library';
 import { withVersions } from '../../playground/versions';
@@ -14,6 +8,7 @@ import { renderDataHe } from '../../test/fixtures/deal-he';
 import unlayerSample from '../../test/fixtures/unlayer-base-design.json';
 import { dealSchema, imageUrl, sampleData } from './shared';
 import type { Library } from './store';
+import { EditorPanel, PreviewScheme, TextAlign } from "../../src/types/enums";
 
 export interface FeatureSetup {
   design: EmailDesign;
@@ -76,7 +71,7 @@ export const FEATURES: Feature[] = [
       'Open Preview and switch the language there: each reader gets their own version, dates and numbers included.',
     ],
     docs: 'guide/languages',
-    build: async (lib) => ({ design: await linkedQuote(lib), data: sampleData, schema: dealSchema, language: 'he', open: 'languages' }),
+    build: async (lib) => ({ design: await linkedQuote(lib), data: sampleData, schema: dealSchema, language: 'he', open: EditorPanel.Languages }),
   },
   {
     slug: 'hebrew',
@@ -111,7 +106,7 @@ export const FEATURES: Feature[] = [
       'Open “Data this email needs” to see every field the email reads.',
     ],
     docs: 'guide/data',
-    build: async () => ({ design: demoDesign(), data: sampleData, schema: dealSchema, open: 'data' }),
+    build: async () => ({ design: demoDesign(), data: sampleData, schema: dealSchema, open: EditorPanel.Data }),
   },
   {
     slug: 'repeating',
@@ -132,8 +127,8 @@ export const FEATURES: Feature[] = [
     build: async () => ({
       design: designOf('Last chance: 20% off ends soon', 'The sale ends Sunday at midnight', [
         row(
-          createBlock('heading', { html: 'The winter sale ends soon', align: 'center', fontSize: 28 }),
-          createBlock('text', { html: '<p>Everything is 20% off until Sunday at midnight. After that, prices go back to normal.</p>', align: 'center' }),
+          createBlock('heading', { html: 'The winter sale ends soon', align: TextAlign.Center, fontSize: 28 }),
+          createBlock('text', { html: '<p>Everything is 20% off until Sunday at midnight. After that, prices go back to normal.</p>', align: TextAlign.Center }),
           createBlock('timer', { endAt: new Date(Date.now() + 3 * 86400e3).toISOString().slice(0, 16), fontSize: 30, digitBackground: '#7c3aed' }),
           createBlock('button', { text: 'Shop the sale', href: 'https://example.com/sale', buttonColor: '#7c3aed', fontSize: 16 })
         ),
@@ -176,7 +171,7 @@ export const FEATURES: Feature[] = [
       ]),
       data: sampleData,
       schema: dealSchema,
-      open: 'check',
+      open: EditorPanel.Check,
     }),
   },
   {
@@ -189,8 +184,8 @@ export const FEATURES: Feature[] = [
     build: async () => ({
       design: designOf('A little thank-you', 'Here is 10% off your next order', [
         row(
-          createBlock('heading', { html: 'Thanks for being with us', align: 'center' }),
-          createBlock('text', { html: '<p>Here is a code for your next order.</p>', align: 'center' }),
+          createBlock('heading', { html: 'Thanks for being with us', align: TextAlign.Center }),
+          createBlock('text', { html: '<p>Here is a code for your next order.</p>', align: TextAlign.Center }),
           createBlock('custom', { kind: 'promo-code', values: { title: 'Your discount code', code: 'THANKS10', note: 'Valid until {{item.close_date}}', color: '#0f766e' } })
         ),
       ]),
@@ -205,7 +200,7 @@ export const FEATURES: Feature[] = [
     summary: 'Pick your own dark colours for Apple Mail and iOS, and check how Gmail and Outlook invert the rest.',
     tryThis: ['Open Preview and choose Dark, then Inverted.', 'In Email settings, change the dark mode colours.', 'Run Check: contrast is checked in both modes.'],
     docs: 'guide/rendering',
-    build: async () => ({ design: demoDesign(), data: sampleData, schema: dealSchema, open: 'preview', previewScheme: 'dark' }),
+    build: async () => ({ design: demoDesign(), data: sampleData, schema: dealSchema, open: 'preview', previewScheme: PreviewScheme.Dark }),
   },
   {
     slug: 'unlayer',

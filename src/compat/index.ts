@@ -5,20 +5,9 @@
  * caniemail.com and client testing report; it covers the features this
  * builder can produce, plus what custom HTML and CSS can bring in.
  */
-import type { EmailDesign } from '../schema/types';
-
-export type ClientId =
-  | 'apple-mail'
-  | 'ios-mail'
-  | 'gmail-web'
-  | 'gmail-app'
-  | 'outlook-windows'
-  | 'outlook-new'
-  | 'outlook-mac'
-  | 'outlook-mobile'
-  | 'yahoo'
-  | 'samsung'
-  | 'thunderbird';
+import type { CompatRule } from "../types/internal";
+import { CompatIssue, CompatReport, EmailDesign } from '../types';
+import { ClientId, IssueLevel } from "../types/enums";
 
 export const CLIENTS: Record<ClientId, string> = {
   'apple-mail': 'Apple Mail (macOS)',
@@ -33,31 +22,6 @@ export const CLIENTS: Record<ClientId, string> = {
   samsung: 'Samsung Email',
   thunderbird: 'Thunderbird',
 };
-
-export interface CompatIssue {
-  feature: string;
-  level: 'error' | 'warning' | 'info';
-  clients: ClientId[];
-  /** What the reader sees in those clients, and what to do. */
-  message: string;
-  /** How many times it was found. */
-  count: number;
-}
-
-export interface CompatReport {
-  issues: CompatIssue[];
-  /** Issues per client, for a client-by-client view. */
-  byClient: Record<ClientId, { name: string; errors: number; warnings: number; infos: number }>;
-}
-
-interface Rule {
-  feature: string;
-  level: CompatIssue['level'];
-  clients: ClientId[];
-  message: string;
-  find: (html: string, design?: EmailDesign) => number;
-}
-
 const count = (re: RegExp) => (html: string) => (html.match(re) ?? []).length;
 /** Style declarations only (attributes and <style> blocks), not text. */
 const styles = (html: string) =>
@@ -80,89 +44,89 @@ function withoutDarkRules(css: string): string {
   return out.replace(/\[data-ogsc\][^{]*\{[^}]*\}/g, '');
 }
 const inStyles = (re: RegExp) => (html: string) => (styles(html).match(re) ?? []).length;
-const OUTLOOK_WORD: ClientId[] = ['outlook-windows'];
+const OUTLOOK_WORD: ClientId[] = [ClientId.OutlookWindows];
 
-const RULES: Rule[] = [
+const RULES: CompatRule[] = [
   {
     feature: 'Rounded corners',
-    level: 'info',
+    level: IssueLevel.Info,
     clients: OUTLOOK_WORD,
     message: 'Corners show square. Buttons and cards still work.',
     find: (h) => inStyles(/border-radius\s*:\s*(?!0(px)?\b)[\d.]+/gi)(h),
   },
   {
     feature: 'Semi-transparent colours (rgba)',
-    level: 'warning',
+    level: IssueLevel.Warning,
     clients: OUTLOOK_WORD,
     message: 'rgba() colours are ignored, so borders or backgrounds may disappear. Use solid hex colours for anything that matters.',
     find: inStyles(/rgba\(/gi),
   },
   {
     feature: 'Web fonts',
-    level: 'info',
-    clients: ['gmail-web', 'gmail-app', 'outlook-windows', 'outlook-new', 'yahoo', 'outlook-mobile'],
+    level: IssueLevel.Info,
+    clients: [ClientId.GmailWeb, ClientId.GmailApp, ClientId.OutlookWindows, ClientId.OutlookNew, ClientId.Yahoo, ClientId.OutlookMobile],
     message: 'The fallback font in the stack is used (Outlook on Windows gets it forced, so no Times New Roman).',
     find: (h) => count(/<link[^>]+fonts\.|@import\s+url\([^)]*fonts|@font-face/gi)(h),
   },
   {
     feature: 'Dark mode colours (prefers-color-scheme)',
-    level: 'info',
-    clients: ['gmail-web', 'gmail-app', 'yahoo', 'outlook-windows'],
+    level: IssueLevel.Info,
+    clients: [ClientId.GmailWeb, ClientId.GmailApp, ClientId.Yahoo, ClientId.OutlookWindows],
     message: 'Your dark colours are not used. Gmail apps and Outlook invert colours themselves; check the Inverted preview.',
     find: count(/prefers-color-scheme:\s*dark/gi),
   },
   {
     feature: 'SVG images',
-    level: 'error',
-    clients: ['gmail-web', 'gmail-app', 'outlook-windows', 'outlook-new', 'yahoo'],
+    level: IssueLevel.Error,
+    clients: [ClientId.GmailWeb, ClientId.GmailApp, ClientId.OutlookWindows, ClientId.OutlookNew, ClientId.Yahoo],
     message: 'The image does not show. Export it as PNG.',
     find: count(/<img[^>]+src="[^"]+\.svg(\?[^"]*)?"/gi),
   },
   {
     feature: 'WebP images',
-    level: 'error',
-    clients: ['outlook-windows'],
+    level: IssueLevel.Error,
+    clients: [ClientId.OutlookWindows],
     message: 'The image does not show. Use PNG or JPG.',
     find: count(/<img[^>]+src="[^"]+\.webp(\?[^"]*)?"/gi),
   },
   {
     feature: 'Images embedded as data: URLs',
-    level: 'error',
-    clients: ['gmail-web', 'gmail-app', 'outlook-windows', 'outlook-new', 'yahoo'],
+    level: IssueLevel.Error,
+    clients: [ClientId.GmailWeb, ClientId.GmailApp, ClientId.OutlookWindows, ClientId.OutlookNew, ClientId.Yahoo],
     message: 'The image is blocked or stripped. Upload it and use an https:// URL.',
     find: count(/<img[^>]+src="data:/gi),
   },
   {
     feature: 'Animated GIFs',
-    level: 'info',
+    level: IssueLevel.Info,
     clients: OUTLOOK_WORD,
     message: 'Only the first frame shows; make sure it works as a still.',
     find: count(/<img[^>]+src="[^"]+\.gif(\?[^"]*)?"/gi),
   },
   {
     feature: 'Images over plain http://',
-    level: 'warning',
-    clients: ['apple-mail', 'ios-mail', 'gmail-web', 'outlook-new', 'yahoo'],
+    level: IssueLevel.Warning,
+    clients: [ClientId.AppleMail, ClientId.IosMail, ClientId.GmailWeb, ClientId.OutlookNew, ClientId.Yahoo],
     message: 'Mixed content: some clients block or warn. Use https://.',
     find: count(/<img[^>]+src="http:\/\//gi),
   },
   {
     feature: 'Flexbox or grid layout (custom HTML/CSS)',
-    level: 'error',
-    clients: ['outlook-windows', 'gmail-app', 'yahoo'],
+    level: IssueLevel.Error,
+    clients: [ClientId.OutlookWindows, ClientId.GmailApp, ClientId.Yahoo],
     message: 'The layout falls apart. Use rows and columns from the builder instead.',
     find: inStyles(/display\s*:\s*(inline-)?(flex|grid)/gi),
   },
   {
     feature: 'CSS position / float (custom HTML/CSS)',
-    level: 'warning',
-    clients: ['outlook-windows', 'gmail-web', 'gmail-app', 'outlook-new'],
+    level: IssueLevel.Warning,
+    clients: [ClientId.OutlookWindows, ClientId.GmailWeb, ClientId.GmailApp, ClientId.OutlookNew],
     message: 'Ignored or removed; elements end up in normal flow.',
     find: inStyles(/position\s*:\s*(absolute|fixed|relative)|float\s*:\s*(left|right)/gi),
   },
   {
     feature: 'Padding on div or p (custom HTML)',
-    level: 'warning',
+    level: IssueLevel.Warning,
     clients: OUTLOOK_WORD,
     message: 'Outlook for Windows only pads table cells, so the box loses its inner spacing. Put the content in a table cell (<td style="padding:…">) instead.',
     find: (h) => {
@@ -172,49 +136,49 @@ const RULES: Rule[] = [
   },
   {
     feature: 'Box shadows',
-    level: 'info',
-    clients: ['outlook-windows', 'gmail-app', 'yahoo'],
+    level: IssueLevel.Info,
+    clients: [ClientId.OutlookWindows, ClientId.GmailApp, ClientId.Yahoo],
     message: 'No shadow is drawn.',
     find: inStyles(/box-shadow\s*:/gi),
   },
   {
     feature: 'Opacity',
-    level: 'info',
-    clients: ['outlook-windows'],
+    level: IssueLevel.Info,
+    clients: [ClientId.OutlookWindows],
     message: 'Shown fully opaque.',
     find: inStyles(/(^|;|\s)opacity\s*:\s*(?!1\b)[\d.]+/gi),
   },
   {
     feature: 'Hover effects',
-    level: 'info',
-    clients: ['gmail-app', 'outlook-windows', 'ios-mail', 'outlook-mobile', 'samsung'],
+    level: IssueLevel.Info,
+    clients: [ClientId.GmailApp, ClientId.OutlookWindows, ClientId.IosMail, ClientId.OutlookMobile, ClientId.Samsung],
     message: 'No hover change (touch screens and Outlook). Never put content only in a hover state.',
     find: count(/:hover/gi),
   },
   {
     feature: 'Embedded <video>',
-    level: 'warning',
-    clients: ['gmail-web', 'gmail-app', 'outlook-windows', 'outlook-new', 'yahoo', 'outlook-mobile', 'samsung'],
+    level: IssueLevel.Warning,
+    clients: [ClientId.GmailWeb, ClientId.GmailApp, ClientId.OutlookWindows, ClientId.OutlookNew, ClientId.Yahoo, ClientId.OutlookMobile, ClientId.Samsung],
     message: 'Only Apple Mail plays it. Use the Video block, which shows a linked thumbnail everywhere.',
     find: count(/<video\b/gi),
   },
   {
     feature: 'Forms',
-    level: 'error',
-    clients: ['gmail-web', 'gmail-app', 'outlook-windows', 'outlook-new', 'yahoo', 'outlook-mobile'],
+    level: IssueLevel.Error,
+    clients: [ClientId.GmailWeb, ClientId.GmailApp, ClientId.OutlookWindows, ClientId.OutlookNew, ClientId.Yahoo, ClientId.OutlookMobile],
     message: 'Removed or not submittable. Link to a web page instead.',
     find: count(/<form\b/gi),
   },
   {
     feature: 'Scripts, iframes, embeds',
-    level: 'error',
+    level: IssueLevel.Error,
     clients: Object.keys(CLIENTS) as ClientId[],
     message: 'Stripped by every client and a spam signal. Remove them.',
     find: count(/<(script|iframe|object|embed)\b/gi),
   },
   {
     feature: 'Background images on content',
-    level: 'warning',
+    level: IssueLevel.Warning,
     clients: OUTLOOK_WORD,
     message: 'Only row backgrounds get the Outlook (VML) fallback; others show the background colour. Keep text readable on the colour alone.',
     find: (h) => {
@@ -225,28 +189,28 @@ const RULES: Rule[] = [
   },
   {
     feature: 'Style blocks over 16 KB',
-    level: 'error',
-    clients: ['gmail-web', 'gmail-app'],
+    level: IssueLevel.Error,
+    clients: [ClientId.GmailWeb, ClientId.GmailApp],
     message: 'Gmail drops <style> blocks over 16 KB, so responsive and dark mode rules are lost. Trim custom CSS.',
     find: (h) => [...h.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)].filter((m) => new TextEncoder().encode(m[1]).length > 16 * 1024).length,
   },
   {
     feature: 'Email over 102 KB',
-    level: 'error',
-    clients: ['gmail-web', 'gmail-app'],
+    level: IssueLevel.Error,
+    clients: [ClientId.GmailWeb, ClientId.GmailApp],
     message: 'Gmail clips the message after about 102 KB and hides the rest (often the unsubscribe link) behind "View entire message".',
     find: (h) => (new TextEncoder().encode(h).length > 102 * 1024 ? 1 : 0),
   },
   {
     feature: 'Images without alt text',
-    level: 'warning',
+    level: IssueLevel.Warning,
     clients: Object.keys(CLIENTS) as ClientId[],
     message: 'Screen readers read the file name, and blocked images leave an empty box. Add alt text, or alt="" for decoration.',
     find: (h) => [...h.matchAll(/<img\b[^>]*>/gi)].filter((m) => !/\salt="/i.test(m[0])).length,
   },
   {
     feature: 'No html lang',
-    level: 'warning',
+    level: IssueLevel.Warning,
     clients: Object.keys(CLIENTS) as ClientId[],
     message: 'Screen readers guess the language and may read it wrongly. Set lang when rendering.',
     find: (h) => (/<html[^>]*\slang="(?!und")[a-z]/i.test(h) ? 0 : 1),
@@ -263,10 +227,12 @@ export function checkClientSupport(html: string, design?: EmailDesign): CompatRe
   const byClient = Object.fromEntries(
     (Object.keys(CLIENTS) as ClientId[]).map((id) => {
       const mine = issues.filter((i) => i.clients.includes(id));
-      return [id, { name: CLIENTS[id], errors: mine.filter((i) => i.level === 'error').length, warnings: mine.filter((i) => i.level === 'warning').length, infos: mine.filter((i) => i.level === 'info').length }];
+      return [id, { name: CLIENTS[id], errors: mine.filter((i) => i.level === IssueLevel.Error).length, warnings: mine.filter((i) => i.level === IssueLevel.Warning).length, infos: mine.filter((i) => i.level === IssueLevel.Info).length }];
     })
   ) as CompatReport['byClient'];
   const order = { error: 0, warning: 1, info: 2 };
   issues.sort((a, b) => order[a.level] - order[b.level]);
   return { issues, byClient };
 }
+export type * from '../types/compat';
+export * from '../types/enums';

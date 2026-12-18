@@ -1,14 +1,10 @@
 /** The keyboard shortcuts dialog ("?" or the keyboard button in the top bar). */
+import type { ShortcutGroup } from '../types';
 import React, { useEffect, useRef } from 'react';
 import { useIcon, useT } from './config';
+import { EditorIcon } from '../types/enums';
 
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-
-export interface ShortcutGroup {
-  title: string;
-  items: { keys: string[][]; label: string }[];
-}
-
 /** Key names that some keyboards print differently (Strg, Umschalt, Entf…). */
 const KEY_LABELS: Record<string, string> = { Ctrl: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Esc: 'Esc', Tab: 'Tab', Enter: 'Enter', Delete: 'Delete' };
 
@@ -75,7 +71,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
       >
         <div className="mb-modal-head">
           <h2 id="mb-shortcuts-title">{t('Keyboard shortcuts')}</h2>
-          <button type="button" className="mb-icon-btn" onClick={onClose} aria-label={t('Close')}>{icon('close')}</button>
+          <button type="button" className="mb-icon-btn" onClick={onClose} aria-label={t('Close')}>{icon(EditorIcon.Close)}</button>
         </div>
         <div className="mb-modal-body mb-shortcuts-body">
           {editorShortcuts().map((g) => (

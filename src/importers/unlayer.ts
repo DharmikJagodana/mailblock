@@ -6,29 +6,18 @@
  * kept as an HTML block (with the original HTML if the caller passes the
  * exported HTML chunk for it), and listed in `warnings`.
  */
+import type { Device } from "../types/enums";
+import type { Block, Border, Column, EmailDesign, Row, UnlayerImportResult } from '../types';
 import { createDesign, defaultBody, defaultColumnProps, defaultProps, defaultRowProps, newId } from '../schema/defaults';
-import type {
-  Align,
-  Block,
-  Border,
-  Column,
-  EmailDesign,
-  Row,
-  SocialNetwork,
-} from '../schema/types';
-
-export interface UnlayerImportResult {
-  design: EmailDesign;
-  warnings: string[];
-  stats: { rows: number; blocks: number; converted: number; fallback: number };
-}
+import { WarningText } from '../catalog';
+import { Align, BlockType, BorderStyle, Direction, Orientation, SocialNetwork, SocialShape } from "../types/enums";
 
 const num = (v: unknown, fallback = 0): number => {
   const n = parseFloat(String(v ?? ''));
   return isFinite(n) ? n : fallback;
 };
 
-const align = (v: unknown, fallback: Align = 'left'): Align =>
+const align = (v: unknown, fallback: Align = Align.Left): Align =>
   v === 'left' || v === 'center' || v === 'right' ? v : fallback;
 
 const lineHeight = (v: unknown): number => {
@@ -58,7 +47,7 @@ function border(b: any): Border | null {
   if (!w) return null;
   return {
     width: w,
-    style: (b.borderTopStyle ?? b.borderStyle ?? 'solid') as Border['style'],
+    style: (b.borderTopStyle ?? b.borderStyle ?? BorderStyle.Solid) as Border['style'],
     color: b.borderTopColor ?? b.borderColor ?? '#cccccc',
   };
 }
@@ -82,17 +71,17 @@ function lexicalText(json: unknown): string {
 }
 
 const NETWORKS: Record<string, SocialNetwork> = {
-  facebook: 'facebook',
-  twitter: 'x',
-  x: 'x',
-  instagram: 'instagram',
-  linkedin: 'linkedin',
-  youtube: 'youtube',
-  tiktok: 'tiktok',
-  pinterest: 'pinterest',
-  github: 'github',
-  whatsapp: 'whatsapp',
-  email: 'email',
+  facebook: SocialNetwork.Facebook,
+  twitter: SocialNetwork.X,
+  x: SocialNetwork.X,
+  instagram: SocialNetwork.Instagram,
+  linkedin: SocialNetwork.Linkedin,
+  youtube: SocialNetwork.Youtube,
+  tiktok: SocialNetwork.Tiktok,
+  pinterest: SocialNetwork.Pinterest,
+  github: SocialNetwork.Github,
+  whatsapp: SocialNetwork.Whatsapp,
+  email: SocialNetwork.Email,
 };
 
 /** Left + right padding in px of a CSS padding shorthand. */
@@ -108,8 +97,8 @@ function convertContent(c: any, warn: (m: string) => void, fallbackHtml?: (id: s
   const v = c?.values ?? {};
   const padding = v.containerPadding ?? '10px';
   const hideOn = v.hideDesktop ? 'desktop' : v.hideMobile ? 'mobile' : null;
-  const base = { id: newId('b'), ...(hideOn ? { hideOn } : {}) } as { id: string; hideOn?: 'desktop' | 'mobile' };
-  if (v.displayCondition) warn(`Display condition "${v.displayCondition?.label ?? ''}" on a ${c.type} block was not converted; add a condition in the new editor.`);
+  const base = { id: newId('b'), ...(hideOn ? { hideOn } : {}) } as { id: string; hideOn?: Device };
+  if (v.displayCondition) warn(WarningText.unlayerBlockCondition(v.displayCondition?.label ?? '', c.type));
   switch (c?.type) {
     case 'text':
     case 'paragraph':
@@ -165,7 +154,7 @@ function convertContent(c: any, warn: (m: string) => void, fallbackHtml?: (id: s
             : maxPct
               ? Math.round(Math.min(src.width || Infinity, ((columnPx - padX(padding)) * maxPct) / 100))
               : num(src.width),
-          align: align(v.textAlign, 'center'),
+          align: align(v.textAlign, Align.Center),
         },
       };
     }
@@ -179,7 +168,7 @@ function convertContent(c: any, warn: (m: string) => void, fallbackHtml?: (id: s
           padding,
           text: String(v.text ?? '').replace(/<[^>]+>/g, '').trim() || 'Button',
           href: href(v.href),
-          align: align(v.textAlign, 'center'),
+          align: align(v.textAlign, Align.Center),
           buttonColor: colors.backgroundColor ?? '#0a66c2',
           textColor: colors.color ?? '#ffffff',
           fontSize: num(v.fontSize, 14),
@@ -201,16 +190,16 @@ function convertContent(c: any, warn: (m: string) => void, fallbackHtml?: (id: s
           padding,
           color: v.border?.borderTopColor ?? '#d9dce1',
           thickness: num(v.border?.borderTopWidth, 1),
-          style: (v.border?.borderTopStyle ?? 'solid') as Border['style'],
+          style: (v.border?.borderTopStyle ?? BorderStyle.Solid) as Border['style'],
           widthPercent: num(v.width, 100),
-          align: align(v.textAlign, 'center'),
+          align: align(v.textAlign, Align.Center),
         },
       };
     case 'html':
       return { ...base, type: 'html', props: { ...defaultProps('html'), padding, html: v.html ?? '' } };
     case 'social': {
       const icons = (v.icons?.icons ?? []).map((i: any) => ({
-        network: NETWORKS[String(i.name ?? '').toLowerCase()] ?? 'web',
+        network: NETWORKS[String(i.name ?? '').toLowerCase()] ?? SocialNetwork.Web,
         href: i.url ?? '',
       }));
       return {
@@ -222,8 +211,8 @@ function convertContent(c: any, warn: (m: string) => void, fallbackHtml?: (id: s
           icons,
           iconSize: num(v.iconSize, 32),
           spacing: num(v.spacing, 5),
-          align: align(v.align, 'center'),
-          shape: String(v.icons?.iconType ?? 'circle').includes('square') ? 'square' : 'circle',
+          align: align(v.align, Align.Center),
+          shape: String(v.icons?.iconType ?? 'circle').includes('square') ? SocialShape.Square : SocialShape.Circle,
         },
       };
     }
@@ -235,13 +224,13 @@ function convertContent(c: any, warn: (m: string) => void, fallbackHtml?: (id: s
           ...defaultProps('menu'),
           padding,
           items: (v.menu?.items ?? []).map((i: any) => ({ text: i.text ?? '', href: href(i.link) })),
-          align: align(v.align, 'center'),
+          align: align(v.align, Align.Center),
           fontSize: num(v.fontSize, 14),
           color: v.linkColor ?? v.textColor ?? '',
           separator: v.separator ?? '',
           // Unlayer draws separators in the text colour and links in the link colour.
           ...(v.separator && v.textColor && v.linkColor && v.textColor !== v.linkColor ? { separatorColor: v.textColor } : {}),
-          layout: v.layout === 'vertical' ? 'vertical' : 'horizontal',
+          layout: v.layout === 'vertical' ? Orientation.Vertical : Orientation.Horizontal,
           itemPadding: v.padding ?? '5px 15px',
         },
       };
@@ -277,7 +266,7 @@ function convertContent(c: any, warn: (m: string) => void, fallbackHtml?: (id: s
     }
     default: {
       const html = fallbackHtml?.(c?.id);
-      warn(`Unlayer "${c?.type}" block has no native equivalent; kept as an HTML block${html ? '' : ' placeholder'}.`);
+      warn(WarningText.unlayerNoEquivalent(c?.type, !html));
       return {
         ...base,
         type: 'html',
@@ -312,7 +301,7 @@ export function importUnlayerDesign(
     linkColor: bv.linkStyle?.linkColor ?? '#0000ee',
     linkUnderline: bv.linkStyle?.linkUnderline !== false,
     preheader: bv.preheaderText ?? '',
-    direction: bv.textDirection === 'rtl' ? 'rtl' : 'ltr',
+    direction: bv.textDirection === 'rtl' ? Direction.Rtl : Direction.Ltr,
   };
   const rowsIn: any[] = [
     ...(unlayer?.body?.headers ?? []),
@@ -322,7 +311,7 @@ export function importUnlayerDesign(
   design.rows = rowsIn.map((r): Row => {
     stats.rows++;
     const rv = r?.values ?? {};
-    if (rv.displayCondition) warn(`Row display condition "${rv.displayCondition?.label ?? ''}" was not converted; add a condition in the new editor.`);
+    if (rv.displayCondition) warn(WarningText.unlayerRowCondition(rv.displayCondition?.label ?? ''));
     const cells: number[] = Array.isArray(r?.cells) && r.cells.length ? r.cells.map((n: unknown) => num(n, 1)) : [1];
     const cellSum = cells.reduce((a, b) => a + b, 0) || 1;
     const columns: Column[] = cells.map((cell, i) => {
@@ -333,7 +322,7 @@ export function importUnlayerDesign(
         stats.blocks++;
         const b = convertContent(c, warn, options.fallbackHtml, columnPx);
         if (!b) return [];
-        if (b.type === 'html' && c?.type !== 'html') stats.fallback++;
+        if (b.type === BlockType.Html && c?.type !== 'html') stats.fallback++;
         else stats.converted++;
         return [b];
       });

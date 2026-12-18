@@ -1,16 +1,6 @@
-/**
- * An example of the storage a host app writes: in-memory components,
- * templates and themes with immutable versions and tags. mailblock itself
- * never stores anything; this file is for the playground, demo and tests,
- * and as a reference for a store over your own database. It is not part of
- * the published package.
- */
-import type { EmailDesign } from '../src/schema/types';
+import type { ComponentCatalog, ComponentContent, ComponentInfo, ComponentVersion, EmailDesign, SaveComponentRequest, Tags, ThemeCatalog, ThemeContent, ThemeInfo, ThemeVersion, VersionInfo } from '../src/types';
 import { MailblocksError } from '../src/api/functions';
-import type { ComponentCatalog, ComponentContent, SaveComponentRequest, ComponentInfo, ComponentVersion, Tags, ThemeCatalog, ThemeInfo, ThemeVersion, VersionInfo } from '../src/library/types';
-import type { ThemeContent } from '../src/theme/types';
-
-export type { ComponentContent, ComponentInfo, ComponentVersion, ThemeInfo, ThemeVersion, VersionInfo } from '../src/library/types';
+import { ErrorCode } from "../src/types/enums";
 
 export interface SaveInfo {
   /** Set or change the display name (required the first time). */
@@ -60,8 +50,8 @@ export interface ThemeStore extends ThemeCatalog {
 
 /** Tag names: a letter first, and not "latest", a number or v1, v2... which always mean versions. */
 export function checkTagName(tag: string): void {
-  if (!/^[a-zA-Z][\w.-]{0,63}$/.test(tag)) throw new MailblocksError('invalid_input', `Tag "${tag}" must start with a letter and use letters, digits, "_", "-" or ".".`);
-  if (tag === 'latest' || /^v?\d+$/i.test(tag)) throw new MailblocksError('invalid_input', `"${tag}" is reserved. "latest", numbers and v1, v2... always mean versions.`);
+  if (!/^[a-zA-Z][\w.-]{0,63}$/.test(tag)) throw new MailblocksError(ErrorCode.InvalidInput, `Tag "${tag}" must start with a letter and use letters, digits, "_", "-" or ".".`);
+  if (tag === 'latest' || /^v?\d+$/i.test(tag)) throw new MailblocksError(ErrorCode.InvalidInput, `"${tag}" is reserved. "latest", numbers and v1, v2... always mean versions.`);
 }
 
 /** An onSaveComponent handler for the editor that stores the component in this store. */
@@ -113,11 +103,11 @@ export function createMemoryLibrary(now: () => string = () => new Date().toISOSt
       .reverse();
 
   const setTag = (e: Entry<{ id: string; tags: Record<string, number>; latestVersion: number }, unknown> | undefined, id: string, tag: string, version: number | null) => {
-    if (!e) throw new MailblocksError('not_found', `No "${id}".`);
+    if (!e) throw new MailblocksError(ErrorCode.NotFound, `No "${id}".`);
     checkTagName(tag);
     if (version === null) delete e.info.tags[tag];
     else {
-      if (!Number.isInteger(version) || version < 1 || version > e.info.latestVersion) throw new MailblocksError('not_found', `"${id}" has no version ${version}.`);
+      if (!Number.isInteger(version) || version < 1 || version > e.info.latestVersion) throw new MailblocksError(ErrorCode.NotFound, `"${id}" has no version ${version}.`);
       e.info.tags[tag] = version;
     }
   };
@@ -130,7 +120,7 @@ export function createMemoryLibrary(now: () => string = () => new Date().toISOSt
   ): V {
     let e = map.get(id);
     if (!e) {
-      if (!info.name) throw new MailblocksError('invalid_input', `"${id}" is new; give it a name.`);
+      if (!info.name) throw new MailblocksError(ErrorCode.InvalidInput, `"${id}" is new; give it a name.`);
       e = { info: { id, name: info.name, latestVersion: 0, tags: {} } as unknown as I, versions: [] };
       map.set(id, e);
     }
@@ -212,3 +202,5 @@ export function createMemoryLibrary(now: () => string = () => new Date().toISOSt
     },
   };
 }
+
+export type { ComponentContent, ComponentInfo, ComponentVersion, ThemeInfo, ThemeVersion, VersionInfo } from '../src/types';

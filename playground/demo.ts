@@ -1,5 +1,6 @@
+import type { EmailDesign } from '../src/types';
 import { createBlock, createDesign, createRow, defaultRepeaterColumn } from '../src/schema/defaults';
-import type { EmailDesign } from '../src/schema/types';
+import { AggregateFn, Align, ConditionMatch, ConditionOp, FieldRenderer, LabelPosition, NumberStyle, RepeaterLayout, TextAlign } from "../src/types/enums";
 
 /** A quote email that shows the data features: fields, a repeating table with totals, a list, a condition. */
 export function demoDesign(): EmailDesign {
@@ -12,7 +13,7 @@ export function demoDesign(): EmailDesign {
   header.props.contentBackgroundColor = '#1e2a4a';
   header.props.padding = '20px 24px';
   header.columns[0].blocks = [
-    createBlock('heading', { html: '{{company.name}}', level: 3, fontSize: 18, color: '#ffffff', align: 'left' }),
+    createBlock('heading', { html: '{{company.name}}', level: 3, fontSize: 18, color: '#ffffff', align: TextAlign.Left }),
   ];
 
   const intro = createRow([1]);
@@ -26,12 +27,12 @@ export function demoDesign(): EmailDesign {
   const facts = createRow([1, 1]);
   facts.props.padding = '8px 24px';
   facts.columns[0].blocks = [
-    createBlock('field', { path: 'status', label: 'Stage', labelPosition: 'top' }),
-    createBlock('field', { path: 'timeline', label: 'Project window', labelPosition: 'top' }),
+    createBlock('field', { path: 'status', label: 'Stage', labelPosition: LabelPosition.Top }),
+    createBlock('field', { path: 'timeline', label: 'Project window', labelPosition: LabelPosition.Top }),
   ];
   facts.columns[1].blocks = [
-    createBlock('field', { path: 'deal_value', label: 'Quote value', labelPosition: 'top', fontSize: 20, fontWeight: 700 }),
-    createBlock('field', { path: 'progress', label: 'Progress', labelPosition: 'top' }),
+    createBlock('field', { path: 'deal_value', label: 'Quote value', labelPosition: LabelPosition.Top, fontSize: 20, fontWeight: 700 }),
+    createBlock('field', { path: 'progress', label: 'Progress', labelPosition: LabelPosition.Top }),
   ];
 
   const lines = createRow([1]);
@@ -39,9 +40,9 @@ export function demoDesign(): EmailDesign {
   const rep = createBlock('repeater');
   rep.props.columns = [
     defaultRepeaterColumn('name', 'Item'),
-    { ...defaultRepeaterColumn('qty', 'Qty'), align: 'center', width: 12 },
-    { ...defaultRepeaterColumn('price', 'Unit price'), align: 'right', renderer: 'number', format: { numberStyle: 'currency' } },
-    { ...defaultRepeaterColumn('total', 'Total'), align: 'right', renderer: 'number', format: { numberStyle: 'currency' }, aggregate: 'sum' },
+    { ...defaultRepeaterColumn('qty', 'Qty'), align: Align.Center, width: 12 },
+    { ...defaultRepeaterColumn('price', 'Unit price'), align: Align.Right, renderer: FieldRenderer.Number, format: { numberStyle: NumberStyle.Currency } },
+    { ...defaultRepeaterColumn('total', 'Total'), align: Align.Right, renderer: FieldRenderer.Number, format: { numberStyle: NumberStyle.Currency }, aggregate: AggregateFn.Sum },
     { ...defaultRepeaterColumn('line_status', 'Status'), hideOnMobile: true },
   ];
   rep.props.showTotals = true;
@@ -53,14 +54,14 @@ export function demoDesign(): EmailDesign {
   contacts.props.padding = '8px 24px 16px';
   const list = createBlock('repeater', {
     source: { kind: 'related', field: 'contacts' },
-    layout: 'list',
+    layout: RepeaterLayout.List,
     listTemplate: '{{item.name}} ({{item.role}}), {{item.c_email}}',
   });
   contacts.columns[0].blocks = [createBlock('heading', { html: 'Your contacts', level: 3, fontSize: 18 }), list];
 
   const unsigned = createRow([1]);
   unsigned.props.padding = '8px 24px 28px';
-  unsigned.condition = { match: 'all', rules: [{ path: 'signed', op: 'empty', value: '' }] };
+  unsigned.condition = { match: ConditionMatch.All, rules: [{ path: 'signed', op: ConditionOp.Empty, value: '' }] };
   unsigned.columns[0].blocks = [
     createBlock('button', { text: 'Review and sign', href: '{{item.url}}', buttonColor: '#3b5bdb' }),
   ];
@@ -74,7 +75,7 @@ export function demoDesign(): EmailDesign {
   footer.props.padding = '16px 24px 24px';
   footer.columns[0].blocks = [
     createBlock('social', {}),
-    createBlock('text', { html: '<p>{{company.name}} · {{company.website}}</p>', fontSize: 12, color: '#6b7280', align: 'center' }),
+    createBlock('text', { html: '<p>{{company.name}} · {{company.website}}</p>', fontSize: 12, color: '#6b7280', align: TextAlign.Center }),
   ];
 
   // A repeating group: three rows per line item.
@@ -85,13 +86,13 @@ export function demoDesign(): EmailDesign {
   const pDetails = createRow([1, 1, 1]);
   pDetails.props.padding = '4px 24px';
   pDetails.props.contentBackgroundColor = '#f7f9fc';
-  pDetails.columns[0].blocks = [createBlock('field', { path: 'qty', label: 'Quantity', labelPosition: 'top' })];
-  pDetails.columns[1].blocks = [createBlock('field', { path: 'price', label: 'Unit price', labelPosition: 'top', renderer: 'number', format: { numberStyle: 'currency' } })];
-  pDetails.columns[2].blocks = [createBlock('field', { path: 'due', label: 'Due', labelPosition: 'top' })];
+  pDetails.columns[0].blocks = [createBlock('field', { path: 'qty', label: 'Quantity', labelPosition: LabelPosition.Top })];
+  pDetails.columns[1].blocks = [createBlock('field', { path: 'price', label: 'Unit price', labelPosition: LabelPosition.Top, renderer: FieldRenderer.Number, format: { numberStyle: NumberStyle.Currency } })];
+  pDetails.columns[2].blocks = [createBlock('field', { path: 'due', label: 'Due', labelPosition: LabelPosition.Top })];
   const pStatus = createRow([1]);
   pStatus.props.padding = '4px 24px 16px';
   pStatus.props.contentBackgroundColor = '#f7f9fc';
-  pStatus.columns[0].blocks = [createBlock('field', { path: 'line_status', label: 'Status', labelPosition: 'left' })];
+  pStatus.columns[0].blocks = [createBlock('field', { path: 'line_status', label: 'Status', labelPosition: LabelPosition.Left })];
   const perItemTitle = createRow([1]);
   perItemTitle.props.padding = '16px 24px 8px';
   perItemTitle.columns[0].blocks = [createBlock('heading', { html: 'Each item in detail', level: 3, fontSize: 18 })];

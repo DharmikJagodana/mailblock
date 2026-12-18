@@ -1,14 +1,7 @@
 /** Countdown timer helpers: parse the end time, work out what is left, draw a static countdown. */
+import type { Remaining, TimerProps } from '../types';
 import { escapeHtml } from '../data/format';
-import type { TimerProps } from '../schema/types';
-
-export interface Remaining {
-  days: number;
-  hours: number;
-  minutes: number;
-  seconds: number;
-  expired: boolean;
-}
+import { Align, UnitDisplay } from "../types/enums";
 
 /** Minutes a zone is ahead of UTC at a given instant (e.g. Asia/Dubai → 240). */
 export function zoneOffsetMinutes(at: Date, timeZone: string): number {
@@ -73,7 +66,7 @@ export function localTimerLabels(labels: TimerProps['labels'], lang: string | un
   for (const k of Object.keys(UNIT) as (keyof typeof UNIT)[]) {
     if (out[k] !== ENGLISH_LABELS[k]) continue;
     try {
-      const part = new Intl.NumberFormat(code, { style: 'unit', unit: UNIT[k], unitDisplay: 'long' }).formatToParts(5).find((x) => x.type === 'unit')?.value.trim();
+      const part = new Intl.NumberFormat(code, { style: 'unit', unit: UNIT[k], unitDisplay: UnitDisplay.Long }).formatToParts(5).find((x) => x.type === 'unit')?.value.trim();
       if (part) out[k] = part;
     } catch {
       /* unknown locale: keep the label */
@@ -117,6 +110,6 @@ export function timerHtml(p: TimerProps, r: Remaining | null): string {
         )}px;padding-top:6px;text-transform:uppercase;letter-spacing:0.5px;text-align:center;white-space:nowrap;word-break:normal;">${escapeHtml(label)}</td></tr></table></td>`
     )
     .join('');
-  const margin = p.align === 'left' ? '0 auto 0 0' : p.align === 'right' ? '0 0 0 auto' : '0 auto';
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${p.align === 'left' || p.align === 'right' ? p.align : 'center'}" style="margin:${margin};border-collapse:separate;"><tr>${cells}</tr></table>`;
+  const margin = p.align === Align.Left ? '0 auto 0 0' : p.align === Align.Right ? '0 0 0 auto' : '0 auto';
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${p.align === Align.Left || p.align === Align.Right ? p.align : 'center'}" style="margin:${margin};border-collapse:separate;"><tr>${cells}</tr></table>`;
 }

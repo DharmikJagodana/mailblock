@@ -333,6 +333,8 @@ npm run typecheck
 npm run build      # dist/ with ESM, CJS and type definitions
 ```
 
+Types live in `src/types`, fixed sets of strings are enums in `src/types/enums.ts`, and error and warning text lives in `src/catalog`. See [Code conventions](docs/guide/conventions.md); `npm test` checks them.
+
 ## Releasing
 
 1. Bump `version` in `package.json` (and in `mcp/package.json`, plus its `@mailblock/core` range, if the MCP server changed).

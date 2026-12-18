@@ -1,22 +1,15 @@
+import type { PreviewProps } from '../types/internal';
+import type { ComponentSource, CustomBlockRenderer, EditorConfig, EmailDesign, RenderData, RenderResult, ResolvedTheme, ThemeSource } from '../types';
 import React, { useEffect, useMemo, useState } from 'react';
 import { renderEmailInBrowser } from '../render/browser';
-import type { RenderResult } from '../render/render';
-import type { CustomBlockRenderer } from '../render/toMjml';
-import type { TemplateLanguage } from '../render/template';
-import type { RenderData } from '../data/types';
-import type { EmailDesign } from '../schema/types';
 import { EditorContext } from './context';
-import type { ComponentSource } from '../library/types';
-import { ConfigContext, DEFAULT_RESOLVED_CONFIG, useIcon, useResolvedConfig, useT, useUiLocale, type EditorConfig } from './config';
-import type { ThemeSource } from '../library/types';
+import { ConfigContext, DEFAULT_RESOLVED_CONFIG, useIcon, useResolvedConfig, useT, useUiLocale } from './config';
 import { languageName } from './langCodes';
-import type { ResolvedTheme } from '../theme/types';
 import { useDialogFocus } from './dialog';
+import { Device, MissingComponentPolicy, PreviewScheme, PreviewTab, TemplateLanguage } from '../types/enums';
 
-type Tab = 'email' | 'html' | 'text' | 'template';
-type Theme = 'light' | 'dark' | 'inverted';
 
-const TAB_LABELS: Record<Tab, string> = { email: 'Email', html: 'HTML', text: 'Plain text', template: 'Template' };
+const TAB_LABELS: Record<PreviewTab, string> = { email: 'Email', html: 'HTML', text: 'Plain text', template: 'Template' };
 
 /** Forces the email's own prefers-color-scheme rules on, as Apple Mail does in dark mode. */
 function darkHtml(html: string): string {
@@ -28,31 +21,6 @@ function invertedHtml(html: string): string {
   const css = '<style>html{filter:invert(1) hue-rotate(180deg);background:#fff}img{filter:invert(1) hue-rotate(180deg)}</style>';
   return html.includes('</head>') ? html.replace('</head>', `${css}</head>`) : css + html;
 }
-
-type PreviewProps = {
-  /** Your component store, for designs with linked components (inside the editor it uses the editor's). */
-  components?: ComponentSource | null;
-  design: EmailDesign;
-  /** The theme to render with (already loaded). */
-  theme?: ResolvedTheme | null;
-  /** Where themes are loaded from, for designs that point at one. */
-  themes?: ThemeSource | null;
-  data?: RenderData | null;
-  tokenPrefix?: string;
-  customBlocks?: Record<string, CustomBlockRenderer>;
-  onClose: () => void;
-  /** The language version to show first (a key of design.translations); the reader can switch. Default: the main language. */
-  language?: string | null;
-  /**
-   * Interface language and wording, as for the editor. Outside an editor the
-   * preview follows the browser's language by default; inside one it uses the editor's.
-   */
-  config?: EditorConfig;
-  /** How it opens: desktop or phone width. Default: desktop. */
-  device?: 'desktop' | 'mobile';
-  /** How it opens: light, the email's own dark colours, or colours inverted by the mail app. Default: light. */
-  colorScheme?: Theme;
-};
 
 /** Preview of the finished email: desktop and phone, light and dark, HTML and plain text, each language version. */
 export function Preview(props: PreviewProps) {
@@ -76,19 +44,19 @@ function PreviewView({
   components: componentsProp,
   language: languageProp = null,
   themes = null,
-  device: deviceProp = 'desktop',
-  colorScheme = 'light',
+  device: deviceProp = Device.Desktop,
+  colorScheme = PreviewScheme.Light,
 }: PreviewProps) {
   const t = useT();
-  const [device, setDevice] = useState<'desktop' | 'mobile'>(deviceProp);
-  const [theme, setTheme] = useState<Theme>(colorScheme);
+  const [device, setDevice] = useState<Device>(deviceProp);
+  const [theme, setTheme] = useState<PreviewScheme>(colorScheme);
   const components = componentsProp ?? React.useContext(EditorContext)?.components ?? null;
   data = data ?? null;
   const [withData, setWithData] = useState(!!data);
   const [result, setResult] = useState<RenderResult | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<Tab>('email');
-  const [lang, setLang] = useState<TemplateLanguage>('liquid');
+  const [tab, setTab] = useState<PreviewTab>(PreviewTab.Email);
+  const [lang, setLang] = useState<TemplateLanguage>(TemplateLanguage.Liquid);
   const [template, setTemplate] = useState<RenderResult | null>(null);
   const { locale: uiLocale, dir: uiDir } = useUiLocale();
   const versions = Object.keys(design.translations ?? {});
@@ -98,7 +66,7 @@ function PreviewView({
   useEffect(() => {
     let live = true;
     setResult(null);
-    renderEmailInBrowser(design, { data: withData ? data : null, language: shownLanguage, tokenPrefix, customBlocks, ...(themes ? { themes } : {}), ...(emailTheme ? { theme: emailTheme } : {}), ...(components ? { components, onMissingComponent: 'skip' as const } : {}) })
+    renderEmailInBrowser(design, { data: withData ? data : null, language: shownLanguage, tokenPrefix, customBlocks, ...(themes ? { themes } : {}), ...(emailTheme ? { theme: emailTheme } : {}), ...(components ? { components, onMissingComponent: MissingComponentPolicy.Skip } : {}) })
       .then((r) => live && setResult(r))
       .catch((e) => live && setError(e instanceof Error ? e.message : String(e)));
     return () => {
@@ -107,10 +75,10 @@ function PreviewView({
   }, [design, data, withData, shownLanguage, tokenPrefix, customBlocks, components, emailTheme, themes]);
 
   useEffect(() => {
-    if (tab !== 'template') return;
+    if (tab !== PreviewTab.Template) return;
     let live = true;
     setTemplate(null);
-    renderEmailInBrowser(design, { data: null, language: shownLanguage, templateLanguage: lang, customBlocks, ...(themes ? { themes } : {}), ...(emailTheme ? { theme: emailTheme } : {}), ...(components ? { components, onMissingComponent: 'skip' as const } : {}) })
+    renderEmailInBrowser(design, { data: null, language: shownLanguage, templateLanguage: lang, customBlocks, ...(themes ? { themes } : {}), ...(emailTheme ? { theme: emailTheme } : {}), ...(components ? { components, onMissingComponent: MissingComponentPolicy.Skip } : {}) })
       .then((r) => live && setTemplate(r))
       .catch((e) => live && setError(e instanceof Error ? e.message : String(e)));
     return () => {
@@ -127,41 +95,41 @@ function PreviewView({
   const dialog = useDialogFocus<HTMLDivElement>();
   const shown = useMemo(() => {
     if (!result) return '';
-    if (theme === 'dark') return darkHtml(result.html);
+    if (theme === PreviewScheme.Dark) return darkHtml(result.html);
     if (theme === 'inverted') return invertedHtml(result.html);
     return result.html;
   }, [result, theme]);
 
-  const copyText = tab === 'html' ? result?.html : tab === 'text' ? result?.text : tab === 'template' ? template?.html : undefined;
+  const copyText = tab === PreviewTab.Html ? result?.html : tab === PreviewTab.Text ? result?.text : tab === 'template' ? template?.html : undefined;
 
   return (
     <div className="mb-modal mb-scope" dir={uiDir} lang={uiLocale} onClick={onClose}>
       <div className="mb-modal-panel" role="dialog" aria-modal="true" aria-label={t('Preview')} ref={dialog.ref} onKeyDown={dialog.onKeyDown} onClick={(e) => e.stopPropagation()}>
         <div className="mb-modal-head">
           <div className="mb-segmented">
-            {(['email', 'html', 'text', 'template'] as Tab[]).map((k) => (
+            {([PreviewTab.Email, PreviewTab.Html, PreviewTab.Text, PreviewTab.Template] as PreviewTab[]).map((k) => (
               <button key={k} type="button" className={tab === k ? 'is-active' : ''} aria-pressed={tab === k} onClick={() => setTab(k)}>
                 {t(TAB_LABELS[k])}
               </button>
             ))}
           </div>
-          {tab === 'email' && (
+          {tab === PreviewTab.Email && (
             <>
               <div className="mb-segmented">
-                <button type="button" className={device === 'desktop' ? 'is-active' : ''} aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>{t('Desktop')}</button>
-                <button type="button" className={device === 'mobile' ? 'is-active' : ''} aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')}>{t('Mobile')}</button>
+                <button type="button" className={device === Device.Desktop ? 'is-active' : ''} aria-pressed={device === Device.Desktop} onClick={() => setDevice(Device.Desktop)}>{t('Desktop')}</button>
+                <button type="button" className={device === Device.Mobile ? 'is-active' : ''} aria-pressed={device === Device.Mobile} onClick={() => setDevice(Device.Mobile)}>{t('Mobile')}</button>
               </div>
               <div className="mb-segmented" title={t('Dark: the email\'s own dark colours (Apple Mail, iOS). Inverted: clients that flip colours themselves (Gmail app, Outlook.com).')}>
-                <button type="button" className={theme === 'light' ? 'is-active' : ''} aria-pressed={theme === 'light'} onClick={() => setTheme('light')}>{t('Light')}</button>
-                <button type="button" className={theme === 'dark' ? 'is-active' : ''} aria-pressed={theme === 'dark'} onClick={() => setTheme('dark')}>{t('Dark')}</button>
-                <button type="button" className={theme === 'inverted' ? 'is-active' : ''} aria-pressed={theme === 'inverted'} onClick={() => setTheme('inverted')}>{t('Inverted')}</button>
+                <button type="button" className={theme === PreviewScheme.Light ? 'is-active' : ''} aria-pressed={theme === PreviewScheme.Light} onClick={() => setTheme(PreviewScheme.Light)}>{t('Light')}</button>
+                <button type="button" className={theme === PreviewScheme.Dark ? 'is-active' : ''} aria-pressed={theme === PreviewScheme.Dark} onClick={() => setTheme(PreviewScheme.Dark)}>{t('Dark')}</button>
+                <button type="button" className={theme === PreviewScheme.Inverted ? 'is-active' : ''} aria-pressed={theme === PreviewScheme.Inverted} onClick={() => setTheme(PreviewScheme.Inverted)}>{t('Inverted')}</button>
               </div>
             </>
           )}
-          {tab === 'template' && (
+          {tab === PreviewTab.Template && (
             <div className="mb-segmented">
-              <button type="button" className={lang === 'liquid' ? 'is-active' : ''} aria-pressed={lang === 'liquid'} onClick={() => setLang('liquid')}>{t('Liquid')}</button>
-              <button type="button" className={lang === 'handlebars' ? 'is-active' : ''} aria-pressed={lang === 'handlebars'} onClick={() => setLang('handlebars')}>{t('Handlebars')}</button>
+              <button type="button" className={lang === TemplateLanguage.Liquid ? 'is-active' : ''} aria-pressed={lang === TemplateLanguage.Liquid} onClick={() => setLang(TemplateLanguage.Liquid)}>{t('Liquid')}</button>
+              <button type="button" className={lang === TemplateLanguage.Handlebars ? 'is-active' : ''} aria-pressed={lang === TemplateLanguage.Handlebars} onClick={() => setLang(TemplateLanguage.Handlebars)}>{t('Handlebars')}</button>
             </div>
           )}
           {versions.length > 0 && (
@@ -174,7 +142,7 @@ function PreviewView({
               ))}
             </select>
           )}
-          {data && tab !== 'template' && (
+          {data && tab !== PreviewTab.Template && (
             <label className="mb-toggle">
               <input type="checkbox" checked={withData} onChange={(e) => setWithData(e.target.checked)} />
               <span className="mb-toggle-track" />
@@ -206,22 +174,22 @@ function PreviewView({
         <div className="mb-modal-body">
           {error && <div className="mb-error">{error}</div>}
           {!result && !error && <div className="mb-muted mb-center">{t('Rendering…')}</div>}
-          {result && tab === 'email' && (
+          {result && tab === PreviewTab.Email && (
             <iframe
               title={t('Email preview')}
               className="mb-preview-frame"
-              style={{ width: device === 'mobile' ? 375 : '100%', colorScheme: theme === 'light' ? 'light' : 'dark' }}
+              style={{ width: device === Device.Mobile ? 375 : '100%', colorScheme: theme === PreviewScheme.Light ? 'light' : 'dark' }}
               srcDoc={shown}
               sandbox="allow-popups allow-popups-to-escape-sandbox"
             />
           )}
-          {result && tab === 'html' && <textarea className="mb-code" readOnly value={result.html} />}
-          {result && tab === 'text' && <textarea className="mb-code mb-code-text" readOnly value={result.text} />}
-          {tab === 'template' &&
+          {result && tab === PreviewTab.Html && <textarea className="mb-code" readOnly value={result.html} />}
+          {result && tab === PreviewTab.Text && <textarea className="mb-code mb-code-text" readOnly value={result.text} />}
+          {tab === PreviewTab.Template &&
             (template ? (
               <textarea className="mb-code" readOnly value={template.html} />
             ) : (
-              <div className="mb-muted mb-center">{t('Building {language} template…', { language: lang === 'liquid' ? 'Liquid' : 'Handlebars' })}</div>
+              <div className="mb-muted mb-center">{t('Building {language} template…', { language: lang === TemplateLanguage.Liquid ? 'Liquid' : 'Handlebars' })}</div>
             ))}
         </div>
       </div>

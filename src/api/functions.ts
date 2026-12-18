@@ -14,6 +14,7 @@
  * - Partial props are merged over the type's defaults, so callers only send
  *   what they want to change.
  */
+import type { Block, BlockInput, BodyProps, Column, ColumnProps, Condition, CreateResult, Device, EmailDesign, OutlineRow, Position, RepeatSpec, Result, Row, RowGroup, RowInput, RowProps, Visibility } from '../types';
 import { z } from 'zod';
 import {
   cloneWithNewIds,
@@ -28,12 +29,11 @@ import {
   newId,
 } from '../schema/defaults';
 import { fixGroupContiguity, rowRuns } from '../schema/ops';
-import type { Block, BlockType, BodyProps, Column, ColumnProps, Condition, Device, EmailDesign, RepeatSpec, Row, RowGroup, RowProps } from '../schema/types';
 import { BlockPropsSchemas, BodyPropsSchema, ColumnPropsSchema, ConditionSchema, DesignSchema, RepeatSpecSchema, RowPropsSchema } from '../schema/zod';
+import { ErrorText } from '../catalog';
+import { ErrorCode, Edge, BlockType } from '../types/enums';
 
 // ---------------------------------------------------------------- basics
-
-export type ErrorCode = 'not_found' | 'invalid_input' | 'invalid_position' | 'not_allowed';
 
 export class MailblocksError extends Error {
   constructor(
@@ -46,51 +46,13 @@ export class MailblocksError extends Error {
   }
 }
 
-export type Position = number | 'start' | 'end' | { before: string } | { after: string };
-
-export interface Result {
-  design: EmailDesign;
-}
-export interface CreateResult extends Result {
-  /** Id of the row, column, block or group that was created. */
-  id: string;
-}
-
-export interface Visibility {
-  condition?: Condition | null;
-  hideOn?: Device | null;
-}
-
-/** A block to create: its type plus only the props you want to change from the defaults. */
-export interface BlockInput extends Visibility {
-  type: BlockType;
-  props?: Record<string, unknown>;
-  locked?: boolean;
-  /** Theme variant, e.g. "outline" or "h2". */
-  variant?: string | null;
-}
-
-/** A row to create. `columns` is the ratio list ([1,1] = two halves) or a count. */
-export interface RowInput extends Visibility {
-  columns?: number[] | number;
-  /** Blocks per column, left to right. */
-  blocks?: BlockInput[][];
-  props?: Partial<RowProps>;
-  name?: string;
-  repeat?: RepeatSpec | null;
-  locked?: boolean;
-  /** Theme variant ("hero", "padded") and surface ("muted", "inverse", "brand"). */
-  variant?: string | null;
-  surface?: string | null;
-}
-
 // Returns the parsed value loosely typed: Zod allows theme tokens ("{size.lg}") where the TS types say number.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function check(schema: z.ZodTypeAny, value: unknown, what: string): any {
   const r = schema.safeParse(value);
   if (!r.success) {
     const msg = r.error.issues.map((i) => `${[what, ...i.path].join('.')}: ${i.message}`).join('; ');
-    throw new MailblocksError('invalid_input', msg, r.error.issues);
+    throw new MailblocksError(ErrorCode.InvalidInput, msg, r.error.issues);
   }
   return r.data;
 }
@@ -104,22 +66,22 @@ const visibilityOf = (v: Visibility) => {
 
 function resolveIndex(position: Position | undefined, ids: string[], what: string, ignoreId?: string): number {
   const list = ignoreId ? ids.filter((x) => x !== ignoreId) : ids;
-  if (position === undefined || position === 'end') return list.length;
+  if (position === undefined || position === Edge.End) return list.length;
   if (position === 'start') return 0;
   if (typeof position === 'number') {
-    if (!Number.isInteger(position) || position < 0) throw new MailblocksError('invalid_position', `Position must be a whole number from 0, got ${position}.`);
+    if (!Number.isInteger(position) || position < 0) throw new MailblocksError(ErrorCode.InvalidPosition, ErrorText.badPosition(position));
     return Math.min(position, list.length);
   }
   const ref = 'before' in position ? position.before : position.after;
   const i = list.indexOf(ref);
-  if (i < 0) throw new MailblocksError('invalid_position', `No ${what} with id "${ref}" at this level.`);
+  if (i < 0) throw new MailblocksError(ErrorCode.InvalidPosition, ErrorText.noNodeAtLevel(what, ref));
   return 'before' in position ? i : i + 1;
 }
 
 function cells(columns: RowInput['columns']): number[] {
   if (columns === undefined) return [1];
   const c = typeof columns === 'number' ? Array.from({ length: columns }, () => 1) : columns;
-  if (!c.length || c.length > 4 || c.some((n) => !(n > 0))) throw new MailblocksError('invalid_input', 'A row has 1 to 4 columns with positive ratios, e.g. [1], [1,1] or [1,2].');
+  if (!c.length || c.length > 4 || c.some((n) => !(n > 0))) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.badColumnRatios());
   return [...c];
 }
 
@@ -128,7 +90,7 @@ function cells(columns: RowInput['columns']): number[] {
 /** Make a block from a type and partial props, without adding it to a design. */
 export function makeBlock(input: BlockInput): Block {
   const schema = (BlockPropsSchemas as Record<string, z.ZodObject<any>>)[input.type];
-  if (!schema) throw new MailblocksError('invalid_input', `Unknown block type "${input.type}". Use one of: ${Object.keys(BlockPropsSchemas).join(', ')}.`);
+  if (!schema) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.unknownBlockTypeOf(input.type, Object.keys(BlockPropsSchemas)));
   const props = check(schema.partial(), input.props ?? {}, 'props');
   const block = createBlock(input.type, props as never) as Block;
   return { ...block, ...visibilityOf(input), ...(input.locked !== undefined ? { locked: input.locked } : {}), ...(input.variant ? { variant: input.variant } : {}) } as Block;
@@ -137,7 +99,7 @@ export function makeBlock(input: BlockInput): Block {
 /** Make a row from a spec, without adding it to a design. */
 export function makeRow(input: RowInput = {}): Row {
   const c = cells(input.columns);
-  if (input.blocks && input.blocks.length > c.length) throw new MailblocksError('invalid_input', `blocks has ${input.blocks.length} columns but the row has ${c.length}.`);
+  if (input.blocks && input.blocks.length > c.length) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.tooManyBlockColumns(input.blocks.length, c.length));
   const row = createRow(
     c,
     c.map((_, i) => (input.blocks?.[i] ?? []).map(makeBlock))
@@ -174,7 +136,7 @@ export function updateBody(design: EmailDesign, input: { props: Partial<BodyProp
 
 function rowIndex(design: EmailDesign, rowId: string): number {
   const i = design.rows.findIndex((r) => r.id === rowId);
-  if (i < 0) throw new MailblocksError('not_found', `No row with id "${rowId}".`);
+  if (i < 0) throw new MailblocksError(ErrorCode.NotFound, ErrorText.noRow(rowId));
   return i;
 }
 
@@ -257,7 +219,7 @@ function locateColumn(design: EmailDesign, columnId: string) {
     const ci = design.rows[ri].columns.findIndex((c) => c.id === columnId);
     if (ci >= 0) return { ri, ci, row: design.rows[ri], column: design.rows[ri].columns[ci] };
   }
-  throw new MailblocksError('not_found', `No column with id "${columnId}".`);
+  throw new MailblocksError(ErrorCode.NotFound, ErrorText.noColumn(columnId));
 }
 
 function setRow(design: EmailDesign, ri: number, row: Row): EmailDesign {
@@ -278,9 +240,9 @@ export function addColumn(
 ): CreateResult {
   const ri = rowIndex(design, input.rowId);
   const row = design.rows[ri];
-  if (row.columns.length >= 4) throw new MailblocksError('not_allowed', 'A row has at most 4 columns.');
+  if (row.columns.length >= 4) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.maxColumns());
   const width = input.width ?? 1;
-  if (!(width > 0)) throw new MailblocksError('invalid_input', 'width must be a positive ratio.');
+  if (!(width > 0)) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.widthNotPositive());
   const col = createColumn((input.blocks ?? []).map(makeBlock));
   col.props = { ...defaultColumnProps(), ...check(ColumnPropsSchema.partial(), input.props ?? {}, 'props') };
   const at = resolveIndex(input.position, row.columns.map((c) => c.id), 'column');
@@ -297,7 +259,7 @@ export function addColumn(
  */
 export function removeColumn(design: EmailDesign, input: { columnId: string; keepBlocks?: boolean }): Result {
   const { ri, ci, row, column } = locateColumn(design, input.columnId);
-  if (row.columns.length === 1) throw new MailblocksError('not_allowed', 'This is the row\'s only column. Remove the row instead.');
+  if (row.columns.length === 1) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.onlyColumn());
   const columns = row.columns.filter((_, i) => i !== ci);
   if (input.keepBlocks && column.blocks.length) {
     const t = Math.max(0, ci - 1);
@@ -313,7 +275,7 @@ export function updateColumn(design: EmailDesign, input: { columnId: string; pro
   columns[ci] = { ...column, props: { ...column.props, ...check(ColumnPropsSchema.partial(), input.props ?? {}, 'props') } };
   const c = [...row.cells];
   if (input.width !== undefined) {
-    if (!(input.width > 0)) throw new MailblocksError('invalid_input', 'width must be a positive ratio.');
+    if (!(input.width > 0)) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.widthNotPositive());
     c[ci] = input.width;
   }
   return { design: setRow(design, ri, { ...row, columns, cells: c }) };
@@ -331,8 +293,8 @@ export function replaceColumn(design: EmailDesign, input: { columnId: string; bl
 export function setColumnWidths(design: EmailDesign, input: { rowId: string; widths: number[] }): Result {
   const ri = rowIndex(design, input.rowId);
   const row = design.rows[ri];
-  if (input.widths.length !== row.columns.length) throw new MailblocksError('invalid_input', `The row has ${row.columns.length} columns; give ${row.columns.length} widths. Use addColumn or removeColumn to change the count.`);
-  if (input.widths.some((w) => !(w > 0))) throw new MailblocksError('invalid_input', 'Widths must be positive ratios.');
+  if (input.widths.length !== row.columns.length) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.widthCount(row.columns.length));
+  if (input.widths.some((w) => !(w > 0))) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.widthsNotPositive());
   return { design: setRow(design, ri, { ...row, cells: [...input.widths] }) };
 }
 
@@ -341,11 +303,11 @@ export function moveColumn(design: EmailDesign, input: { columnId: string; rowId
   const src = locateColumn(design, input.columnId);
   const width = src.row.cells[src.ci];
   const targetRowId = input.rowId ?? src.row.id;
-  if (targetRowId !== src.row.id && src.row.columns.length === 1) throw new MailblocksError('not_allowed', 'Can\'t move a row\'s only column out of it.');
+  if (targetRowId !== src.row.id && src.row.columns.length === 1) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.moveOnlyColumn());
   let d = setRow(design, src.ri, { ...src.row, columns: src.row.columns.filter((_, i) => i !== src.ci), cells: src.row.cells.filter((_, i) => i !== src.ci) });
   const ti = rowIndex(d, targetRowId);
   const t = d.rows[ti];
-  if (t.columns.length >= 4) throw new MailblocksError('not_allowed', 'The target row already has 4 columns.');
+  if (t.columns.length >= 4) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.targetRowFull());
   const at = resolveIndex(input.position, t.columns.map((c) => c.id), 'column');
   const columns = [...t.columns];
   const c = [...t.cells];
@@ -365,7 +327,7 @@ function locateBlock(design: EmailDesign, blockId: string) {
       if (bi >= 0) return { ri, ci, bi, row, column: row.columns[ci], block: row.columns[ci].blocks[bi] };
     }
   }
-  throw new MailblocksError('not_found', `No block with id "${blockId}".`);
+  throw new MailblocksError(ErrorCode.NotFound, ErrorText.noBlock(blockId));
 }
 
 function setColumnBlocks(design: EmailDesign, ri: number, ci: number, blocks: Block[]): EmailDesign {
@@ -454,10 +416,10 @@ export function createGroup(
   design: EmailDesign,
   input: { rowIds: string[]; name?: string; repeat?: RepeatSpec | null; gap?: number } & Visibility
 ): CreateResult {
-  if (!input.rowIds.length) throw new MailblocksError('invalid_input', 'rowIds is empty.');
+  if (!input.rowIds.length) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.rowIdsEmpty());
   const idx = input.rowIds.map((id) => rowIndex(design, id)).sort((a, b) => a - b);
-  if (idx.some((v, i) => i > 0 && v !== idx[i - 1] + 1)) throw new MailblocksError('not_allowed', 'Rows in a group must be next to each other. Move them together first.');
-  if (idx.some((i) => design.rows[i].group)) throw new MailblocksError('not_allowed', 'One of these rows is already in a group. Ungroup it first.');
+  if (idx.some((v, i) => i > 0 && v !== idx[i - 1] + 1)) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.groupRowsNotAdjacent());
+  if (idx.some((i) => design.rows[i].group)) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.rowAlreadyGrouped());
   const id = newId('g');
   const group: RowGroup = {
     id,
@@ -475,7 +437,7 @@ export function createGroup(
 
 function groupOf(design: EmailDesign, groupId: string): RowGroup {
   const g = design.groups?.[groupId];
-  if (!g) throw new MailblocksError('not_found', `No group with id "${groupId}".`);
+  if (!g) throw new MailblocksError(ErrorCode.NotFound, ErrorText.noGroup(groupId));
   return g;
 }
 
@@ -510,12 +472,12 @@ export function setRowGroup(design: EmailDesign, input: { rowId: string; groupId
   if (input.groupId) {
     groupOf(design, input.groupId);
     const near = design.rows[i - 1]?.group === input.groupId || design.rows[i + 1]?.group === input.groupId;
-    if (!near) throw new MailblocksError('not_allowed', 'The row must be directly above or below the group. Move it there first.');
+    if (!near) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.rowNotNextToGroup());
   } else if (design.rows[i].group) {
     // Taking a middle row out would split the group.
     const g = design.rows[i].group;
     if (design.rows[i - 1]?.group === g && design.rows[i + 1]?.group === g)
-      throw new MailblocksError('not_allowed', 'Only the first or last row of a group can leave it. Move the row out instead.');
+      throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.rowInsideGroup());
   }
   const rows = [...design.rows];
   rows[i] = { ...rows[i], group: input.groupId };
@@ -523,35 +485,18 @@ export function setRowGroup(design: EmailDesign, input: { rowId: string; groupId
 }
 
 // ---------------------------------------------------------------- reading
-
-export interface OutlineBlock {
-  id: string;
-  type: string;
-  summary: string;
-  locked?: boolean;
-}
-export interface OutlineRow {
-  id: string;
-  name?: string;
-  group?: string | null;
-  columns: { id: string; width: number; blocks: OutlineBlock[] }[];
-  repeats?: string;
-  conditional?: boolean;
-  locked?: boolean;
-}
-
 const strip = (s: string) => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 function summarize(b: Block): string {
   const p = b.props as Record<string, any>;
   const s =
-    b.type === 'text' || b.type === 'heading' ? strip(p.html) :
-    b.type === 'image' ? p.alt || p.src :
-    b.type === 'button' ? `${p.text} → ${p.href}` :
-    b.type === 'field' ? p.path :
-    b.type === 'repeater' ? `${p.layout} over ${p.source?.kind}${p.source?.field ? ':' + p.source.field : ''}, ${p.columns?.length ?? 0} columns` :
-    b.type === 'timer' ? `ends ${p.endAt}` :
-    b.type === 'custom' ? p.kind :
-    b.type === 'spacer' ? `${p.height}px` : '';
+    b.type === BlockType.Text || b.type === BlockType.Heading ? strip(p.html) :
+    b.type === BlockType.Image ? p.alt || p.src :
+    b.type === BlockType.Button ? `${p.text} → ${p.href}` :
+    b.type === BlockType.Field ? p.path :
+    b.type === BlockType.Repeater ? `${p.layout} over ${p.source?.kind}${p.source?.field ? ':' + p.source.field : ''}, ${p.columns?.length ?? 0} columns` :
+    b.type === BlockType.Timer ? `ends ${p.endAt}` :
+    b.type === BlockType.Custom ? p.kind :
+    b.type === BlockType.Spacer ? `${p.height}px` : '';
   return String(s ?? '').slice(0, 80);
 }
 
@@ -585,6 +530,6 @@ export function listBlocks(design: EmailDesign, input: { type?: BlockType } = {}
 
 /** Defaults for a block type: what you get if you pass no props. */
 export function blockDefaults(input: { type: BlockType }): Record<string, unknown> {
-  if (!(input.type in BlockPropsSchemas)) throw new MailblocksError('invalid_input', `Unknown block type "${input.type}".`);
+  if (!(input.type in BlockPropsSchemas)) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.unknownBlockType(input.type));
   return defaultProps(input.type) as unknown as Record<string, unknown>;
 }

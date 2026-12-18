@@ -3,6 +3,7 @@
  * SQLite. This is the same code you would write over Postgres or your API:
  * versions never change, a save adds the next version, and tags point at one.
  */
+import type { EmailDesign, ThemeContent } from '../../src/types';
 import type {
   ComponentContent,
   ComponentStore,
@@ -15,10 +16,7 @@ import type {
   ThemeVersion,
   VersionInfo,
 } from '../../examples/hostStore';
-import type { EmailDesign } from '../../src/schema/types';
-import type { ThemeContent } from '../../src/theme/types';
 import type { LocalDb } from './db';
-
 type Kind = 'template' | 'component' | 'theme';
 
 interface ItemRow {

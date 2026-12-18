@@ -1,3 +1,6 @@
+import { DateStyle, enumValues, UnitDisplay, NumberStyle, CurrencyDisplay } from '../types/enums';
+import type { LocaleOptions, NumberSpec } from '../types';
+
 /**
  * Locale-aware date and number formatting, built on Intl so every language,
  * region, calendar and digit system the runtime knows works.
@@ -11,19 +14,8 @@
  *   come from the locale.
  */
 
-export const DATE_STYLES = [
-  'short', 'medium', 'long', 'full', 'iso', 'relative', 'time',
-  'short-time', 'medium-time', 'long-time', 'full-time', 'month-year', 'day-month', 'weekday', 'year',
-] as const;
-export type DateStyle = (typeof DATE_STYLES)[number];
+export const DATE_STYLES = enumValues(DateStyle);
 export const isDateStyle = (s: string): s is DateStyle => (DATE_STYLES as readonly string[]).includes(s);
-
-export interface LocaleOptions {
-  /** Calendar, e.g. "gregory", "islamic-umalqura", "persian", "hebrew", "buddhist", "japanese". */
-  calendar?: string;
-  /** Digits, e.g. "latn", "arab", "arabext", "deva", "thai", "beng". */
-  numbering?: string;
-}
 
 /** A locale tag with calendar and digit extensions added: ("ar-AE", {calendar:"islamic-umalqura"}) → "ar-AE-u-ca-islamic-umalqura". */
 export function localeTag(locale = 'en-US', opts: LocaleOptions = {}): string {
@@ -91,7 +83,7 @@ export function formatPattern(d: Date, pattern: string, timezone = 'UTC', locale
   const tz = timezone || 'UTC';
   const hasDay = /[dD]/.test(pattern.replace(/'[^']*'/g, ''));
   // A month name taken from a date can be bare digits (Japanese "12" from "12月15日"): then use the month on its own ("12月").
-  const monthName = (style: 'long' | 'short') => {
+  const monthName = (style: Extract<Intl.DateTimeFormatOptions['month'], 'long' | 'short'>) => {
     const inDate = hasDay ? part(locale, tz, d, { day: 'numeric', month: style }, 'month') : '';
     if (inDate && !/^\p{Nd}+$/u.test(inDate)) return inDate;
     const alone = part(locale, tz, d, { month: style }, 'month');
@@ -121,8 +113,8 @@ export function formatPattern(d: Date, pattern: string, timezone = 'UTC', locale
       case 'd': return part(locale, tz, d, { day: 'numeric' }, 'day');
       // English gets "15th"; other languages have no suffix here, so the day as they write it (in their calendar and digits).
       case 'Do': return locale.toLowerCase().startsWith('en') ? ordinal(Number(part(latin, tz, d, { day: 'numeric' }, 'day')), locale) : part(locale, tz, d, { day: 'numeric' }, 'day');
-      case 'EEEE': return part(locale, tz, d, { weekday: 'long' }, 'weekday');
-      case 'EEE': return part(locale, tz, d, { weekday: 'short' }, 'weekday');
+      case 'EEEE': return part(locale, tz, d, { weekday: UnitDisplay.Long }, 'weekday');
+      case 'EEE': return part(locale, tz, d, { weekday: UnitDisplay.Short }, 'weekday');
       case 'HH': return pad2(part(locale, tz, d, { hour: '2-digit', hourCycle: 'h23' }, 'hour'));
       case 'H': return part(locale, tz, d, { hour: 'numeric', hourCycle: 'h23' }, 'hour');
       case 'hh': return pad2(part(locale, tz, d, { hour: '2-digit', hourCycle: 'h12' }, 'hour'));
@@ -158,18 +150,18 @@ export function formatRelative(d: Date, now: Date = new Date(), locale = 'en-US'
 }
 
 const STYLE_OPTS: Record<string, Intl.DateTimeFormatOptions> = {
-  short: { dateStyle: 'short' },
-  medium: { dateStyle: 'medium' },
-  long: { dateStyle: 'long' },
-  full: { dateStyle: 'full' },
-  time: { timeStyle: 'short' },
-  'short-time': { dateStyle: 'short', timeStyle: 'short' },
-  'medium-time': { dateStyle: 'medium', timeStyle: 'short' },
-  'long-time': { dateStyle: 'long', timeStyle: 'short' },
-  'full-time': { dateStyle: 'full', timeStyle: 'short' },
-  'month-year': { month: 'long', year: 'numeric' },
-  'day-month': { day: 'numeric', month: 'long' },
-  weekday: { weekday: 'long' },
+  short: { dateStyle: DateStyle.Short },
+  medium: { dateStyle: DateStyle.Medium },
+  long: { dateStyle: DateStyle.Long },
+  full: { dateStyle: DateStyle.Full },
+  time: { timeStyle: DateStyle.Short },
+  'short-time': { dateStyle: DateStyle.Short, timeStyle: DateStyle.Short },
+  'medium-time': { dateStyle: DateStyle.Medium, timeStyle: DateStyle.Short },
+  'long-time': { dateStyle: DateStyle.Long, timeStyle: DateStyle.Short },
+  'full-time': { dateStyle: DateStyle.Full, timeStyle: DateStyle.Short },
+  'month-year': { month: UnitDisplay.Long, year: 'numeric' },
+  'day-month': { day: 'numeric', month: UnitDisplay.Long },
+  weekday: { weekday: UnitDisplay.Long },
   year: { year: 'numeric' },
 };
 
@@ -187,21 +179,9 @@ export function formatDateIn(d: Date, format: string, opts: { timezone?: string;
   return formatPattern(d, f, tz, locale);
 }
 
-export interface NumberSpec {
-  style?: 'number' | 'currency' | 'percent' | 'compact' | 'unit' | 'accounting';
-  decimals?: number | null;
-  currency?: string;
-  /** How the currency shows: symbol ($), narrowSymbol, code (USD) or name (US dollars). */
-  currencyDisplay?: 'symbol' | 'narrowSymbol' | 'code' | 'name';
-  /** For unit: "kilometer", "kilogram", "hour", "percent", "liter"... */
-  unit?: string;
-  unitDisplay?: 'short' | 'long' | 'narrow';
-  grouping?: boolean;
-}
-
 /** Numbers in any locale: plain, currency, percent (25 → 25%), compact (1.2K), units, accounting (negatives in brackets). */
 export function formatNumberIn(n: number, spec: NumberSpec = {}, locale = 'en-US'): string {
-  const style = spec.style ?? 'number';
+  const style = spec.style ?? NumberStyle.Number;
   const dec = spec.decimals;
   const o: Intl.NumberFormatOptions = { useGrouping: spec.grouping !== false };
   if (dec !== undefined && dec !== null) {
@@ -209,10 +189,10 @@ export function formatNumberIn(n: number, spec: NumberSpec = {}, locale = 'en-US
     o.maximumFractionDigits = dec;
   }
   let value = n;
-  if (style === 'currency' || style === 'accounting') {
+  if (style === NumberStyle.Currency || style === 'accounting') {
     o.style = 'currency';
     o.currency = (spec.currency || 'USD').toUpperCase();
-    o.currencyDisplay = spec.currencyDisplay ?? 'symbol';
+    o.currencyDisplay = spec.currencyDisplay ?? CurrencyDisplay.Symbol;
     if (style === 'accounting') o.currencySign = 'accounting';
   } else if (style === 'percent') {
     o.style = 'percent';
@@ -225,7 +205,7 @@ export function formatNumberIn(n: number, spec: NumberSpec = {}, locale = 'en-US
   } else if (style === 'unit' && spec.unit) {
     o.style = 'unit';
     o.unit = spec.unit;
-    o.unitDisplay = spec.unitDisplay ?? 'short';
+    o.unitDisplay = spec.unitDisplay ?? UnitDisplay.Short;
   }
   try {
     return new Intl.NumberFormat(locale, o).format(value);

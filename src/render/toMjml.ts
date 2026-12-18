@@ -6,6 +6,8 @@
  * its own token swap can still fill them in.
  * With data, every token, field, repeater and condition is resolved here.
  */
+import type { Block, BodyProps, Border, ButtonProps, Column, CustomBlockContext, EmailDesign, FieldProps, RenderData, RepeatSpec, RepeaterColumn, RepeaterProps, Row, RowRun, Scope, TableStyle, ToMjmlOptions, ToMjmlResult } from '../types';
+import type { TemplateState, RenderContext } from '../types/internal';
 import { escapeHtml, formatValue, safeUrl } from '../data/format';
 import {
   childScope,
@@ -15,30 +17,16 @@ import {
   replaceTokens,
   replaceTokensText,
   resolvePath,
-  rootScope,
-  Scope,
+  rootScope
 } from '../data/scope';
-import type { RenderData } from '../data/types';
 import { withEmailFormats, withRecipient } from '../data/locale';
-import type {
-  Block,
-  BodyProps,
-  Border,
-  ButtonProps,
-  Column,
-  EmailDesign,
-  FieldProps,
-  RepeaterColumn,
-  RepeaterProps,
-  RepeatSpec,
-  Row,
-  TableStyle,
-} from '../schema/types';
 import { sanitizeRichText, stripDangerous } from './sanitize';
-import { rowRuns, RowRun } from '../schema/ops';
+import { rowRuns } from '../schema/ops';
 import { isolateLtr } from '../data/scope';
 import { localTimerLabels, parseEnd, remaining, timerHtml, timerImageUrl } from './timer';
-import { conditionTags, endLoop, loopTags, newTemplateState, out, TemplateLanguage, TemplateState, tplTokens, tplVar } from './template';
+import { conditionTags, endLoop, loopTags, newTemplateState, out, tplTokens, tplVar } from './template';
+import { WarningText } from '../catalog';
+import { AggregateFn, Align, BlockType, Device, Direction, FieldRenderer, KnownFieldType, LabelPosition, ListStyle, Orientation, RepeaterLayout, SocialNetwork, SocialShape, TemplateLanguage, DateStyle } from "../types/enums";
 
 /** The characters of an HTML string outside its tags, for telling which script a value is in (not for output). */
 function textOutsideTags(html: string): string {
@@ -55,7 +43,7 @@ function textOutsideTags(html: string): string {
 /** The end time as words in the email's language, for the timer image's alt text. */
 function endLabel(end: Date, lang: string | undefined, timeZone: string | undefined): string {
   try {
-    return new Intl.DateTimeFormat(lang || 'en', { dateStyle: 'long', timeStyle: 'short', ...(timeZone ? { timeZone } : { timeZone: 'UTC' }) }).format(end);
+    return new Intl.DateTimeFormat(lang || 'en', { dateStyle: DateStyle.Long, timeStyle: DateStyle.Short, ...(timeZone ? { timeZone } : { timeZone: 'UTC' }) }).format(end);
   } catch {
     return end.toUTCString();
   }
@@ -78,49 +66,6 @@ function wrapTags(inner: string, tags: [string, string] | null): string {
   return `<mj-raw>${tags[0]}</mj-raw>\n${inner}\n<mj-raw>${tags[1]}</mj-raw>`;
 }
 
-export interface ToMjmlOptions {
-  /** Item data. Omit to keep {{tokens}} in the output. */
-  data?: RenderData | null;
-  /** Prefix field blocks use for their token when there is no data. Default "item". */
-  tokenPrefix?: string;
-  /** Title tag (inbox tab title). */
-  title?: string;
-  /** Base URL for social icons; defaults to MJML's hosted icons. */
-  socialIconBase?: string;
-  /** Wrap every block in a data attribute (editor preview click-to-select). */
-  annotate?: boolean;
-  /** Renderers for custom block kinds registered through the plugin API. */
-  customBlocks?: Record<string, CustomBlockRenderer>;
-  /**
-   * Write Liquid or Handlebars tags (loops, conditions, variables) instead of
-   * resolving data. Ignored when `data` is given. Fill with toTemplateData().
-   */
-  templateLanguage?: TemplateLanguage;
-  /** "Now" for countdown timers without an image endpoint. Default: the moment of rendering. */
-  now?: Date;
-  /** Language of the email (html lang), e.g. "en", "de-CH". Default: the design's body.lang, then the data's locale, else "en". Screen readers use it. */
-  lang?: string;
-}
-
-export interface CustomBlockContext {
-  /** Replace merge tags in a string (plain text, escaped for HTML). */
-  resolve: (text: string) => string;
-  /** Replace merge tags in an attribute value such as a URL. */
-  resolveUrl: (url: string) => string;
-  data: RenderData | null;
-}
-
-/** How a custom block turns its values into email HTML (inside an mj-text) or raw MJML. */
-export interface CustomBlockRenderer {
-  toHtml?: (values: Record<string, any>, ctx: CustomBlockContext) => string;
-  toMjml?: (values: Record<string, any>, ctx: CustomBlockContext) => string;
-}
-
-export interface ToMjmlResult {
-  mjml: string;
-  warnings: string[];
-}
-
 const attr = (name: string, value: unknown) =>
   value === undefined || value === null || value === '' ? '' : ` ${name}="${escapeHtml(value)}"`;
 
@@ -130,23 +75,13 @@ function borderCss(b: Border | null | undefined): string {
   return b && b.width > 0 ? `${b.width}px ${b.style} ${b.color}` : '';
 }
 
-interface Ctx {
-  design: EmailDesign;
-  body: BodyProps;
-  scope: Scope | null;
-  opts: ToMjmlOptions;
-  warnings: string[];
-  /** Inner width in px of the column being rendered (for Outlook's fixed-size VML buttons). */
-  colPx?: number;
-}
-
 const localData = (data: RenderData, body: EmailDesign['body']) => withEmailFormats(withRecipient(data, null), body);
 
 export function toMjml(design: EmailDesign, opts: ToMjmlOptions = {}): ToMjmlResult {
   const body = design.body;
   // Recipient and email format settings fill the data's locale, time zone and formats.
   if (opts.data) opts = { ...opts, data: localData(opts.data, body) };
-  const ctx: Ctx = {
+  const ctx: RenderContext = {
     design,
     body,
     scope: opts.data ? rootScope(opts.data) : null,
@@ -157,7 +92,7 @@ export function toMjml(design: EmailDesign, opts: ToMjmlOptions = {}): ToMjmlRes
   let rows: string;
   let preheader: string;
   let title = opts.title ?? '';
-  RTL = body.direction === 'rtl';
+  RTL = body.direction === Direction.Rtl;
   try {
     rows = rowRuns(design).map((run) => renderRun(run, ctx)).join('\n');
     preheader = rText(body.preheader || '', ctx.scope);
@@ -177,9 +112,9 @@ export function toMjml(design: EmailDesign, opts: ToMjmlOptions = {}): ToMjmlRes
     ${fontTags(body)}${body.darkMode ? '<mj-raw><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"></mj-raw>' : ''}
     <mj-attributes>
       <mj-all font-family="${escapeHtml(body.fontFamily)}" />
-      <mj-text font-size="${body.fontSize}px" color="${escapeHtml(body.textColor)}" line-height="1.5" padding="10px"${body.direction === 'rtl' ? ' align="right"' : ''} />
-      <mj-section padding="0px"${body.direction === 'rtl' ? ' direction="rtl"' : ''} />
-      <mj-column padding="0px"${body.direction === 'rtl' ? ' direction="rtl"' : ''} />${body.direction === 'rtl' ? '\n      <mj-group direction="rtl" />\n      <mj-wrapper direction="rtl" />' : ''}
+      <mj-text font-size="${body.fontSize}px" color="${escapeHtml(body.textColor)}" line-height="1.5" padding="10px"${body.direction === Direction.Rtl ? ' align="right"' : ''} />
+      <mj-section padding="0px"${body.direction === Direction.Rtl ? ' direction="rtl"' : ''} />
+      <mj-column padding="0px"${body.direction === Direction.Rtl ? ' direction="rtl"' : ''} />${body.direction === Direction.Rtl ? '\n      <mj-group direction="rtl" />\n      <mj-wrapper direction="rtl" />' : ''}
       <mj-table font-size="${body.fontSize}px" color="${escapeHtml(body.textColor)}" />
     </mj-attributes>
     <mj-style>
@@ -204,7 +139,7 @@ export function toMjml(design: EmailDesign, opts: ToMjmlOptions = {}): ToMjmlRes
     </mj-style>
   </mj-head>`;
   const lang = safeLang(opts.lang ?? (body.lang?.trim() || undefined) ?? opts.data?.locale ?? 'en');
-  const mjml = `<mjml lang="${lang}" dir="${body.direction === 'rtl' ? 'rtl' : 'ltr'}">
+  const mjml = `<mjml lang="${lang}" dir="${body.direction === Direction.Rtl ? 'rtl' : 'ltr'}">
   ${head}
   <mj-body width="${body.width}px" background-color="${escapeHtml(body.backgroundColor)}" css-class="eb-body">
 ${rows}
@@ -315,7 +250,7 @@ function hideClass(hideOn: string | null | undefined): string {
   return hideOn === 'mobile' ? 'eb-hide-mobile eb-dk' : hideOn === 'desktop' ? 'eb-hide-desktop' : '';
 }
 
-function renderRun(run: RowRun, ctx: Ctx): string {
+function renderRun(run: RowRun, ctx: RenderContext): string {
   const scope = ctx.scope;
   const group = run.group ? ctx.design.groups?.[run.group] : null;
   if (!group) return run.rows.map((r) => renderRow(r, ctx, scope)).join('\n');
@@ -339,7 +274,7 @@ function renderRun(run: RowRun, ctx: Ctx): string {
 }
 
 /** The "and {{count}} more" line under a cut repeat, shared by repeated rows and groups. */
-function moreLine(ctx: Ctx, text: string, more: number): string {
+function moreLine(ctx: RenderContext, text: string, more: number): string {
   if (more <= 0 || !text) return '';
   return `<mj-section padding="0px"${attr('background-color', ctx.body.contentBackgroundColor)} css-class="eb-c"><mj-column><mj-text align="center" color="#6b7280" font-size="12px" css-class="eb-m">${escapeHtml(
     text.replace(/\{\{\s*count\s*\}\}/g, String(more))
@@ -350,9 +285,9 @@ function withGroupHide(row: Row, hideOn: Row['hideOn']): Row {
   return hideOn && !row.hideOn ? { ...row, hideOn } : row;
 }
 
-function renderRow(row: Row, ctx: Ctx, scope: Scope | null): string {
+function renderRow(row: Row, ctx: RenderContext, scope: Scope | null): string {
   if (row.component) {
-    ctx.warnings.push(`Linked component "${row.component.componentId}" was not resolved and is left out. Pass the components option to render it.`);
+    ctx.warnings.push(WarningText.unresolvedComponent(row.component.componentId));
     return '';
   }
   if (TPL && !scope) {
@@ -373,7 +308,7 @@ function renderRow(row: Row, ctx: Ctx, scope: Scope | null): string {
   return renderRowOnce(row, ctx, scope);
 }
 
-function renderRowOnce(row: Row, ctx: Ctx, scope: Scope | null): string {
+function renderRowOnce(row: Row, ctx: RenderContext, scope: Scope | null): string {
   const p = row.props;
   const sum = row.cells.reduce((a, b) => a + b, 0) || 1;
   const rowInner = ctx.body.width - padSides(p.padding)[1] - padSides(p.padding)[3];
@@ -401,7 +336,7 @@ ${inner}
   return notInOutlook(section, row.hideOn);
 }
 
-function renderColumn(col: Column, widthPct: number, ctx: Ctx, scope: Scope | null, rowInner = ctx.body.width): string {
+function renderColumn(col: Column, widthPct: number, ctx: RenderContext, scope: Scope | null, rowInner = ctx.body.width): string {
   const p = col.props;
   const pad = padSides(p.padding);
   ctx.colPx = Math.max(40, (rowInner * widthPct) / 100 - pad[1] - pad[3] - 2 * (p.border?.width ?? 0));
@@ -417,14 +352,14 @@ ${blocks || '<mj-spacer height="1px" />'}
 </mj-column>`;
 }
 
-function commonAttrs(b: Block, ctx: Ctx): string {
+function commonAttrs(b: Block, ctx: RenderContext): string {
   const usesBodyText = ['text', 'heading', 'menu', 'field', 'html', 'table', 'repeater', 'timer', 'custom'].includes(b.type) && !(b.props as { color?: string }).color;
   // Grey text someone picked (a muted footer) turns a lighter grey in dark mode instead of staying dark on dark.
   const own = (b.props as { color?: string }).color;
   const mutedText = !usesBodyText && !!own && isDarkNeutral(own);
   // A light box someone coloured (a note, a card) turns into a raised dark box in dark mode, so its light text stays readable.
   const lightBox = isLightColor((b.props as { backgroundColor?: string }).backgroundColor ?? '');
-  const classes = [hideClass(b.hideOn), ctx.opts.annotate ? `eb-block-${b.id}` : '', usesBodyText ? 'eb-t' : '', mutedText ? 'eb-m' : '', b.type === 'table' || b.type === 'repeater' ? 'eb-tbl' : '', lightBox ? 'eb-k' : ''].filter(Boolean).join(' ');
+  const classes = [hideClass(b.hideOn), ctx.opts.annotate ? `eb-block-${b.id}` : '', usesBodyText ? 'eb-t' : '', mutedText ? 'eb-m' : '', b.type === BlockType.Table || b.type === BlockType.Repeater ? 'eb-tbl' : '', lightBox ? 'eb-k' : ''].filter(Boolean).join(' ');
   const p = b.props as { padding?: string; backgroundColor?: string };
   return `${attr('padding', p.padding)}${attr('container-background-color', p.backgroundColor)}${attr('css-class', classes)}`;
 }
@@ -456,11 +391,11 @@ function notInOutlook(mjml: string, hideOn: string | null | undefined): string {
   return hideOn === 'desktop' && mjml ? `<mj-raw><!--[if !mso]><!--></mj-raw>${mjml}<mj-raw><!--<![endif]--></mj-raw>` : mjml;
 }
 
-function renderBlock(b: Block, ctx: Ctx, scope: Scope | null): string {
+function renderBlock(b: Block, ctx: RenderContext, scope: Scope | null): string {
   return notInOutlook(renderBlockOnce(b, ctx, scope), b.hideOn);
 }
 
-function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
+function renderBlockOnce(b: Block, ctx: RenderContext, scope: Scope | null): string {
   if (TPL && !scope && b.condition?.rules?.length) {
     const tags = conditionTags(TPL, b.condition);
     return wrapTags(renderBlockOnce({ ...b, condition: null } as Block, ctx, null), tags);
@@ -468,18 +403,18 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
   if (scope && !evalCondition(scope, b.condition)) return '';
   const c = commonAttrs(b, ctx);
   switch (b.type) {
-    case 'text': {
+    case BlockType.Text: {
       const html = resolveHtml(sanitizeRichText(b.props.html), scope);
       return `<mj-text${c}${textAttrs(b.props)}>${html}</mj-text>`;
     }
-    case 'heading': {
+    case BlockType.Heading: {
       const p = b.props;
       const html = resolveHtml(sanitizeRichText(p.html), scope);
       // Font and colour on the heading itself: Outlook for Windows doesn't reliably pass them down from the cell.
       const style = `margin:0;font-family:${escapeHtml(p.fontFamily || ctx.body.fontFamily)};font-size:${p.fontSize}px;font-weight:${p.fontWeight};line-height:${p.lineHeight};color:${escapeHtml(p.color || ctx.body.textColor)};`;
       return `<mj-text${c}${textAttrs(p)}><h${p.level} style="${style}">${html}</h${p.level}></mj-text>`;
     }
-    case 'image': {
+    case BlockType.Image: {
       const p = b.props;
       const src = resolveUrl(p.src, scope);
       if (!src) return `<mj-text${c} align="center" color="#6b7280">[image]</mj-text>`;
@@ -491,7 +426,7 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
         p.borderRadius ? px(p.borderRadius) : ''
       )} />`;
     }
-    case 'button': {
+    case BlockType.Button: {
       const p = b.props;
       const label = escapeHtml(rText(p.text, scope));
       const link = resolveUrl(p.href, scope) || '#';
@@ -505,45 +440,45 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
         p.fullWidth ? ' width="100%"' : ''
       }>${label}</mj-button>`;
       // Phone-only buttons are left out of Outlook already (renderBlock wraps them).
-      if (b.hideOn === 'desktop') return mjButton;
+      if (b.hideOn === Device.Desktop) return mjButton;
       // Classic Outlook: a VML rounded rectangle, so corners stay round and the whole button is a link.
       // Everyone else gets the normal button.
       return `<mj-raw><!--[if !mso]><!--></mj-raw>${mjButton}<mj-raw><!--<![endif]--></mj-raw><mj-raw>${vmlButton(p, label, link, ctx)}</mj-raw>`;
     }
-    case 'divider': {
+    case BlockType.Divider: {
       const p = b.props;
       return `<mj-divider${c}${attr('border-color', p.color)}${attr('border-width', px(p.thickness))}${attr(
         'border-style',
         p.style
       )}${attr('width', `${p.widthPercent}%`)}${attr('align', p.align)} />`;
     }
-    case 'spacer':
+    case BlockType.Spacer:
       return `<mj-spacer${attr('height', px(b.props.height))}${attr('container-background-color', b.props.backgroundColor)}${attr(
         'css-class',
         hideClass(b.hideOn)
       )} />`;
-    case 'html':
+    case BlockType.Html:
       return `<mj-text${c}>${resolveHtml(stripDangerous(b.props.html), scope)}</mj-text>`;
-    case 'social': {
+    case BlockType.Social: {
       const p = b.props;
       const base = ctx.opts.socialIconBase;
       const els = p.icons
-        .filter((i) => safeUrl(i.href) || i.network === 'email')
+        .filter((i) => safeUrl(i.href) || i.network === SocialNetwork.Email)
         .map((i) => {
           const builtIn = ['facebook', 'x', 'instagram', 'linkedin', 'youtube', 'pinterest', 'github'].includes(i.network);
-          const href = i.network === 'email' && !/^mailto:/.test(i.href) ? `mailto:${i.href}` : resolveUrl(i.href, scope);
+          const href = i.network === SocialNetwork.Email && !/^mailto:/.test(i.href) ? `mailto:${i.href}` : resolveUrl(i.href, scope);
           const name = builtIn ? `${i.network}-noshare` : 'web-noshare';
           const extra = base ? attr('src', `${base}${i.network}.png`) : '';
           return `<mj-social-element name="${name}"${attr('href', href)}${extra} alt="${escapeHtml(NETWORK_NAMES[i.network] ?? i.network)}"></mj-social-element>`;
         })
         .join('');
-      const radius = p.shape === 'circle' ? `${p.iconSize / 2}px` : p.shape === 'rounded' ? '6px' : '0px';
+      const radius = p.shape === SocialShape.Circle ? `${p.iconSize / 2}px` : p.shape === SocialShape.Rounded ? '6px' : '0px';
       return `<mj-social${c} mode="horizontal"${attr('align', p.align)}${attr('icon-size', px(p.iconSize))}${attr(
         'inner-padding',
         `0 ${p.spacing / 2}px`
       )}${attr('border-radius', radius)}>${els}</mj-social>`;
     }
-    case 'menu': {
+    case BlockType.Menu: {
       const p = b.props;
       const color = p.color || ctx.body.linkColor;
       const links = p.items.map(
@@ -554,7 +489,7 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
             rText(it.text, scope)
           )}</a>`
       );
-      if (p.layout === 'vertical') return `<mj-text${c}${attr('align', p.align)}${attr('font-size', px(p.fontSize))}>${links.join('<br>')}</mj-text>`;
+      if (p.layout === Orientation.Vertical) return `<mj-text${c}${attr('align', p.align)}${attr('font-size', px(p.fontSize))}>${links.join('<br>')}</mj-text>`;
       // A faded separator: a mixed colour (Outlook for Windows ignores opacity), faded only as far as it stays readable.
       const bg = (b.props as { backgroundColor?: string }).backgroundColor || ctx.body.contentBackgroundColor || '#ffffff';
       const sepColor = p.separatorColor || ([0.5, 0.4, 0.3, 0.2, 0.1].map((t) => mixHex(color, bg, t)).find((m) => contrastOf(m, bg) >= 3) ?? color);
@@ -562,11 +497,11 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
       // Outlook for Windows ignores padding on links: there each item and separator sits in its own padded cell.
       const cell = (html: string) => `<!--[if mso]><td style="padding:${escapeHtml(p.itemPadding)};"><![endif]-->${html}<!--[if mso]></td><![endif]-->`;
       const parts = links.flatMap((l, i) => (i && sep ? [`<!--[if mso]><td style="padding:0;"><![endif]-->${sep}<!--[if mso]></td><![endif]-->`, cell(l)] : [cell(l)]));
-      const align = p.align === 'right' ? 'right' : p.align === 'left' ? 'left' : 'center';
+      const align = p.align === Align.Right ? 'right' : p.align === Align.Left ? 'left' : 'center';
       const html = `<!--[if mso]><table role="presentation" border="0" cellpadding="0" cellspacing="0" align="${align}"><tr><![endif]-->${parts.join('')}<!--[if mso]></tr></table><![endif]-->`;
       return `<mj-text${c}${attr('align', p.align)}${attr('font-size', px(p.fontSize))}>${html}</mj-text>`;
     }
-    case 'video': {
+    case BlockType.Video: {
       const p = b.props;
       const url = resolveUrl(p.url, scope);
       const thumb = safeUrl(p.thumbnail) || videoThumbnail(url);
@@ -576,17 +511,17 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
         p.width ? px(p.width) : ''
       )}${attr('align', p.align)} />`;
     }
-    case 'table': {
+    case BlockType.Table: {
       const p = b.props;
       const head = p.showHeader ? p.headers.map((h) => resolveHtml(sanitizeRichText(h), scope)) : null;
       const rows = p.rows.map((r) => r.map((cell) => resolveHtml(sanitizeRichText(cell), scope)));
       return `<mj-table${c}>${tableHtml(p, head, rows, [], null)}</mj-table>`;
     }
-    case 'field':
+    case BlockType.Field:
       return renderField(b.props, c, scope, ctx);
-    case 'repeater':
+    case BlockType.Repeater:
       return renderRepeater(b.props, c, scope, ctx);
-    case 'timer': {
+    case BlockType.Timer: {
       const p = { ...b.props, labels: localTimerLabels(b.props.labels, ctx.body.lang) };
       const single = /^\s*\{\{\s*([a-zA-Z0-9_.\-]+)\s*(?:\|[^{}]*)?\}\}\s*$/.exec(p.endAt);
       const fv = scope && single ? resolvePath(scope, single[1]) : undefined;
@@ -597,14 +532,14 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
         const src = safeUrl(timerImageUrl(p, end));
         if (src) return `<mj-image${c}${attr('src', src)} alt="${escapeHtml(end ? endLabel(end, ctx.body.lang, p.timezone) : 'Countdown')}"${attr('width', p.width ? px(p.width) : '')}${attr('align', p.align)} />`;
       }
-      if (!endText) ctx.warnings.push('Countdown timer has no end time.');
+      if (!endText) ctx.warnings.push(WarningText.timerNoEnd());
       const r = end ? remaining(end, ctx.opts.now) : null;
       return `<mj-text${c}${attr('align', p.align)}>${timerHtml(p, r)}</mj-text>`;
     }
-    case 'custom': {
+    case BlockType.Custom: {
       const r = ctx.opts.customBlocks?.[b.props.kind];
       if (!r) {
-        ctx.warnings.push(`No renderer for custom block "${b.props.kind}".`);
+        ctx.warnings.push(WarningText.noCustomRenderer(b.props.kind));
         return '';
       }
       const cctx: CustomBlockContext = {
@@ -616,7 +551,7 @@ function renderBlockOnce(b: Block, ctx: Ctx, scope: Scope | null): string {
       return `<mj-text${c}>${stripDangerous(r.toHtml?.(b.props.values, cctx) ?? '')}</mj-text>`;
     }
     default:
-      ctx.warnings.push(`Unknown block type ${(b as Block).type}`);
+      ctx.warnings.push(WarningText.unknownBlockType((b as Block).type));
       return '';
   }
 }
@@ -646,7 +581,7 @@ export function textWidth(text: string, fontSize: number, fontWeight = 400, font
 }
 
 /** The button again for classic Outlook, as VML: rounded, filled, and a link from edge to edge. */
-function vmlButton(p: ButtonProps, label: string, href: string, ctx: Ctx): string {
+function vmlButton(p: ButtonProps, label: string, href: string, ctx: RenderContext): string {
   const [pt, pr, pb, pl] = padSides(p.innerPadding);
   const borderW = p.border?.width ?? 0;
   const block = padSides((p as { padding?: string }).padding ?? '10px');
@@ -657,7 +592,7 @@ function vmlButton(p: ButtonProps, label: string, href: string, ctx: Ctx): strin
   const height = Math.round(p.fontSize * 1.2 + pt + pb + 2 * borderW);
   const arc = Math.min(50, Math.round(((p.borderRadius || 0) / height) * 100));
   const stroke = borderW ? `strokecolor="${escapeHtml(p.border!.color)}" strokeweight="${borderW}px"` : 'stroke="f"';
-  const align = p.align === 'left' ? 'left' : p.align === 'right' ? 'right' : 'center';
+  const align = p.align === Align.Left ? 'left' : p.align === Align.Right ? 'right' : 'center';
   const bg = (p as { backgroundColor?: string }).backgroundColor;
   const font = escapeHtml(ctx.body.fontFamily);
   return `<!--[if mso]><tr><td align="${align}"${bg ? ` bgcolor="${escapeHtml(bg)}"` : ''} style="padding:${block.map((n) => `${n}px`).join(' ')};">` +
@@ -674,12 +609,12 @@ export function videoThumbnail(url: string): string {
   return '';
 }
 
-function renderField(p: FieldProps, c: string, scope: Scope | null, ctx: Ctx): string {
+function renderField(p: FieldProps, c: string, scope: Scope | null, ctx: RenderContext): string {
   let valueHtml: string;
   if (!scope) {
     if (TPL) {
       const v = tplVar(TPL, p.path);
-      valueHtml = out(TPL, p.renderer === 'text' ? v : `${v}_html`, true);
+      valueHtml = out(TPL, p.renderer === FieldRenderer.Text ? v : `${v}_html`, true);
     } else {
       // No data: emit a token for the caller's own merge step.
       const key = p.path.includes(".") ? p.path : `${ctx.opts.tokenPrefix || "item"}.${p.path}`;
@@ -696,11 +631,11 @@ function renderField(p: FieldProps, c: string, scope: Scope | null, ctx: Ctx): s
     }
   }
   const content = `${escapeHtml(p.prefix)}${valueHtml}${escapeHtml(p.suffix)}`;
-  const label = p.label && p.labelPosition !== 'none'
+  const label = p.label && p.labelPosition !== LabelPosition.None
     ? `<span style="color:${escapeHtml(p.labelColor)};font-weight:600;">${escapeHtml(p.label)}</span>`
     : '';
   const html = label
-    ? p.labelPosition === 'top'
+    ? p.labelPosition === LabelPosition.Top
       ? `<div style="font-size:12px;">${label}</div><div style="font-weight:${p.fontWeight};">${content}</div>`
       : `${label}&nbsp; <span style="font-weight:${p.fontWeight};">${content}</span>`
     : `<span style="font-weight:${p.fontWeight};">${content}</span>`;
@@ -714,48 +649,48 @@ function listIndent(): string {
 
 function aggregate(values: number[], fn: RepeaterColumn['aggregate']): number | null {
   if (!fn) return null;
-  if (fn === 'count') return values.length;
+  if (fn === AggregateFn.Count) return values.length;
   const nums = values.filter((n) => isFinite(n));
   if (!nums.length) return null;
-  if (fn === 'sum') return nums.reduce((a, b) => a + b, 0);
-  if (fn === 'avg') return nums.reduce((a, b) => a + b, 0) / nums.length;
+  if (fn === AggregateFn.Sum) return nums.reduce((a, b) => a + b, 0);
+  if (fn === AggregateFn.Avg) return nums.reduce((a, b) => a + b, 0) / nums.length;
   if (fn === 'min') return Math.min(...nums);
   if (fn === 'max') return Math.max(...nums);
   return null;
 }
 
-function renderRepeater(p: RepeaterProps, c: string, scope: Scope | null, ctx: Ctx): string {
+function renderRepeater(p: RepeaterProps, c: string, scope: Scope | null, ctx: RenderContext): string {
   if (!scope && TPL) {
     const t = TPL;
     const [open, close] = loopTags(t, p);
     let html: string;
-    if (p.layout === 'list') {
+    if (p.layout === RepeaterLayout.List) {
       const line = tplTokens(t, escapeHtml(p.listTemplate));
       endLoop(t);
-      const tag = p.listStyle === 'numbers' ? 'ol' : 'ul';
-      html = p.listStyle === 'plain'
+      const tag = p.listStyle === ListStyle.Numbers ? 'ol' : 'ul';
+      html = p.listStyle === ListStyle.Plain
         ? `${open}<div style="margin:2px 0;">${line}</div>${close}`
         : `<${tag} style="${listIndent()}">${open}<li style="padding:2px 0;">${line}</li>${close}</${tag}>`;
       return `<mj-text${c}${attr('align', p.align)}${attr('font-size', px(p.fontSize))}${attr('color', p.color)}>${html}</mj-text>`;
     }
     const cells = p.columns.map((col) => {
       const v = tplVar(t, col.path);
-      return out(t, col.renderer === 'text' ? v : `${v}_html`, true);
+      return out(t, col.renderer === FieldRenderer.Text ? v : `${v}_html`, true);
     });
     endLoop(t);
     let totals: string[] | null = null;
     if (p.showTotals && p.columns.some((col) => col.aggregate)) {
-      if (t.lang === 'handlebars') t.warnings.push('Handlebars output has no totals row.');
+      if (t.lang === TemplateLanguage.Handlebars) t.warnings.push(WarningText.handlebarsNoTotals());
       else {
         const coll = tplVar(t, '__src').replace(/\.__src$/, '');
         const src = p.source.kind === 'children' ? `${coll}.children` : p.source.kind === 'updates' ? `${coll}.updates` : `${coll}.${p.source.kind === 'related' ? 'related' : 'lists'}.${p.source.field}`;
         totals = p.columns.map((col, i) => {
-          if (col.aggregate === 'sum') return `{{ ${src}_sum.${col.path} }}`;
-          if (col.aggregate === 'count') return `{{ ${src} | size }}`;
+          if (col.aggregate === AggregateFn.Sum) return `{{ ${src}_sum.${col.path} }}`;
+          if (col.aggregate === AggregateFn.Count) return `{{ ${src} | size }}`;
           return i === 0 ? escapeHtml(p.totalsLabel) : '';
         });
-        if (p.columns.some((col) => col.aggregate && !['sum', 'count'].includes(col.aggregate))) t.warnings.push('Liquid output supports only sum and count totals.');
-        if (p.filter?.rules?.length) t.warnings.push('Liquid output: totals add up all items, including ones the filter hides.');
+        if (p.columns.some((col) => col.aggregate && !['sum', 'count'].includes(col.aggregate))) t.warnings.push(WarningText.liquidTotals());
+        if (p.filter?.rules?.length) t.warnings.push(WarningText.liquidTotalsIgnoreFilter());
       }
     }
     const head = p.showHeader ? p.columns.map((col) => escapeHtml(col.header)) : null;
@@ -767,10 +702,10 @@ function renderRepeater(p: RepeaterProps, c: string, scope: Scope | null, ctx: C
     return `<mj-table${c}>${html}</mj-table>`;
   }
   if (!scope) {
-    ctx.warnings.push('Repeater blocks need item data; rendered as a placeholder.');
+    ctx.warnings.push(WarningText.repeaterNeedsData());
     const head = p.columns.map((col) => escapeHtml(col.header));
     const row = p.columns.map(() => '&mdash;');
-    return p.layout === 'list'
+    return p.layout === RepeaterLayout.List
       ? `<mj-text${c}>&bull; ${escapeHtml(p.listTemplate)}</mj-text>`
       : `<mj-table${c}>${tableHtml(p, p.showHeader ? head : null, [row], p.columns, null)}</mj-table>`;
   }
@@ -782,13 +717,13 @@ function renderRepeater(p: RepeaterProps, c: string, scope: Scope | null, ctx: C
   if (!items.length) {
     return p.emptyText ? `<mj-text${c}${attr('align', p.align)}><span style="color:#6b7280;">${escapeHtml(p.emptyText)}</span></mj-text>` : '';
   }
-  if (p.layout === 'list') {
+  if (p.layout === RepeaterLayout.List) {
     const lines = items.map((it, i) => replaceTokens(escapeHtml(p.listTemplate), childScope(scope, it, i), { rich: true }));
-    const list = p.listStyle === 'plain'
+    const list = p.listStyle === ListStyle.Plain
       ? lines.map((l) => `<div style="margin:2px 0;">${l}</div>`).join('')
-      : `<${p.listStyle === 'numbers' ? 'ol' : 'ul'} style="${listIndent()}">${lines
+      : `<${p.listStyle === ListStyle.Numbers ? 'ol' : 'ul'} style="${listIndent()}">${lines
           .map((l) => `<li style="padding:2px 0;">${l}</li>`)
-          .join('')}</${p.listStyle === 'numbers' ? 'ol' : 'ul'}>`;
+          .join('')}</${p.listStyle === ListStyle.Numbers ? 'ol' : 'ul'}>`;
     return `<mj-text${c}${attr('align', p.align)}${attr('font-size', px(p.fontSize))}${attr('color', p.color)}>${list}${moreHtml}</mj-text>`;
   }
   const fctx = formatContext(scope);
@@ -799,7 +734,7 @@ function renderRepeater(p: RepeaterProps, c: string, scope: Scope | null, ctx: C
       const cv = resolvePath(s, col.path);
       const f = formatValue(cv, col.renderer, col.format, fctx);
       if (typeof f.number === 'number') numbers[ci].push(f.number);
-      else if (col.aggregate === 'count') numbers[ci].push(1);
+      else if (col.aggregate === AggregateFn.Count) numbers[ci].push(1);
       return f.empty ? '' : f.html;
     });
   });
@@ -808,9 +743,9 @@ function renderRepeater(p: RepeaterProps, c: string, scope: Scope | null, ctx: C
     totals = p.columns.map((col, ci) => {
       const v = aggregate(numbers[ci], col.aggregate);
       if (v === null) return ci === 0 ? escapeHtml(p.totalsLabel) : '';
-      if (col.aggregate === 'count') return String(v);
+      if (col.aggregate === AggregateFn.Count) return String(v);
       const sample = items.map((it) => resolvePath(childScope(scope, it, 0), col.path)).find(Boolean);
-      return escapeHtml(formatValue({ id: 't', type: sample?.type === 'number' ? 'number' : 'text', text: String(v), number: v, symbol: sample?.symbol, direction: sample?.direction }, 'number', col.format, fctx).text);
+      return escapeHtml(formatValue({ id: 't', type: sample?.type === KnownFieldType.Number ? KnownFieldType.Number : KnownFieldType.Text, text: String(v), number: v, symbol: sample?.symbol, direction: sample?.direction }, FieldRenderer.Number, col.format, fctx).text);
     });
     if (totals[0] === '' ) totals[0] = escapeHtml(p.totalsLabel);
   }
@@ -861,7 +796,7 @@ function tableHtml(
 export function blockPreviewHtml(block: Block, design: EmailDesign, data?: RenderData | null, within: RepeatSpec[] = [], extra: Pick<ToMjmlOptions, 'customBlocks' | 'now'> = {}): string | null {
   if (!['text', 'heading', 'html', 'menu', 'table', 'field', 'repeater', 'timer', 'custom'].includes(block.type)) return null;
   if (data) data = localData(data, design.body);
-  const ctx: Ctx = { design, body: design.body, scope: data ? rootScope(data) : null, opts: { data, ...extra }, warnings: [] };
+  const ctx: RenderContext = { design, body: design.body, scope: data ? rootScope(data) : null, opts: { data, ...extra }, warnings: [] };
   // Inside repeated groups/rows, preview with the first item of each level.
   for (const spec of within) {
     if (!ctx.scope) break;
@@ -870,7 +805,7 @@ export function blockPreviewHtml(block: Block, design: EmailDesign, data?: Rende
   }
   const clone = { ...block, condition: null, hideOn: null } as Block;
   let out: string;
-  RTL = design.body.direction === 'rtl';
+  RTL = design.body.direction === Direction.Rtl;
   try {
     out = renderBlock(clone, ctx, ctx.scope);
   } finally {

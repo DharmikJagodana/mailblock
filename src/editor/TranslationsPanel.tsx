@@ -4,6 +4,7 @@
  * translator and importing it back. "Edit on canvas" shows the email in that
  * language so words, links and images can be changed in place.
  */
+import type { EmailDesign, TranslationField } from '../types';
 import React, { useMemo, useRef, useState } from 'react';
 import {
   addLanguage,
@@ -14,15 +15,14 @@ import {
   removeLanguage,
   setTranslation,
   translationStatus,
-  type TranslationField,
   textOnly,
 } from '../api/translations';
-import type { EmailDesign } from '../schema/types';
 import { useIcon, useT, useTx, useUiLocale } from './config';
 import { useEditor } from './context';
 import { languageName } from './langCodes';
 import { LanguageInput, MergeTagInput } from './inputs';
 import { Segmented } from './controls';
+import { ContentKind, Direction, EditorIcon, TranslationState, TranslationFilter } from '../types/enums';
 
 const plain = (v: unknown) =>
   textOnly(String(typeof v === 'string' ? v : JSON.stringify(v ?? '')).replace(/<br\s*\/?>/gi, ' '))
@@ -61,10 +61,10 @@ export function TranslationsPanel({
   const [code, setCode] = useState('');
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'todo' | 'all'>('todo');
+  const [filter, setFilter] = useState<TranslationFilter>(TranslationFilter.Todo);
   const fileRef = useRef<HTMLInputElement>(null);
   const status = useMemo(() => (current ? translationStatus(design, current) : null), [design, current]);
-  const fields = (status?.fields ?? []).filter((f) => plain(f.source) && (filter === 'all' || f.state !== 'done'));
+  const fields = (status?.fields ?? []).filter((f) => plain(f.source) && (filter === TranslationFilter.All || f.state !== TranslationState.Done));
 
   const add = () => {
     const c = code.trim();
@@ -73,7 +73,7 @@ export function TranslationsPanel({
       change((d) => addLanguage(d, { language: c }).design);
       setCode('');
       setPicked(c);
-      setFilter('todo');
+      setFilter(TranslationFilter.Todo);
       setMessage({ text: t('{name} added. Translate below, or export a file for a translator.', { name: languageName(c, undefined, uiLocale) }) });
     } catch (e) {
       setMessage({ text: (e as Error).message, error: true });
@@ -143,7 +143,7 @@ export function TranslationsPanel({
                     <strong>{name}</strong>
                     <span className="mb-lang-code">{l.code}</span>
                     {l.isDefault && <span className="mb-version-tag">{t('Main')}</span>}
-                    {l.direction === 'rtl' && <span className="mb-lang-code">{t('RTL')}</span>}
+                    {l.direction === Direction.Rtl && <span className="mb-lang-code">{t('RTL')}</span>}
                   </span>
                   {!l.isDefault && (
                     <>
@@ -187,23 +187,23 @@ export function TranslationsPanel({
           <section className="mb-lang-fields" aria-label={t('{name} translations', { name: languageName(current, status.name, uiLocale) })}>
             <div className="mb-lang-fields-head">
               <h4 className="mb-quality-sub">{languageName(current, status.name, uiLocale)}</h4>
-              <Segmented value={filter} onChange={setFilter} options={[{ value: 'todo', label: t('To do') }, { value: 'all', label: t('All') }]} />
+              <Segmented value={filter} onChange={setFilter} options={[{ value: TranslationFilter.Todo, label: t('To do') }, { value: TranslationFilter.All, label: t('All') }]} />
             </div>
-            {!fields.length && <div className="mb-muted">{filter === 'todo' ? t('Everything is translated and up to date.') : t('Nothing to translate yet.')}</div>}
+            {!fields.length && <div className="mb-muted">{filter === TranslationFilter.Todo ? t('Everything is translated and up to date.') : t('Nothing to translate yet.')}</div>}
             <ul className="mb-tr-list">
               {fields.map((f) => (
                 <li key={f.key} className={`mb-tr is-${f.state}`}>
                   <div className="mb-tr-top">
                     <button type="button" className="mb-link-btn mb-tr-where" onClick={() => show(f)} title={t('Show on canvas')}>{tx(f.whereText, f.where)}</button>
-                    <span className={`mb-tr-state is-${f.state}`}>{f.state === 'missing' ? t('To translate') : f.state === 'outdated' ? t('Out of date') : t('Done')}</span>
+                    <span className={`mb-tr-state is-${f.state}`}>{f.state === TranslationState.Missing ? t('To translate') : f.state === TranslationState.Outdated ? t('Out of date') : t('Done')}</span>
                   </div>
                   <div className="mb-tr-source" lang={main.code}>{plain(f.source) || '—'}</div>
-                  {f.kind === 'list' || f.kind === 'table' ? (
+                  {f.kind === ContentKind.List || f.kind === ContentKind.Table ? (
                     <button type="button" className="mb-btn" onClick={() => show(f)}>{t('Translate on canvas')}</button>
                   ) : (
                     <TranslationInput field={f} language={current} readOnly={readOnly} onChange={(v) => write(f, v)} />
                   )}
-                  {f.state === 'outdated' && !readOnly && (
+                  {f.state === TranslationState.Outdated && !readOnly && (
                     <div className="mb-issue-actions">
                       <button type="button" className="mb-btn" onClick={() => keep(f)}>{t('Still correct')}</button>
                     </div>
@@ -214,7 +214,7 @@ export function TranslationsPanel({
           </section>
         )}
         {!current && langs.length > 1 && <div className="mb-muted">{t('Pick a language to translate it.')}</div>}
-        {langs.length === 1 && <p className="mb-hint">{icon('globe')} {t('Add a language to send this email in more than one language.')}</p>}
+        {langs.length === 1 && <p className="mb-hint">{icon(EditorIcon.Globe)} {t('Add a language to send this email in more than one language.')}</p>}
       </div>
     </aside>
   );
@@ -225,7 +225,7 @@ function TranslationInput({ field, language, readOnly, onChange }: { field: Tran
   const tx = useTx();
   const value = typeof field.text === 'string' ? field.text : '';
   const label = t('{where} in {language}', { where: tx(field.whereText, field.where), language });
-  if (field.kind === 'richText')
+  if (field.kind === ContentKind.RichText)
     return (
       <>
         <textarea className="mb-input mb-tr-input" rows={3} lang={language} value={value} placeholder={plain(field.source)} readOnly={readOnly} onChange={(e) => onChange(e.target.value)} aria-label={label} />

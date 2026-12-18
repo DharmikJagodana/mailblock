@@ -37,6 +37,7 @@ export default defineConfig({
           { text: 'Themes', link: '/guide/themes' },
           { text: 'Components and versions', link: '/guide/components' },
           { text: 'Import from Unlayer', link: '/guide/unlayer' },
+          { text: 'Code conventions', link: '/guide/conventions' },
         ],
       },
       {

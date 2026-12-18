@@ -1,4 +1,5 @@
-import { nextToken, type Token } from '../send/html';
+import type { Token } from '../types/internal';
+import { nextToken } from '../send/html';
 
 /**
  * Plain-text version of a rendered email, for the text/plain part of a

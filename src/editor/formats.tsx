@@ -3,14 +3,14 @@
  * email's own locale. Used by merge tag chips, the Field block and the
  * email's Formats settings.
  */
+import type { EmailFormats, NumberSpec, TagFilter, Translate } from '../types';
 import React, { useContext, useMemo, useState } from 'react';
 import { EditorContext } from './context';
-import { useT, type Translate } from './config';
+import { useT } from './config';
 import { Field, Select, Segmented, TextInput } from './controls';
 import { CurrencyInput, LocaleInput, TimeZoneInput } from './inputs';
-import { CALENDARS, NUMBERINGS, formatDateIn, formatNumberIn, isDateStyle, localeTag, type NumberSpec } from '../data/dates';
-import type { TagFilter } from '../data/filters';
-import type { EmailFormats } from '../schema/types';
+import { CALENDARS, NUMBERINGS, formatDateIn, formatNumberIn, isDateStyle, localeTag } from '../data/dates';
+import { NumberStyle, FormatKind } from '../types/enums';
 
 /** The locale, time zone and defaults the editor previews with. */
 export function useFormatLocale(): { locale: string; timezone: string; dateFormat?: string; currency?: string } {
@@ -106,15 +106,14 @@ export function DateFormatInput({ value, onChange, emptyLabel = 'As the email se
 /* Formats on a merge tag                                             */
 /* ------------------------------------------------------------------ */
 
-type Kind = 'date' | 'number' | 'text';
 const DATE_TYPES = ['date', 'datetime', 'audit', 'timeline'];
 const NUMBER_TYPES = ['number', 'numbers', 'rating', 'progress', 'formula', 'duration'];
 
-export function kindOfType(type: string | undefined): Kind | null {
+export function kindOfType(type: string | undefined): FormatKind | null {
   if (!type) return null;
-  if (DATE_TYPES.includes(type)) return 'date';
-  if (NUMBER_TYPES.includes(type)) return 'number';
-  return 'text';
+  if (DATE_TYPES.includes(type)) return FormatKind.Date;
+  if (NUMBER_TYPES.includes(type)) return FormatKind.Number;
+  return FormatKind.Text;
 }
 
 const NUMBER_FILTERS = ['number', 'currency', 'percent', 'compact', 'unit', 'accounting'];
@@ -162,7 +161,7 @@ export function TagFormatPanel({
   const numF = filters.find((f) => NUMBER_FILTERS.includes(f.name));
   const caseF = filters.find((f) => CASE_FILTERS.includes(f.name));
   const dflt = filters.find((f) => f.name === 'default');
-  const [kind, setKind] = useState<Kind>(dateF ? 'date' : numF ? 'number' : kindOfType(type) ?? 'text');
+  const [kind, setKind] = useState<FormatKind>(dateF ? FormatKind.Date : numF ? FormatKind.Number : kindOfType(type) ?? FormatKind.Text);
   const [dateFormat, setDateFormat] = useState(dateF?.args[0] ?? '');
   const [zone, setZone] = useState(dateF?.args[1] ?? '');
   const [numStyle, setNumStyle] = useState(numF?.name ?? '');
@@ -176,21 +175,21 @@ export function TagFormatPanel({
 
   const build = (): TagFilter[] => {
     const out: TagFilter[] = [];
-    if (kind === 'date' && dateFormat) out.push({ name: 'date', args: zone ? [dateFormat, zone] : [dateFormat] });
-    if (kind === 'number' && numStyle) {
+    if (kind === FormatKind.Date && dateFormat) out.push({ name: 'date', args: zone ? [dateFormat, zone] : [dateFormat] });
+    if (kind === FormatKind.Number && numStyle) {
       const dec = decimals ? [decimals] : [];
       if (numStyle === 'currency' || numStyle === 'accounting') out.push({ name: numStyle, args: code ? [code, ...dec] : dec });
       else if (numStyle === 'unit') out.push({ name: 'unit', args: unit ? [unit] : [] });
       else out.push({ name: numStyle, args: dec });
     }
-    if (kind === 'text' && textCase) out.push({ name: textCase, args: [] });
+    if (kind === FormatKind.Text && textCase) out.push({ name: textCase, args: [] });
     if (fallback) out.push({ name: 'default', args: [fallback] });
     return out;
   };
 
   const numPreview = useMemo(() => {
     const spec: NumberSpec = {
-      style: (numStyle || 'number') as NumberSpec['style'],
+      style: (numStyle || NumberStyle.Number) as NumberSpec['style'],
       decimals: decimals ? Number(decimals) : numStyle === 'number' || !numStyle ? undefined : undefined,
       currency: code || emailCurrency || 'USD',
       unit: unit || undefined,
@@ -215,12 +214,12 @@ export function TagFormatPanel({
         value={kind}
         onChange={setKind}
         options={[
-          { value: 'date', label: 'Date' },
-          { value: 'number', label: 'Number' },
-          { value: 'text', label: 'Text' },
+          { value: FormatKind.Date, label: 'Date' },
+          { value: FormatKind.Number, label: 'Number' },
+          { value: FormatKind.Text, label: 'Text' },
         ]}
       />
-      {kind === 'date' && (
+      {kind === FormatKind.Date && (
         <>
           <Field label="Date format">
             <DateFormatInput value={dateFormat} onChange={setDateFormat} emptyLabel="Email default" />
@@ -232,7 +231,7 @@ export function TagFormatPanel({
           )}
         </>
       )}
-      {kind === 'number' && (
+      {kind === FormatKind.Number && (
         <>
           <Field label="Number format">
             <Select
@@ -271,7 +270,7 @@ export function TagFormatPanel({
           {numStyle && <p className="mb-hint">{t('Shows as')} <strong>{numPreview}</strong></p>}
         </>
       )}
-      {kind === 'text' && (
+      {kind === FormatKind.Text && (
         <Field label="Letters">
           <Select
             value={textCase}
@@ -320,7 +319,7 @@ export function FormatsEditor({ value, onChange, lang }: { value: EmailFormats; 
   const sample = SAMPLE_DATE();
   let money = '';
   try {
-    money = formatNumberIn(1234.5, { style: 'currency', currency: f.currency || 'USD' }, locale);
+    money = formatNumberIn(1234.5, { style: NumberStyle.Currency, currency: f.currency || 'USD' }, locale);
   } catch {
     /* ignore */
   }

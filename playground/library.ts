@@ -1,7 +1,8 @@
+import type { EmailDesign } from '../src/types';
 import * as api from '../src/api';
 import { createMemoryLibrary, type ComponentStore, type TemplateStore, type ThemeStore } from '../examples/hostStore';
-import type { EmailDesign } from '../src/schema/types';
 import { demoDesign } from './demo';
+import { BlockType } from "../src/types/enums";
 
 /** A demo library with a brand header (v1 navy, v2 purple, "stable" = v1) and a footer (v1, v2). */
 export async function demoLibrary(): Promise<{ store: ReturnType<typeof createMemoryLibrary>; design: EmailDesign }> {
@@ -56,7 +57,7 @@ export async function seedDemoLibrary(store: ComponentStore & TemplateStore & Th
   // Template history for the History panel: a first draft, a copy edit, then the current design.
   const firstDraft = { ...design, rows: design.rows.slice(0, Math.max(2, design.rows.length - 3)) };
   await store.createTemplateVersion(templateId, firstDraft, { name, note: 'First draft', createdBy: 'Dana' });
-  const heading = design.rows.flatMap((r) => r.columns.flatMap((c) => c.blocks)).find((b) => b.type === 'heading' && b.id !== headingId);
+  const heading = design.rows.flatMap((r) => r.columns.flatMap((c) => c.blocks)).find((b) => b.type === BlockType.Heading && b.id !== headingId);
   const copyEdit = heading ? api.updateBlock(design, { blockId: heading.id, props: { html: 'Your deal is moving' } }).design : design;
   await store.createTemplateVersion(templateId, copyEdit, { note: 'Copy edits', createdBy: 'Sam' });
   await store.createTemplateVersion(templateId, design, { note: 'Added the line items table', createdBy: 'Dana' });

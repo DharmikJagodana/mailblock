@@ -2,7 +2,7 @@
  * A realistic "quote" record: a deal with status, owner, dates, related
  * contacts and line-item children. Not tied to any data source.
  */
-import type { DataItem, DataSchema, RenderData } from '../../src/data/types';
+import type { DataItem, DataSchema, RenderData } from '../../src/types';
 
 export const dealSchema: DataSchema = {
   name: 'Deals',

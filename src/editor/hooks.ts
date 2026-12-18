@@ -2,19 +2,10 @@
  * React hooks over the component and theme catalogs your app passes in. They
  * only read, so data stays in your system.
  */
+import type { AsyncState, ComponentCatalog, ComponentVersion, ResolvedTheme, ThemeCatalog, ThemeVersion, VersionSpec } from '../types';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ComponentCatalog, ComponentVersion, ThemeCatalog, ThemeVersion, VersionSpec } from '../library/types';
 import { getThemeAt, loadTheme } from '../library/themes';
-import type { ResolvedTheme } from '../theme/types';
 import { getComponentAt } from '../library/manage';
-
-export interface AsyncState<T> {
-  data: T | undefined;
-  loading: boolean;
-  error: Error | null;
-  /** Load again, e.g. after saving a new version. */
-  reload: () => void;
-}
 
 /** Run an async loader and keep its result; reloads when deps change. */
 export function useAsync<T>(load: (() => Promise<T>) | null, deps: unknown[]): AsyncState<T> {

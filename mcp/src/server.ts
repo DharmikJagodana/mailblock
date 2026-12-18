@@ -23,7 +23,6 @@ import { RenderRequestSchema } from '@mailblock/core/render';
 import { normalizeDesign, validateDesign, type EmailDesign } from '@mailblock/core/schema';
 import { BASE_THEME } from '@mailblock/core/theme';
 import { GUIDE, PROMPTS } from './prompts';
-
 export const SERVER_NAME = 'mailblocks';
 export const SERVER_VERSION = '0.2.1';
 

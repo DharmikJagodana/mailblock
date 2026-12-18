@@ -1,19 +1,19 @@
+import type { BodyColourKey, ThemeTargetNode } from '../types/internal';
+import type { Block, Column, EmailDesign, Row, RowGroup } from '../types';
 import React from 'react';
 import { setSurface, setTheme, setThemeOverrides, setVariant, resetStyle } from '../api/theme';
 import { tokenizeDesign } from '../theme/tokenize';
 import { defaultBody } from '../schema/defaults';
 import { updateBody } from '../schema/ops';
-import type { Block, Column, EmailDesign, Row, RowGroup } from '../schema/types';
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
 import { ColorInput, Field, Section, Select, Toggle } from './controls';
 import { useThemes, useThemeVersions } from './hooks';
+import { BlockType, NodeKind } from '../types/enums';
 
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
-
-type ColourKey = 'backgroundColor' | 'contentBackgroundColor' | 'textColor' | 'linkColor';
 /** The email's colours and the theme token each one follows. */
-const BODY_COLOURS: { key: ColourKey; token: string; label: string }[] = [
+const BODY_COLOURS: { key: BodyColourKey; token: string; label: string }[] = [
   { key: 'backgroundColor', token: 'background', label: 'Background' },
   { key: 'contentBackgroundColor', token: 'surface', label: 'Content background' },
   { key: 'textColor', token: 'text', label: 'Text' },
@@ -55,7 +55,7 @@ export function ColoursSection() {
     const m = /^\{color\.([\w-]+)\}$/.exec(v);
     return m && theme ? String(theme.tokens.color[m[1]] ?? '') : v;
   };
-  const ownBody = (key: ColourKey) => !!b[key] && b[key] !== defaults[key];
+  const ownBody = (key: BodyColourKey) => !!b[key] && b[key] !== defaults[key];
   const setToken = (d: EmailDesign, token: string, value: string | null) => setThemeOverrides(d, { overrides: { color: { [token]: value } } }).design;
 
   const rows = [
@@ -143,21 +143,19 @@ export function ColoursSection() {
   );
 }
 
-type Node = { kind: 'row'; node: Row } | { kind: 'column'; node: Column } | { kind: 'group'; node: RowGroup } | { kind: 'block'; node: Block };
-
 /** Variant and surface pickers for the selected row, column, group or block. */
-export function StyleSection({ target }: { target: Node }) {
+export function StyleSection({ target }: { target: ThemeTargetNode }) {
   const t = useT();
   const { update, theme } = useEditor();
   if (!theme) return null;
-  const el = target.kind === 'block' ? target.node.type : target.kind;
+  const el = target.kind === NodeKind.Block ? target.node.type : target.kind;
   const variants = Object.keys(theme.elements[el] ?? {}).filter((v) => v !== 'default');
   const surfaces = Object.keys(theme.surfaces);
   const id = target.node.id;
   const variant = target.node.variant ?? '';
-  const surface = target.kind === 'block' ? null : ((target.node as Row).surface ?? '');
-  const implicit = target.kind === 'block' && target.node.type === 'heading' ? `h${target.node.props.level}` : t('theme default');
-  if (!variants.length && target.kind === 'block' && target.node.type !== 'heading') {
+  const surface = target.kind === NodeKind.Block ? null : ((target.node as Row).surface ?? '');
+  const implicit = target.kind === NodeKind.Block && target.node.type === BlockType.Heading ? `h${target.node.props.level}` : t('theme default');
+  if (!variants.length && target.kind === NodeKind.Block && target.node.type !== BlockType.Heading) {
     return (
       <Section title="Theme style">
         <ResetButton id={id} />

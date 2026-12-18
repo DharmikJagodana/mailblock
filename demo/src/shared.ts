@@ -1,7 +1,8 @@
 /** Things every page of the demo shares: sample data, custom blocks, fonts, downloads. */
+import type { RenderData } from '../../src/types';
 import type { CustomBlockDef, FontOption, MergeTag } from '../../src/editor';
-import type { RenderData } from '../../src/data/types';
 import { dealSchema, renderData } from '../../test/fixtures/deal';
+import { CustomFieldKind } from "../../src/types/enums";
 
 export { dealSchema };
 
@@ -26,10 +27,10 @@ export const CUSTOM_BLOCKS: CustomBlockDef[] = [
     icon: '🏷',
     defaults: { title: 'Your discount code', code: 'WELCOME10', note: 'Valid until {{item.close_date}}', color: '#3b5bdb' },
     fields: [
-      { key: 'title', label: 'Title', kind: 'text' },
-      { key: 'code', label: 'Code', kind: 'text' },
-      { key: 'note', label: 'Note', kind: 'text', hint: 'Merge tags work here' },
-      { key: 'color', label: 'Colour', kind: 'color' },
+      { key: 'title', label: 'Title', kind: CustomFieldKind.Text },
+      { key: 'code', label: 'Code', kind: CustomFieldKind.Text },
+      { key: 'note', label: 'Note', kind: CustomFieldKind.Text, hint: 'Merge tags work here' },
+      { key: 'color', label: 'Colour', kind: CustomFieldKind.Color },
     ],
     // A table cell, not a div: Outlook for Windows only pads and borders table cells.
     toHtml: (v, ctx) =>

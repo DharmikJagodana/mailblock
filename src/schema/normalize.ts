@@ -1,9 +1,12 @@
+import type { Block, EmailDesign } from '../types';
 import { defaultBody, defaultColumnProps, defaultProps, defaultRowProps } from './defaults';
-import { Block, BlockType, EmailDesign, SCHEMA_VERSION } from './types';
+import { SCHEMA_VERSION } from './version';
+import { WarningText } from '../catalog';
+import { BlockType } from '../types/enums';
 
 const BLOCK_TYPES: BlockType[] = [
-  'text', 'heading', 'image', 'button', 'divider', 'spacer', 'html',
-  'social', 'menu', 'video', 'table', 'field', 'repeater', 'timer', 'custom',
+  BlockType.Text, BlockType.Heading, BlockType.Image, BlockType.Button, BlockType.Divider, BlockType.Spacer, BlockType.Html,
+  BlockType.Social, BlockType.Menu, BlockType.Video, BlockType.Table, BlockType.Field, BlockType.Repeater, BlockType.Timer, BlockType.Custom,
 ];
 
 export function isBlockType(t: unknown): t is BlockType {
@@ -18,7 +21,7 @@ export function normalizeDesign(input: unknown): { design: EmailDesign; warnings
   const warnings: string[] = [];
   const raw = (input && typeof input === 'object' ? input : {}) as any;
   if (raw.schemaVersion !== undefined && raw.schemaVersion !== SCHEMA_VERSION) {
-    warnings.push(`Unknown schemaVersion ${raw.schemaVersion}; treated as ${SCHEMA_VERSION}.`);
+    warnings.push(WarningText.unknownSchemaVersion(raw.schemaVersion, SCHEMA_VERSION));
   }
   const rows = Array.isArray(raw.rows) ? raw.rows : [];
   const design: EmailDesign = {
@@ -36,7 +39,7 @@ export function normalizeDesign(input: unknown): { design: EmailDesign; warnings
           const c = cols[i] ?? {};
           const blocks: Block[] = (Array.isArray(c.blocks) ? c.blocks : []).flatMap((b: any) => {
             if (!isBlockType(b?.type)) {
-              warnings.push(`Dropped unknown block type "${b?.type}".`);
+              warnings.push(WarningText.droppedBlockType(b?.type));
               return [];
             }
             return [{ ...b, id: String(b.id ?? ''), props: { ...defaultProps(b.type), ...(b.props ?? {}) } }];

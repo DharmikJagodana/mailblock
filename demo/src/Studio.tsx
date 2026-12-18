@@ -1,14 +1,15 @@
 /** The editor screen: a template from the database, or a feature demo. */
+import type { EmailDesign } from '../../src/types';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { saveComponentTo, templateVersions } from '../../examples/hostStore';
 import { EmailEditor, EmailPreview, HistoryPanel, type EditorConfig, type EmailEditorHandle, type SavedRow } from '../../src/editor';
 import { renderEmailInBrowser } from '../../src/render/browser';
-import type { EmailDesign } from '../../src/schema/types';
 import { FEATURES, type FeatureSetup } from './features';
 import { CUSTOM_BLOCKS, RENDERERS, download, editorSample, extraTags, FONTS, sampleData, slug, uploadImage, dealSchema } from './shared';
 import type { Library } from './store';
 import { currentDesign } from './Templates';
 import { Modal } from './ui';
+import { EditorPanel } from "../../src/types/enums";
 
 interface ShellProps {
   lib: Library;
@@ -53,9 +54,9 @@ function Shell({ lib, design, setup, config, onChange, bar, side, panel, setPane
     const ed = editor.current;
     if (!ed) return;
     if (setup?.language) ed.setLanguage(setup.language);
-    if (setup?.open === 'check') ed.openCheck();
-    if (setup?.open === 'languages') ed.openLanguages();
-    if (setup?.open === 'data') ed.openData();
+    if (setup?.open === EditorPanel.Check) ed.openCheck();
+    if (setup?.open === EditorPanel.Languages) ed.openLanguages();
+    if (setup?.open === EditorPanel.Data) ed.openData();
     if (setup?.open === 'preview') setPanel('preview');
   }, []);
   return (

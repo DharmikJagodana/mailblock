@@ -1,3 +1,4 @@
+import type { EmailDesign } from '../src/types';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CustomBlockDef, EditorConfig, EmailEditor, EmailEditorHandle, EmailPreview, FontOption, HistoryPanel, SavedRow, ToolbarMenu } from '../src/editor';
@@ -5,7 +6,6 @@ import { saveComponentTo, templateVersions } from '../examples/hostStore';
 import { renderEmailInBrowser } from '../src/render/browser';
 import { createDesign } from '../src/schema/defaults';
 import '../src/editor/styles.css';
-import type { EmailDesign } from '../src/schema/types';
 import { dealSchema, renderData as renderDataEn } from '../test/fixtures/deal';
 import { renderDataHe } from '../test/fixtures/deal-he';
 
@@ -16,8 +16,8 @@ const UI_LOCALES: [string, string][] = [['auto', 'your browser\'s language'], ['
 /** ?config=demo: a host app that trims and relabels the editor. */
 const DEMO_CONFIG: EditorConfig = {
                 messages: { Undo: 'Rückgängig', Redo: 'Wiederholen', Preview: 'Vorschau', Check: 'Prüfen', Blocks: 'Blöcke', Layers: 'Ebenen', Content: 'Inhalt', Heading: 'Überschrift', Text: 'Text', Button: 'Schaltfläche', Image: 'Bild', 'Email settings': 'E-Mail-Einstellungen', 'Sample data': 'Beispieldaten' },
-                blocks: ['heading', 'text', 'button', 'image', 'custom:promo-code'],
-                sidebar: { tabs: ['blocks', 'layers'] },
+                blocks: [BlockType.Heading, BlockType.Text, BlockType.Button, BlockType.Image, 'custom:promo-code'],
+                sidebar: { tabs: [SidebarTab.Blocks, SidebarTab.Layers] },
                 inspector: { hiddenSections: ['Visibility'] },
                 icons: { undo: '⟲', redo: '⟳' },
                 slots: { inspectorTop: <div className="mb-hint" style={{ padding: 12 }} data-testid="slot">Your app's own panel content</div> },
@@ -32,6 +32,7 @@ const { locale: _l, timezone: _z, ...editorSample } = renderData;
 import { demoDesign } from './demo';
 import { demoLibrary } from './library';
 import { withVersions } from './versions';
+import { BlockType, CustomFieldKind, Density, SidebarTab } from "../src/types/enums";
 
 const KEY = 'mailblocks-playground-design-v6';
 
@@ -43,10 +44,10 @@ const CUSTOM_BLOCKS: CustomBlockDef[] = [
     icon: '🏷',
     defaults: { title: 'Your discount code', code: 'WELCOME10', note: 'Valid until {{item.close_date}}', color: '#3b5bdb' },
     fields: [
-      { key: 'title', label: 'Title', kind: 'text' },
-      { key: 'code', label: 'Code', kind: 'text' },
-      { key: 'note', label: 'Note', kind: 'text', hint: 'Merge tags work here' },
-      { key: 'color', label: 'Colour', kind: 'color' },
+      { key: 'title', label: 'Title', kind: CustomFieldKind.Text },
+      { key: 'code', label: 'Code', kind: CustomFieldKind.Text },
+      { key: 'note', label: 'Note', kind: CustomFieldKind.Text, hint: 'Merge tags work here' },
+      { key: 'color', label: 'Colour', kind: CustomFieldKind.Color },
     ],
     // A table cell, not a div: Outlook for Windows only pads and borders table cells.
     toHtml: (v, ctx) =>
@@ -95,7 +96,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
   // ?config=demo shows the config prop: German labels, fewer blocks, two tabs, a hidden section, slots and an icon swap.
   const demoConfig = new URLSearchParams(location.search).get('config') === 'demo';
   const [look, setLook] = useState<string>(() => localStorage.getItem('mb-look') || new URLSearchParams(location.search).get('theme') || 'light');
-  const [density, setDensity] = useState<'comfortable' | 'compact'>(() => (localStorage.getItem('mb-density') as any) || (new URLSearchParams(location.search).get('density') as any) || 'comfortable');
+  const [density, setDensity] = useState<'comfortable' | 'compact'>(() => (localStorage.getItem('mb-density') as any) || (new URLSearchParams(location.search).get('density') as any) || Density.Comfortable);
   const [brand, setBrand] = useState(false);
   // The app owns the subject, saving, preview and history; the editor only edits.
   const [subject, setSubject] = useState(() => localStorage.getItem(SUBJECT_KEY) ?? (START_LANG === 'he' ? 'הצעת המחיר עבור {{item.name}}' : 'Your quote for {{item.name}}'));

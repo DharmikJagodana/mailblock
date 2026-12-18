@@ -5,30 +5,21 @@
  * undoable edit; saving it as a new version is up to the host, as with any
  * other edit.
  */
+import type { DesignChange, EmailDesign, RenderOptions, RenderResult, Selection, VersionInfo, VersionSource } from '../types';
 import React, { useEffect, useMemo, useState } from 'react';
-import type { RenderOptions, RenderResult } from '../render/render';
-import { diffDesigns, type DesignChange } from '../schema/diff';
+import { diffDesigns } from '../schema/diff';
 import { normalizeDesign } from '../schema/normalize';
-import type { EmailDesign } from '../schema/types';
-import type { VersionInfo } from '../library/types';
 import { versionLabel } from '../library/versions';
 import { EditorContext } from './context';
-import type { Selection } from './context';
 import { useIcon, useT } from './config';
 import { useAsync } from './hooks';
 import { useDialogFocus } from './dialog';
-
-/** Where the History panel reads versions from. */
-export interface VersionSource {
-  /** Versions, any order (the panel shows newest first). */
-  list(): Promise<VersionInfo[]>;
-  /** The design saved as that version. */
-  get(version: number): Promise<EmailDesign | null>;
-}
+import { ErrorText } from '../catalog';
+import { ChangeTarget, DesignChangeKind, Device, EditorIcon, DateStyle } from '../types/enums';
 
 const when = (iso: string) => {
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  return isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: DateStyle.Medium, timeStyle: DateStyle.Short });
 };
 
 const KIND_ICON: Record<DesignChange['kind'], string> = { added: '+', removed: '−', changed: '•', moved: '↕' };
@@ -42,13 +33,13 @@ export function ChangeList({ changes, onPick }: { changes: DesignChange[]; /** C
         const body = (
           <>
             <span className="mb-change-kind" aria-hidden="true">{KIND_ICON[c.kind]}</span>
-            <span className="mb-sr-only">{t(c.kind === 'added' ? 'Added:' : c.kind === 'removed' ? 'Removed:' : c.kind === 'moved' ? 'Moved:' : 'Changed:')} </span>
+            <span className="mb-sr-only">{t(c.kind === DesignChangeKind.Added ? 'Added:' : c.kind === DesignChangeKind.Removed ? 'Removed:' : c.kind === DesignChangeKind.Moved ? 'Moved:' : 'Changed:')} </span>
             <span>{c.summary}</span>
           </>
         );
         return (
           <li key={i} className={`is-${c.kind}`}>
-            {onPick && c.kind !== 'removed' && (c.id || c.node === 'body') ? (
+            {onPick && c.kind !== DesignChangeKind.Removed && (c.id || c.node === ChangeTarget.Body) ? (
               <button type="button" className="mb-change-link" onClick={() => onPick(c)} title={t('Show it in the email')}>{body}</button>
             ) : (
               body
@@ -99,7 +90,7 @@ export function HistoryPanel({
   const t = useT();
   const ctx = React.useContext(EditorContext);
   const design = designProp ?? ctx?.design;
-  if (!design) throw new Error('HistoryPanel needs a design prop outside <EmailEditor>.');
+  if (!design) throw new Error(ErrorText.historyNeedsDesign());
   const select = (sel: Selection) => (onSelect ?? ctx?.select)?.(sel);
   const canLock = canLockProp ?? ctx?.canLock ?? true;
   const versions = useAsync(() => source.list(), [source, reloadKey]);
@@ -117,9 +108,9 @@ export function HistoryPanel({
   }, [canLock, chosen.data, design, changes]);
   const restoreBlocked = !canRestore || blockedByLock;
   const pick = (c: DesignChange) => {
-    if (c.node === 'body') return select({ kind: 'body' });
+    if (c.node === ChangeTarget.Body) return select({ kind: 'body' });
     if (!c.id) return;
-    select(c.node === 'row' ? { kind: 'row', id: c.id } : { kind: 'block', id: c.id });
+    select(c.node === ChangeTarget.Row ? { kind: 'row', id: c.id } : { kind: 'block', id: c.id });
     document.querySelector(`.mb-canvas [data-node-id="${CSS.escape(c.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
 
@@ -188,7 +179,7 @@ export function HistoryPanel({
 function CompareDialog({ before, after, beforeLabel, changes, render, onClose, onRestore }: { before: EmailDesign; after: EmailDesign; beforeLabel: string; changes: DesignChange[]; render: (d: EmailDesign, o?: RenderOptions) => Promise<RenderResult>; onClose: () => void; onRestore: (() => void) | null }) {
   const t = useT();
   const icon = useIcon();
-  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const [device, setDevice] = useState<Device>(Device.Desktop);
   const [html, setHtml] = useState<[string, string] | null>(null);
   useEffect(() => {
     let live = true;
@@ -204,7 +195,7 @@ function CompareDialog({ before, after, beforeLabel, changes, render, onClose, o
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
-  const width = device === 'mobile' ? 375 : '100%';
+  const width = device === Device.Mobile ? 375 : '100%';
   const dialog = useDialogFocus<HTMLDivElement>();
   return (
     <div className="mb-modal" onClick={onClose}>
@@ -212,12 +203,12 @@ function CompareDialog({ before, after, beforeLabel, changes, render, onClose, o
         <div className="mb-modal-head">
           <strong>{t('Compare versions')}</strong>
           <div className="mb-segmented">
-            <button type="button" className={device === 'desktop' ? 'is-active' : ''} aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>{icon('desktop')} {t('Desktop')}</button>
-            <button type="button" className={device === 'mobile' ? 'is-active' : ''} aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')}>{icon('mobile')} {t('Mobile')}</button>
+            <button type="button" className={device === Device.Desktop ? 'is-active' : ''} aria-pressed={device === Device.Desktop} onClick={() => setDevice(Device.Desktop)}>{icon('desktop')} {t('Desktop')}</button>
+            <button type="button" className={device === Device.Mobile ? 'is-active' : ''} aria-pressed={device === Device.Mobile} onClick={() => setDevice(Device.Mobile)}>{icon('mobile')} {t('Mobile')}</button>
           </div>
           <span className="mb-spacer-flex" />
           {onRestore && <button type="button" className="mb-btn mb-btn-primary" disabled={!changes.length} onClick={onRestore}>{t('Restore this version')}</button>}
-          <button type="button" className="mb-icon-btn" onClick={onClose} aria-label={t('Close')}>{icon('close')}</button>
+          <button type="button" className="mb-icon-btn" onClick={onClose} aria-label={t('Close')}>{icon(EditorIcon.Close)}</button>
         </div>
         <details className="mb-compare-changes" open={changes.length <= 6}>
           <summary>{t(changes.length === 1 ? '1 difference' : '{n} differences', { n: changes.length })}</summary>

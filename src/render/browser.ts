@@ -1,6 +1,6 @@
 /** Browser entry: loads mjml-browser lazily (about 1 MB) the first time it is needed. */
-import type { EmailDesign } from '../schema/types';
-import { MjmlCompiler, renderWith, RenderOptions, RenderResult } from './render';
+import type { EmailDesign, MjmlCompiler, RenderEnv, RenderOptions, RenderResponse, RenderResult } from '../types';
+import { renderWith } from './render';
 
 let compiler: Promise<MjmlCompiler> | null = null;
 
@@ -15,7 +15,7 @@ export async function renderEmailInBrowser(design: EmailDesign, opts: RenderOpti
   return renderWith(await loadBrowserCompiler(), design, opts);
 }
 
-import { renderRequestWith, RenderEnv, RenderResponse } from './request';
+import { renderRequestWith } from './request';
 /** JSON in, HTML out, in the browser. */
 export async function renderJsonInBrowser(request: unknown, env: RenderEnv = {}): Promise<RenderResponse> {
   return renderRequestWith(await loadBrowserCompiler(), request, env);

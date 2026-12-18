@@ -1,7 +1,8 @@
-import type { EmailDesign, Row, RowGroup, VersionSpec } from '../schema/types';
-import type { ThemeContent } from '../theme/types';
+/** Components the host app keeps, and how linked rows resolve to them. */
 
-export type { VersionSpec };
+import type { MissingComponentPolicy } from './enums';
+import type { Row, RowGroup, VersionSpec } from './design';
+import type { ThemeContent } from './theme';
 
 /**
  * A value a template may change in a component, e.g. the headline text or
@@ -109,3 +110,27 @@ export interface ThemeCatalog {
 
 /** The part of a ThemeCatalog that rendering needs. */
 export type ThemeSource = Pick<ThemeCatalog, 'getTheme' | 'getThemeVersion'>;
+
+export interface ResolvedUse {
+  /** The linked row in the template. */
+  rowId: string;
+  componentId: string;
+  /** What the template asked for ("latest", "stable", 3...). */
+  requested: VersionSpec;
+  /** The version number that was used. */
+  version: number;
+}
+
+export interface ResolveOptions {
+  /** What to do when a component or version can't be found. Default "error". */
+  onMissing?: MissingComponentPolicy;
+  /** Linked components inside components are resolved up to this depth. Default 5. */
+  maxDepth?: number;
+}
+
+export interface ComponentUse {
+  rowId: string;
+  componentId: string;
+  version: VersionSpec;
+  overrides: Record<string, unknown>;
+}

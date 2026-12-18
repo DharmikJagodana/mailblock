@@ -2,16 +2,16 @@
  * Reading themes from the catalog your app provides: get a theme at a
  * version or tag and follow `extends`. Nothing here saves.
  */
+import type { EmailDesign, ResolvedTheme, ThemeContent, ThemeRef, ThemeSource, ThemeVersion, VersionSpec } from '../types';
 import { MailblocksError } from '../api/functions';
-import type { EmailDesign, ThemeRef, VersionSpec } from '../schema/types';
 import { mergeThemes, resolveTheme } from '../theme/apply';
-import type { ResolvedTheme, ThemeContent } from '../theme/types';
-import type { ThemeSource, ThemeVersion } from './types';
 import { resolveVersion } from './versions';
+import { ErrorText } from '../catalog';
+import { ErrorCode } from '../types/enums';
 
 async function themeInfo(store: Pick<ThemeSource, 'getTheme'>, id: string) {
   const t = await store.getTheme(id);
-  if (!t) throw new MailblocksError('not_found', `No theme "${id}".`);
+  if (!t) throw new MailblocksError(ErrorCode.NotFound, ErrorText.noTheme(id));
   return t;
 }
 
@@ -19,7 +19,7 @@ async function themeInfo(store: Pick<ThemeSource, 'getTheme'>, id: string) {
 export async function getThemeAt(store: ThemeSource, id: string, spec: VersionSpec = 'latest'): Promise<ThemeVersion> {
   const n = resolveVersion(await themeInfo(store, id), spec);
   const v = await store.getThemeVersion(id, n);
-  if (!v) throw new MailblocksError('not_found', `Theme "${id}" version ${n} was not found.`);
+  if (!v) throw new MailblocksError(ErrorCode.NotFound, ErrorText.noThemeVersion(id, n));
   return v;
 }
 
@@ -31,8 +31,8 @@ export async function loadTheme(store: ThemeSource, ref: Pick<ThemeRef, 'themeId
   const chain: ThemeVersion[] = [];
   let next: { themeId: string; version?: VersionSpec } | null | undefined = { themeId: ref.themeId, version: ref.version ?? 'latest' };
   while (next) {
-    if (chain.length > 3) throw new MailblocksError('not_allowed', `Theme "${ref.themeId}" extends too many levels (3 at most).`);
-    if (chain.some((c) => c.themeId === next!.themeId)) throw new MailblocksError('not_allowed', `Theme "${next.themeId}" extends itself through another theme.`);
+    if (chain.length > 3) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.themeTooDeep(ref.themeId));
+    if (chain.some((c) => c.themeId === next!.themeId)) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.themeExtendsItself(next.themeId));
     const v = await getThemeAt(store, next.themeId, next.version ?? 'latest');
     chain.push(v);
     next = v.theme.extends;

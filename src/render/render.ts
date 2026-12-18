@@ -1,75 +1,19 @@
-import { resolveDesign, type ResolvedUse } from '../library/resolve';
-import type { ComponentSource, ThemeSource } from '../library/types';
+import type { ComponentSource, EmailDesign, MjmlCompiler, RecipientLocale, RenderData, RenderOptions, RenderResult, ResolvedTheme, ResolvedUse, ThemeContent, ThemeSource, ToMjmlOptions } from '../types';
+import { resolveDesign } from '../library/resolve';
 import { loadTheme } from '../library/themes';
 import { applyTheme, designUsesTokens } from '../theme/apply';
-import type { ResolvedTheme, ThemeContent } from '../theme/types';
-import type { RenderData } from '../data/types';
-import type { EmailDesign } from '../schema/types';
-import { toMjml, ToMjmlOptions } from './toMjml';
+import { toMjml } from './toMjml';
 import { htmlToText } from './text';
 import { localizeDesign } from '../api/translations';
-import { pickLanguage, withEmailFormats, withRecipient, type RecipientLocale } from '../data/locale';
-
-/** An MJML compiler: `mjml` on the server, `mjml-browser` in the editor. */
-export type MjmlCompiler = (
-  mjml: string,
-  options?: Record<string, unknown>
-) => Promise<{ html: string; errors?: { message?: string; formattedMessage?: string }[] }> | { html: string; errors?: unknown[] };
-
-export interface RenderOptions extends ToMjmlOptions {
-  data?: RenderData | null;
-  /**
-   * Render this language version (a key of design.translations). Missing
-   * translations keep the default text. Default: the design's own language.
-   */
-  language?: string | null;
-  /**
-   * The person the email goes to: locale, time zone, calendar, digits,
-   * currency, date format and language. Picks the language version that fits
-   * their locale (unless language is given) and formats dates and numbers
-   * for them. Wins over the data's and the email's own settings.
-   */
-  recipient?: RecipientLocale | null;
-  /**
-   * Strip indentation and line breaks between tags (default true). Cuts the
-   * HTML by about a quarter without changing how it looks.
-   */
-  compact?: boolean;
-  /** Where linked components are loaded from. Without it, linked rows are left out with a warning. */
-  components?: ComponentSource;
-  /** What to do when a linked component or version is missing. Default "error". */
-  onMissingComponent?: 'error' | 'skip';
-  /** Where themes are loaded from, for designs that point at one (design.theme). */
-  themes?: ThemeSource;
-  /** Subject line. Also used as the HTML title when no title is given. */
-  subject?: string;
-  /** Use this theme instead of loading design.theme (e.g. a preview of another theme). */
-  theme?: ResolvedTheme | ThemeContent | null;
-}
-
-export interface RenderResult {
-  /** Linked components that went into the email, with the version each one used. */
-  components: ResolvedUse[];
-  /** The theme versions that styled the email, base first. Empty without a theme. */
-  theme: { themeId: string; version: number }[];
-  html: string;
-  /** Plain-text version for the text/plain part. */
-  text: string;
-  mjml: string;
-  warnings: string[];
-  errors: string[];
-  /** Size of the HTML in KB. Gmail clips messages over ~102 KB. */
-  sizeKb: number;
-  /** The language version rendered ("de"), and the locale dates and numbers used ("de-AT"). */
-  language: string;
-  locale?: string;
-}
+import { pickLanguage, withEmailFormats, withRecipient } from '../data/locale';
+import { WarningText } from '../catalog';
+import { Direction } from "../types/enums";
 
 export const GMAIL_CLIP_KB = 102;
 
 export async function renderWith(compile: MjmlCompiler, design: EmailDesign, opts: RenderOptions = {}): Promise<RenderResult> {
   let resolveWarnings: string[] = [];
-  if (opts.language && !design.translations?.[opts.language] && opts.language !== (design.body.lang || 'en')) resolveWarnings.push(`No "${opts.language}" version of this email; rendered the default language.`);
+  if (opts.language && !design.translations?.[opts.language] && opts.language !== (design.body.lang || 'en')) resolveWarnings.push(WarningText.noLanguage(opts.language));
   const language = pickLanguage(design, opts.language, opts.data, opts.recipient);
   design = localizeDesign(design, language);
   if (opts.data) opts = { ...opts, data: withEmailFormats(withRecipient(opts.data, opts.recipient, design.body.lang), design.body) };
@@ -83,7 +27,7 @@ export async function renderWith(compile: MjmlCompiler, design: EmailDesign, opt
   let theme: ResolvedTheme | ThemeContent | null = opts.theme ?? null;
   if (!theme && design.theme?.themeId) {
     if (opts.themes) theme = await loadTheme(opts.themes, design.theme);
-    else resolveWarnings.push(`The design uses theme "${design.theme.themeId}" but no themes option was given; the base theme is used.`);
+    else resolveWarnings.push(WarningText.noThemeSource(design.theme.themeId));
   }
   let themeUsed: { themeId: string; version: number }[] = [];
   if (theme || design.theme || designUsesTokens(design)) {
@@ -102,7 +46,7 @@ export async function renderWith(compile: MjmlCompiler, design: EmailDesign, opt
   );
   const sizeKb = Math.round((byteLength(out.html) / 1024) * 10) / 10;
   if (sizeKb > GMAIL_CLIP_KB * 0.9) {
-    warnings.push(`Email is ${sizeKb} KB; Gmail clips messages over ${GMAIL_CLIP_KB} KB. Lower repeater limits or remove content.`);
+    warnings.push(WarningText.gmailClip(sizeKb, GMAIL_CLIP_KB));
   }
   return {
     html: out.html,
@@ -201,7 +145,7 @@ export function finalizeHtml(html: string, design: EmailDesign): string {
   }
   const block = `<!--[if mso]><style type="text/css">${extra.join(' ')}</style><![endif]-->`;
   // Outlook for Windows lays out its own column tables and ignores the page's direction: give them dir too.
-  if (design.body.direction === 'rtl') html = outlookTablesRtl(html);
+  if (design.body.direction === Direction.Rtl) html = outlookTablesRtl(html);
   // The preheader: Outlook for Windows can show display:none text unless it is also mso-hide:all.
   html = hidePreheaderInOutlook(html);
   // Desktop-only content: the Gmail apps with non-Google accounts drop <style>, so hide it inline there.

@@ -1,6 +1,7 @@
+import type { MergeTag, RenderData } from '../types';
 import React, { useContext, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { EditorContext, type MergeTag } from './context';
+import { EditorContext } from './context';
 import { useIcon, useT, useUiLocale } from './config';
 import { useDialogFocus } from './dialog';
 import { Field } from './controls';
@@ -8,7 +9,7 @@ import { MergeTagInput } from './inputs';
 import { InFieldDialogContext } from './fields';
 import { updateBody } from '../schema/ops';
 import { rootScope, replaceTokensText } from '../data/scope';
-import type { RenderData } from '../data/types';
+import { EditorIcon } from '../types/enums';
 
 /**
  * The text a reader sees for a value with merge tags: sample values when the
@@ -76,7 +77,7 @@ export function FieldDialog({ title, anchor, onClose, initial, children, classNa
         <div className="mb-modal-head">
           <h2>{t(title)}</h2>
           <button type="button" className="mb-btn mb-modal-close" onClick={onClose}>
-            {icon('close')} {t('Done')}
+            {icon(EditorIcon.Close)} {t('Done')}
           </button>
         </div>
         <InFieldDialogContext.Provider value={true}>

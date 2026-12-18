@@ -12,52 +12,11 @@
  *  - bare URLs in the text, which mail apps turn into links on their own;
  *  - entity-encoded hrefs (`?a=1&amp;b=2`) and trailing sentence punctuation.
  */
+import type { LinkWalk } from "../types/internal";
+import type { FoundLink, LinkOptions, LinkRewriter, UnsafeLink, UtmOptions } from '../types';
 
 import { nextToken, decodeEntities, escapeAttr, parseAttrs } from './html';
-
-/**
- * Where a link was found.
- *   anchor      <a href>
- *   area        <area href> (image maps)
- *   vml-button  <v:roundrect href>, the button classic Outlook shows
- *   vml         another VML shape with an href
- *   outlook     <a> or <area> inside an Outlook-only conditional comment
- *   text        a bare URL in the text
- */
-export type LinkKind = 'anchor' | 'area' | 'vml-button' | 'vml' | 'outlook' | 'text';
-
-export interface FoundLink {
-  /** The URL as a browser reads it (entities decoded, whitespace trimmed). */
-  url: string;
-  kind: LinkKind;
-  /** What the reader sees: the link's text, an image map's alt text, or the URL itself. */
-  text: string;
-  /** Position among the links passed to the callback, in document order, from 0. */
-  index: number;
-  /** The link element's attributes (names lower-cased, values decoded); empty for a URL in the text. */
-  attributes: Record<string, string>;
-  /**
-   * True when the link is marked `data-notrack` (or `notrack`). rewriteLinks
-   * skips these unless `includeNoTrack` is set; findLinks lists them.
-   */
-  noTrack: boolean;
-}
-
-/** Return the new URL, or nothing to leave the link as it is. */
-export type LinkRewriter = (link: FoundLink) => string | null | undefined | void | false;
-
-export interface LinkOptions {
-  /**
-   * Also pass links that are not web pages: mailto:, tel:, sms:, #fragments
-   * and links that still hold an unfilled merge tag ({{…}}).
-   * Default false: those are never tracked or tagged.
-   */
-  allLinks?: boolean;
-  /** Bare URLs in the text. Default true. */
-  textUrls?: boolean;
-  /** Also pass links marked `data-notrack` or `notrack`. Default false. */
-  includeNoTrack?: boolean;
-}
+import { LinkKind, UnsafeLinkReason } from "../types/enums";
 
 const URL_IN_TEXT = /https?:\/\/[^\s"'<>]+/gi;
 const TRAILING_PUNCTUATION = /[.,;:!?]+$/;
@@ -102,13 +61,7 @@ function splitTrailing(match: string): [url: string, trailing: string] {
   return [url, match.slice(url.length)];
 }
 
-interface Walk {
-  fn: LinkRewriter;
-  opts: LinkOptions;
-  index: number;
-}
-
-function offer(w: Walk, url: string, kind: LinkKind, text: string, attributes: Record<string, string> = {}): string | undefined {
+function offer(w: LinkWalk, url: string, kind: LinkKind, text: string, attributes: Record<string, string> = {}): string | undefined {
   if (!url || (!w.opts.allLinks && !isWebLink(url))) return undefined;
   const noTrack = 'data-notrack' in attributes || 'notrack' in attributes;
   if (noTrack && !w.opts.includeNoTrack) return undefined;
@@ -117,7 +70,7 @@ function offer(w: Walk, url: string, kind: LinkKind, text: string, attributes: R
 }
 
 /** Bare URLs in a run of HTML text (entity-encoded). */
-function textLinks(w: Walk, text: string): string {
+function textLinks(w: LinkWalk, text: string): string {
   if (w.opts.textUrls === false) return text;
   return text.replace(URL_IN_TEXT, (raw) => {
     // In HTML text, "&lt;" or "&quot;" ends the URL just like "<" would.
@@ -125,13 +78,13 @@ function textLinks(w: Walk, text: string): string {
     const head = cut >= 0 ? raw.slice(0, cut) : raw;
     const [encoded, trailing] = splitTrailing(head);
     const url = decodeEntities(encoded);
-    const next = offer(w, url, 'text', url);
+    const next = offer(w, url, LinkKind.Text, url);
     if (next === undefined) return raw;
     return `<a href="${escapeAttr(next)}">${encoded}</a>${trailing}${raw.slice(head.length)}`;
   });
 }
 
-function walk(html: string, w: Walk, inOutlook: boolean): string {
+function walk(html: string, w: LinkWalk, inOutlook: boolean): string {
   const lower = html.toLowerCase();
   let out = '';
   let last = 0;
@@ -181,10 +134,10 @@ function walk(html: string, w: Walk, inOutlook: boolean): string {
     const url = decodeEntities(raw).replace(/[\t\n\r]/g, '').trim();
     let kind: LinkKind;
     let text = '';
-    if (name === 'v:roundrect') kind = 'vml-button';
-    else if (name.startsWith('v:')) kind = 'vml';
-    else if (inOutlook) kind = 'outlook';
-    else kind = name === 'area' ? 'area' : 'anchor';
+    if (name === 'v:roundrect') kind = LinkKind.VmlButton;
+    else if (name.startsWith('v:')) kind = LinkKind.Vml;
+    else if (inOutlook) kind = LinkKind.Outlook;
+    else kind = name === 'area' ? LinkKind.Area : LinkKind.Anchor;
     if (name === 'area') text = attr(attrs, 'alt') ?? '';
     else {
       // The link's text, looked for in a bounded window so a page of unclosed tags stays fast.
@@ -230,17 +183,9 @@ export function rewriteTextLinks(text: string, fn: LinkRewriter): string {
   let index = 0;
   return String(text ?? '').replace(URL_IN_TEXT, (raw) => {
     const [url, trailing] = splitTrailing(raw);
-    const out = fn({ url, kind: 'text', text: url, index: index++, attributes: {}, noTrack: false });
+    const out = fn({ url, kind: LinkKind.Text, text: url, index: index++, attributes: {}, noTrack: false });
     return typeof out === 'string' && out !== url ? out + trailing : raw;
   });
-}
-
-export interface UnsafeLink {
-  /** The attribute value as written. */
-  url: string;
-  tag: string;
-  attribute: string;
-  reason: 'script' | 'file' | 'data';
 }
 
 const URL_ATTRS = ['href', 'src', 'background', 'action', 'formaction', 'poster', 'data', 'xlink:href'];
@@ -269,21 +214,16 @@ export function findUnsafeLinks(html: string): UnsafeLink[] {
         // Browsers ignore control characters and spaces inside a scheme.
         const link = value.replace(/[\u0000-\u0020]/g, '').toLowerCase();
         let reason: UnsafeLink['reason'] | null = null;
-        if (/^(?:javascript|vbscript|livescript):/.test(link)) reason = 'script';
-        else if (link.startsWith('file:')) reason = 'file';
+        if (/^(?:javascript|vbscript|livescript):/.test(link)) reason = UnsafeLinkReason.Script;
+        else if (link.startsWith('file:')) reason = UnsafeLinkReason.File;
         else if (link.startsWith('data:') && (TARGET_ATTRS.has(name) || !link.startsWith('data:image/') || link.startsWith('data:image/svg')))
-          reason = 'data';
+          reason = UnsafeLinkReason.Data;
         if (reason) found.push({ url: value.trim(), tag: tok.name.toLowerCase(), attribute: name, reason });
       }
     }
   };
   scan(body);
   return found;
-}
-
-export interface UtmOptions {
-  /** Replace parameters the link already has. Default false: the link's own values win. */
-  override?: boolean;
 }
 
 /**

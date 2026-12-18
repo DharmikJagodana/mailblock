@@ -1,27 +1,6 @@
-/**
- * What changed between two versions of a design, in words: rows and blocks
- * added, removed, moved or edited, and email settings. Nodes are matched by
- * id, which designs keep across saves. Used by the editor's version history;
- * handy for audit logs and AI agents too.
- */
-import type { Block, EmailDesign, Row } from './types';
-
-export type DesignChangeKind = 'added' | 'removed' | 'changed' | 'moved';
-
-export interface DesignChange {
-  kind: DesignChangeKind;
-  node: 'body' | 'row' | 'block' | 'group' | 'theme';
-  /** Id of the row or block (missing for body and theme). */
-  id?: string;
-  /** Block type for block changes ("text", "button"...). */
-  blockType?: string;
-  /** Row number, from 1, in the newer design (the older one for removals). */
-  row?: number;
-  /** Prop names that changed, for "changed". */
-  props?: string[];
-  /** One sentence: "Button text changed in row 2". */
-  summary: string;
-}
+import type { Block, DesignChange, EmailDesign, Row } from '../types';
+import { ChangeText } from '../catalog';
+import { ChangeTarget, DesignChangeKind } from '../types/enums';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -95,8 +74,8 @@ export function diffDesigns(before: EmailDesign, after: EmailDesign): DesignChan
   const removed: DesignChange[] = [];
 
   const bodyKeys = changedKeys(before.body as unknown as Record<string, unknown>, after.body as unknown as Record<string, unknown>);
-  if (bodyKeys.length) out.push({ kind: 'changed', node: 'body', props: bodyKeys, summary: `Email settings changed: ${words(bodyKeys)}` });
-  if (!same(before.theme ?? null, after.theme ?? null)) out.push({ kind: 'changed', node: 'theme', summary: 'Theme changed' });
+  if (bodyKeys.length) out.push({ kind: DesignChangeKind.Changed, node: ChangeTarget.Body, props: bodyKeys, summary: ChangeText.bodyChanged(words(bodyKeys)) });
+  if (!same(before.theme ?? null, after.theme ?? null)) out.push({ kind: DesignChangeKind.Changed, node: ChangeTarget.Theme, summary: ChangeText.themeChanged() });
 
   // Blocks by id, with the row number they sit in.
   const blocksOf = (d: EmailDesign) => {
@@ -118,40 +97,40 @@ export function diffDesigns(before: EmailDesign, after: EmailDesign): DesignChan
     const old = rBefore.get(row.id);
     if (!old) {
       const count = row.columns.reduce((s, c) => s + c.blocks.length, 0);
-      out.push({ kind: 'added', node: 'row', id: row.id, row: n, summary: `Row ${n} added${count ? ` (${count} block${count > 1 ? 's' : ''})` : ''}` });
+      out.push({ kind: DesignChangeKind.Added, node: ChangeTarget.Row, id: row.id, row: n, summary: ChangeText.rowAdded(n, count) });
       return;
     }
-    if (keptOld.indexOf(row.id) !== keptNew.indexOf(row.id)) out.push({ kind: 'moved', node: 'row', id: row.id, row: n, summary: `Row moved from position ${old.index + 1} to ${n}` });
+    if (keptOld.indexOf(row.id) !== keptNew.indexOf(row.id)) out.push({ kind: DesignChangeKind.Moved, node: ChangeTarget.Row, id: row.id, row: n, summary: ChangeText.rowMoved(old.index + 1, n) });
     const keys = changedKeys(rowShape(old.row), rowShape(row));
-    if (keys.length) out.push({ kind: 'changed', node: 'row', id: row.id, row: n, props: keys, summary: `Row ${n} settings changed: ${words(keys)}` });
+    if (keys.length) out.push({ kind: DesignChangeKind.Changed, node: ChangeTarget.Row, id: row.id, row: n, props: keys, summary: ChangeText.rowChanged(n, words(keys)) });
     row.columns.forEach((col) =>
       col.blocks.forEach((b) => {
         const was = bBefore.get(b.id);
         if (!was) {
-          if (rBefore.has(row.id)) out.push({ kind: 'added', node: 'block', id: b.id, blockType: b.type, row: n, summary: `${label(b.type)} added in row ${n}` });
+          if (rBefore.has(row.id)) out.push({ kind: DesignChangeKind.Added, node: ChangeTarget.Block, id: b.id, blockType: b.type, row: n, summary: ChangeText.blockAdded(label(b.type), n) });
           return;
         }
-        if (was.col !== col.id) out.push({ kind: 'moved', node: 'block', id: b.id, blockType: b.type, row: n, summary: `${label(b.type)} moved to row ${n}` });
+        if (was.col !== col.id) out.push({ kind: DesignChangeKind.Moved, node: ChangeTarget.Block, id: b.id, blockType: b.type, row: n, summary: ChangeText.blockMoved(label(b.type), n) });
         const pk = [...changedKeys(was.block.props as unknown as Record<string, unknown>, b.props as unknown as Record<string, unknown>), ...changedKeys(blockExtras(was.block), blockExtras(b))];
-        if (pk.length) out.push({ kind: 'changed', node: 'block', id: b.id, blockType: b.type, row: n, props: pk, summary: `${words(pk) === b.type ? label(b.type) : `${label(b.type)} ${words(pk)}`} changed in row ${n}` });
+        if (pk.length) out.push({ kind: DesignChangeKind.Changed, node: ChangeTarget.Block, id: b.id, blockType: b.type, row: n, props: pk, summary: ChangeText.blockChanged(words(pk) === b.type ? label(b.type) : `${label(b.type)} ${words(pk)}`, n) });
       })
     );
   });
 
   before.rows.forEach((row, ri) => {
     if (!rAfter.has(row.id)) {
-      removed.push({ kind: 'removed', node: 'row', id: row.id, row: ri + 1, summary: `Row ${ri + 1} removed` });
+      removed.push({ kind: DesignChangeKind.Removed, node: ChangeTarget.Row, id: row.id, row: ri + 1, summary: ChangeText.rowRemoved(ri + 1) });
       return;
     }
     row.columns.forEach((c) =>
       c.blocks.forEach((b) => {
-        if (!bAfter.has(b.id)) removed.push({ kind: 'removed', node: 'block', id: b.id, blockType: b.type, row: ri + 1, summary: `${label(b.type)} removed from row ${ri + 1}` });
+        if (!bAfter.has(b.id)) removed.push({ kind: DesignChangeKind.Removed, node: ChangeTarget.Block, id: b.id, blockType: b.type, row: ri + 1, summary: ChangeText.blockRemoved(label(b.type), ri + 1) });
       })
     );
   });
 
   const gk = changedKeys(before.groups as Record<string, unknown> | undefined, after.groups as Record<string, unknown> | undefined);
-  if (gk.length) out.push({ kind: 'changed', node: 'group', summary: gk.length === 1 ? 'A repeating group changed' : `${gk.length} repeating groups changed` });
+  if (gk.length) out.push({ kind: DesignChangeKind.Changed, node: ChangeTarget.Group, summary: ChangeText.groupsChanged(gk.length) });
 
   return [...out, ...removed];
 }

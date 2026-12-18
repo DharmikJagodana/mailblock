@@ -1,7 +1,7 @@
 /** Fills a new browser database with a few templates, shared parts and themes. */
+import type { EmailDesign } from '../../src/types';
 import { DEFAULT_STARTERS } from '../../src/editor';
 import { createDesign } from '../../src/schema/defaults';
-import type { EmailDesign } from '../../src/schema/types';
 import { seedDemoLibrary } from '../../playground/library';
 import { withVersions } from '../../playground/versions';
 import { stressDesign } from '../../test/fixtures/stress';

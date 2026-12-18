@@ -4,8 +4,9 @@
  * and AI function calling are generated from this list, so they all call the
  * same functions and agree on the same inputs.
  */
+import { Direction, Edge, enumValues } from "../types/enums";
+import type { BatchStep, BlockTypeName, EmailDesign, OpOutcome, Operation } from '../types';
 import { z } from 'zod';
-import type { EmailDesign } from '../schema/types';
 import {
   BLOCK_TYPES,
   BlockPropsSchemas,
@@ -15,8 +16,7 @@ import {
   DeviceSchema,
   RepeatSpecSchema,
   RowPropsSchema,
-  blockPropsJsonSchema,
-  BlockTypeName,
+  blockPropsJsonSchema
 } from '../schema/zod';
 import * as fn from './functions';
 import * as comp from './components';
@@ -29,7 +29,7 @@ import { VersionSpecSchema } from '../schema/zod';
 
 const id = (what: string) => z.string().min(1).describe(`Id of the ${what}`);
 export const PositionSchema = z
-  .union([z.number().int().min(0), z.enum(['start', 'end']), z.strictObject({ before: z.string() }), z.strictObject({ after: z.string() })])
+  .union([z.number().int().min(0), z.enum(enumValues(Edge)), z.strictObject({ before: z.string() }), z.strictObject({ after: z.string() })])
   .describe('Where to put it: an index (0 = first), "start", "end" (default), { before: id } or { after: id }');
 
 const vis = {
@@ -60,18 +60,6 @@ export const RowInputSchema = z
     ...vis,
   })
   .describe('A row: its columns and their blocks');
-
-export interface Operation<I = any> {
-  name: string;
-  description: string;
-  input: z.ZodType<I>;
-  /** True for reads that return data and leave the design alone. */
-  readOnly?: boolean;
-  /** Needs no design (e.g. creating one, describing a block type). */
-  noDesign?: boolean;
-  run: (design: EmailDesign, input: I) => unknown;
-}
-
 const op = <S extends z.ZodType>(o: { name: string; description: string; input: S; readOnly?: boolean; noDesign?: boolean; run: (d: EmailDesign, i: z.infer<S>) => unknown }): Operation => o as unknown as Operation;
 
 export const OPERATIONS: Operation[] = [
@@ -260,7 +248,7 @@ export const OPERATIONS: Operation[] = [
   op({
     name: 'add_language',
     description: 'Add a language version (e.g. "de", "ar-AE"). Layout and style stay shared; the new version starts with no translations, so it shows the main language until translated.',
-    input: z.strictObject({ language: z.string(), name: z.string().optional().describe('Display name, e.g. "Deutsch"'), direction: z.enum(['ltr', 'rtl']).optional().describe('Default: right to left for Arabic, Hebrew, Persian, Urdu...') }),
+    input: z.strictObject({ language: z.string(), name: z.string().optional().describe('Display name, e.g. "Deutsch"'), direction: z.enum(enumValues(Direction)).optional().describe('Default: right to left for Arabic, Hebrew, Persian, Urdu...') }),
     run: (d, i) => tr.addLanguage(d, i),
   }),
   op({ name: 'remove_language', description: 'Remove a language version and its translations.', input: z.strictObject({ language: z.string() }), run: (d, i) => tr.removeLanguage(d, i) }),
@@ -318,8 +306,6 @@ export const OPERATIONS: Operation[] = [
 
 export const OPERATIONS_BY_NAME: Record<string, Operation> = Object.fromEntries(OPERATIONS.map((o) => [o.name, o]));
 
-export type OpOutcome = { ok: true; result: unknown } | { ok: false; error: { code: string; message: string } };
-
 /** Run one operation by name with untrusted input. Never throws. */
 export function runOperation(name: string, design: EmailDesign | null, input: unknown): OpOutcome {
   const o = OPERATIONS_BY_NAME[name];
@@ -335,11 +321,6 @@ export function runOperation(name: string, design: EmailDesign | null, input: un
     if (e instanceof fn.MailblocksError) return { ok: false, error: { code: e.code, message: e.message } };
     return { ok: false, error: { code: 'internal', message: e instanceof Error ? e.message : String(e) } };
   }
-}
-
-export interface BatchStep {
-  op: string;
-  input?: unknown;
 }
 
 /**

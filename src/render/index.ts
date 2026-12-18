@@ -4,5 +4,7 @@ export * from './sanitize';
 export * from './text';
 export * from './timer';
 export { toTemplateData } from './template';
-export type { TemplateLanguage, TemplateDataOptions } from './template';
 export * from './request';
+export type { TemplateDataOptions, TemplateLanguage } from '../types';
+export type * from '../types/render';
+export * from '../types/enums';

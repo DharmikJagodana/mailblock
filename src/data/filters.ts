@@ -1,3 +1,6 @@
+import { FormatFilter, enumValues } from '../types/enums';
+import type { TagFilter } from '../types';
+
 /**
  * Formats inside merge tags, Liquid style:
  *
@@ -21,13 +24,7 @@
 export const MERGE_TAG = /\{\{\s*([\w.\-]+)\s*((?:\|[^{}|]*)*)\}\}/g;
 
 export const mergeTagRe = () => new RegExp(MERGE_TAG.source, 'g');
-
-export interface TagFilter {
-  name: string;
-  args: string[];
-}
-
-export const FILTER_NAMES = ['date', 'number', 'currency', 'percent', 'compact', 'unit', 'accounting', 'default', 'upper', 'lower', 'capitalize'] as const;
+export const FILTER_NAMES = enumValues(FormatFilter);
 
 /** Split on a separator that isn't inside "double" or 'single' quotes. */
 function splitOutsideQuotes(s: string, sep: string): string[] {

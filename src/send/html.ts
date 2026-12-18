@@ -1,15 +1,4 @@
-/** Internal HTML helpers shared by the send utilities. Not exported from the package. */
-
-export interface Token {
-  start: number;
-  end: number;
-  text: string;
-  /** Tag name as written; absent for comments and declarations. */
-  name?: string;
-  closing?: boolean;
-  attrs?: string;
-  comment?: boolean;
-}
+import type { Token } from '../types/internal';
 
 const TAG_NAME = /<(\/?)([a-zA-Z][\w:-]*)/y;
 

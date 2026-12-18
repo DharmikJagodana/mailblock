@@ -1,58 +1,49 @@
+import type { SidebarProps, SidebarEntry } from '../types/internal';
 import React, { useEffect, useRef, useState } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import { ROW_LAYOUTS } from '../schema/defaults';
-import type { BlockType } from '../schema/types';
 import { useEditor } from './context';
 import { Layers } from './Layers';
 import { ComponentLibrary } from './ComponentLibrary';
 import { BLOCK_META } from './meta';
-import { useConfig, useIcon, useT, type SidebarTab } from './config';
-
-export interface SidebarProps {
-  onAddBlock: (type: BlockType | `custom:${string}`) => void;
-  onAddRow: (cells: number[]) => void;
-  onAddSaved: (id: string) => void;
-  onAddGroup: () => void;
-  /** Bumped by the editor ("/" key) to focus the block search. */
-  searchTick?: number;
-}
+import { useConfig, useIcon, useT } from './config';
+import { BlockGroup, BlockType, EditorIcon, SidebarTab } from '../types/enums';
 
 export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup, searchTick = 0 }: SidebarProps) {
   const config = useConfig();
   const t = useT();
   const icon = useIcon();
-  const tabs: SidebarTab[] = (config.sidebar && config.sidebar.tabs) || ['blocks', 'rows', 'layers'];
-  const [tabState, setTab] = useState<SidebarTab>((config.sidebar && config.sidebar.defaultTab) || tabs[0] || 'blocks');
+  const tabs: SidebarTab[] = (config.sidebar && config.sidebar.tabs) || [SidebarTab.Blocks, SidebarTab.Rows, SidebarTab.Layers];
+  const [tabState, setTab] = useState<SidebarTab>((config.sidebar && config.sidebar.defaultTab) || tabs[0] || SidebarTab.Blocks);
   const tab = tabs.includes(tabState) ? tabState : tabs[0];
   const { savedRows, schema, customBlocks } = useEditor();
   const customs = Object.values(customBlocks);
   // Palette entries in config order (or the default order), with their group.
-  type Entry = { key: string; id: string; icon: React.ReactNode; label: string; group: 'content' | 'data'; add: () => void };
-  const builtIn = (t2: BlockType): Entry => ({ key: t2, id: `palette-block:${t2}`, icon: icon(t2), label: t(BLOCK_META[t2].label), group: BLOCK_META[t2].group, add: () => onAddBlock(t2) });
-  const custom = (c: (typeof customs)[number]): Entry => ({ key: `custom:${c.kind}`, id: `palette-block:custom:${c.kind}`, icon: c.icon ?? icon('custom'), label: t(c.label), group: c.group === 'data' ? 'data' : 'content', add: () => onAddBlock(`custom:${c.kind}`) });
-  const entries: Entry[] = config.blocks
+  const builtIn = (t2: BlockType): SidebarEntry => ({ key: t2, id: `palette-block:${t2}`, icon: icon(t2), label: t(BLOCK_META[t2].label), group: BLOCK_META[t2].group, add: () => onAddBlock(t2) });
+  const custom = (c: (typeof customs)[number]): SidebarEntry => ({ key: `custom:${c.kind}`, id: `palette-block:custom:${c.kind}`, icon: c.icon ?? icon(BlockType.Custom), label: t(c.label), group: c.group === BlockGroup.Data ? BlockGroup.Data : BlockGroup.Content, add: () => onAddBlock(`custom:${c.kind}`) });
+  const entries: SidebarEntry[] = config.blocks
     ? config.blocks.flatMap((k) => {
         if (k.startsWith('custom:')) {
           const c = customBlocks[k.slice(7)];
           return c ? [custom(c)] : [];
         }
-        return k in BLOCK_META && k !== 'custom' ? [builtIn(k as BlockType)] : [];
+        return k in BLOCK_META && k !== BlockType.Custom ? [builtIn(k as BlockType)] : [];
       })
-    : [...(Object.keys(BLOCK_META) as BlockType[]).filter((k) => k !== 'custom').map(builtIn), ...customs.map(custom)];
+    : [...(Object.keys(BLOCK_META) as BlockType[]).filter((k) => k !== BlockType.Custom).map(builtIn), ...customs.map(custom)];
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!searchTick) return;
-    if (tabs.includes('blocks')) setTab('blocks');
+    if (tabs.includes(SidebarTab.Blocks)) setTab(SidebarTab.Blocks);
     const id = setTimeout(() => searchRef.current?.focus(), 60);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchTick]);
   const q = query.trim().toLowerCase();
-  const matches = (e: Entry) => !q || e.label.toLowerCase().includes(q) || (BLOCK_ALIASES[e.key] ?? '').includes(q) || e.key.toLowerCase().includes(q);
+  const matches = (e: SidebarEntry) => !q || e.label.toLowerCase().includes(q) || (BLOCK_ALIASES[e.key] ?? '').includes(q) || e.key.toLowerCase().includes(q);
   const shown = entries.filter(matches);
-  const content = shown.filter((e) => e.group === 'content');
-  const data = shown.filter((e) => e.group === 'data');
+  const content = shown.filter((e) => e.group === BlockGroup.Content);
+  const data = shown.filter((e) => e.group === BlockGroup.Data);
   const TAB_LABEL: Record<SidebarTab, string> = { blocks: 'Blocks', rows: 'Rows', layers: 'Layers' };
   return (
     <aside className="mb-sidebar">
@@ -66,7 +57,7 @@ export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup, searchTi
           ))}
         </div>
       )}
-      {tab === 'layers' ? (
+      {tab === SidebarTab.Layers ? (
         <Layers />
       ) : tab === 'blocks' ? (
         <div className="mb-palette">
@@ -133,7 +124,7 @@ export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup, searchTi
           </div>
           <div className="mb-palette-title">{t('Containers')}</div>
           <div className="mb-layouts">
-            <PaletteItem id="palette-group" icon={icon('group')} label={t('Repeating group of rows')} onClick={onAddGroup} wide />
+            <PaletteItem id="palette-group" icon={icon(EditorIcon.Group)} label={t('Repeating group of rows')} onClick={onAddGroup} wide />
           </div>
           <p className="mb-hint">{t('Several rows that repeat together per item, e.g. three rows per product.')}</p>
           {savedRows.length > 0 && (
@@ -141,7 +132,7 @@ export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup, searchTi
               <div className="mb-palette-title">{t('Saved rows')}</div>
               <div className="mb-layouts">
                 {savedRows.map((s) => (
-                  <PaletteItem key={s.id} id={`palette-saved-row:${s.id}`} icon={icon('saveRow')} label={s.name} onClick={() => onAddSaved(s.id)} wide />
+                  <PaletteItem key={s.id} id={`palette-saved-row:${s.id}`} icon={icon(EditorIcon.SaveRow)} label={s.name} onClick={() => onAddSaved(s.id)} wide />
                 ))}
               </div>
             </>

@@ -3,20 +3,22 @@
  * Clicking it shows what's wrong with a one-click fix, or a button that jumps
  * to the setting that fixes it.
  */
+import type { NodeKind } from '../types/enums';
 import React from 'react';
 import { useEditor } from './context';
 import { useIcon, useT, useTx } from './config';
 import { applyIssueFix, ISSUE_FIELD_LABELS } from './QualityPanel';
 import { focusInspectorField } from './focus';
+import { IssueLevel } from '../types/enums';
 
-export function IssueMarker({ nodeId, kind }: { nodeId: string; kind: 'row' | 'block' }) {
+export function IssueMarker({ nodeId, kind }: { nodeId: string; kind: typeof NodeKind.Row | typeof NodeKind.Block }) {
   const t = useT();
   const tx = useTx();
   const icon = useIcon();
   const { issues, openIssue, setOpenIssue, update, select, linked, readOnly } = useEditor();
   const list = issues?.get(nodeId);
   if (!list?.length || linked || !setOpenIssue) return null;
-  const level = list.some((i) => i.level === 'error') ? 'error' : 'warning';
+  const level = list.some((i) => i.level === IssueLevel.Error) ? 'error' : 'warning';
   const open = openIssue === nodeId;
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   const focusField = (field: string) => {

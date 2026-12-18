@@ -1,4 +1,4 @@
-import type { ThemeTokens, TokenValue } from './types';
+import type { ThemeTokens, TokenResolver, TokenValue } from '../types';
 
 /** "{color.primary}" — single braces, so it never clashes with {{merge tags}}. */
 const REF = /(?<!\{)\{([a-zA-Z][\w-]*)\.([\w-]+)\}(?!\})/g;
@@ -21,15 +21,6 @@ export function hasTokenRef(v: unknown): boolean {
 
 /** "{color.primary}" for a group and name. */
 export const tokenRef = (group: string, name: string) => `{${group}.${name}}`;
-
-export interface TokenResolver {
-  /** Swap every token reference in a value (deep) for its value. */
-  value: <T>(v: T) => T;
-  /** One token, or undefined when the theme has none. */
-  get: (group: string, name: string) => TokenValue | undefined;
-  /** Token references that had no value. */
-  missing: Set<string>;
-}
 
 export function tokenResolver(tokens: ThemeTokens | Record<string, Record<string, TokenValue>>): TokenResolver {
   const missing = new Set<string>();

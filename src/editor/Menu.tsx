@@ -3,14 +3,8 @@
  * items, keyboard friendly (arrows, Home, End, Escape). Exported so host apps
  * can put their own controls in one compact button (toolbarExtra).
  */
+import type { ToolbarMenuItem } from '../types';
 import React, { useEffect, useId, useRef, useState } from 'react';
-
-export type ToolbarMenuItem =
-  | { kind?: 'action'; label: string; icon?: React.ReactNode; hint?: string; onSelect: () => void; disabled?: boolean; className?: string }
-  | { kind: 'check'; label: string; icon?: React.ReactNode; checked: boolean; onChange: (checked: boolean) => void; className?: string }
-  | { kind: 'radio'; label: string; hint?: string; checked: boolean; onSelect: () => void; className?: string }
-  | { kind: 'separator'; className?: string }
-  | { kind: 'heading'; label: string; className?: string };
 
 export function ToolbarMenu({
   icon,

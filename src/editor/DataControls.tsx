@@ -1,5 +1,6 @@
+import type { Condition, DataSource, FieldType, RepeatSpec, RepeaterColumn, SortSpec } from '../types';
+import type { PathOption } from '../types/internal';
 import React from 'react';
-import type { AggregateFn, Condition, ConditionOp, DataSource, FieldRenderer, RepeatSpec, RepeaterColumn, SortSpec } from '../schema/types';
 import { defaultRepeaterColumn } from '../schema/defaults';
 import { useEditor } from './context';
 import { useIcon, useT } from './config';
@@ -7,25 +8,25 @@ import { Field, NumberInput, Select, TextInput, Toggle } from './controls';
 import { CurrencyInput, TimeZoneInput } from './inputs';
 import { DateFormatInput } from './formats';
 import { autoRenderer } from '../data/format';
-import type { FieldType } from '../data/types';
-import { PathOption, sourceKey, sourceOptions, sourcePathOptions } from './dataOptions';
+import { sourceKey, sourceOptions, sourcePathOptions } from './dataOptions';
+import { AggregateFn, Align, ConditionMatch, ConditionOp, EditorIcon, FieldRenderer, NumberStyle, SortDirection } from '../types/enums';
 
 export const RENDERERS: { value: FieldRenderer; label: string }[] = [
-  { value: 'auto', label: 'Automatic' },
-  { value: 'text', label: 'Plain text' },
-  { value: 'number', label: 'Number' },
-  { value: 'date', label: 'Date' },
-  { value: 'dateRange', label: 'Date range' },
-  { value: 'pill', label: 'Coloured label' },
-  { value: 'chips', label: 'Chips' },
-  { value: 'link', label: 'Link' },
-  { value: 'person', label: 'People' },
-  { value: 'rating', label: 'Stars' },
-  { value: 'progress', label: 'Progress bar' },
-  { value: 'boolean', label: 'Yes / No' },
-  { value: 'image', label: 'Image' },
-  { value: 'address', label: 'Address' },
-  { value: 'color', label: 'Colour swatch' },
+  { value: FieldRenderer.Auto, label: 'Automatic' },
+  { value: FieldRenderer.Text, label: 'Plain text' },
+  { value: FieldRenderer.Number, label: 'Number' },
+  { value: FieldRenderer.Date, label: 'Date' },
+  { value: FieldRenderer.DateRange, label: 'Date range' },
+  { value: FieldRenderer.Pill, label: 'Coloured label' },
+  { value: FieldRenderer.Chips, label: 'Chips' },
+  { value: FieldRenderer.Link, label: 'Link' },
+  { value: FieldRenderer.Person, label: 'People' },
+  { value: FieldRenderer.Rating, label: 'Stars' },
+  { value: FieldRenderer.Progress, label: 'Progress bar' },
+  { value: FieldRenderer.Boolean, label: 'Yes / No' },
+  { value: FieldRenderer.Image, label: 'Image' },
+  { value: FieldRenderer.Address, label: 'Address' },
+  { value: FieldRenderer.Color, label: 'Colour swatch' },
 ];
 
 export function PathPicker({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: PathOption[] }) {
@@ -44,24 +45,24 @@ export function PathPicker({ value, onChange, options }: { value: string; onChan
 }
 
 const OPS: { value: ConditionOp; label: string; noValue?: boolean }[] = [
-  { value: 'eq', label: 'is' },
-  { value: 'neq', label: 'is not' },
-  { value: 'contains', label: 'contains' },
-  { value: 'notContains', label: 'does not contain' },
-  { value: 'empty', label: 'is empty', noValue: true },
-  { value: 'notEmpty', label: 'is not empty', noValue: true },
-  { value: 'gt', label: '>' },
-  { value: 'gte', label: '≥' },
-  { value: 'lt', label: '<' },
-  { value: 'lte', label: '≤' },
-  { value: 'isDone', label: 'is done', noValue: true },
-  { value: 'isNotDone', label: 'is not done', noValue: true },
+  { value: ConditionOp.Eq, label: 'is' },
+  { value: ConditionOp.Neq, label: 'is not' },
+  { value: ConditionOp.Contains, label: 'contains' },
+  { value: ConditionOp.NotContains, label: 'does not contain' },
+  { value: ConditionOp.Empty, label: 'is empty', noValue: true },
+  { value: ConditionOp.NotEmpty, label: 'is not empty', noValue: true },
+  { value: ConditionOp.Gt, label: '>' },
+  { value: ConditionOp.Gte, label: '≥' },
+  { value: ConditionOp.Lt, label: '<' },
+  { value: ConditionOp.Lte, label: '≤' },
+  { value: ConditionOp.IsDone, label: 'is done', noValue: true },
+  { value: ConditionOp.IsNotDone, label: 'is not done', noValue: true },
 ];
 
 export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always show' }: { value: Condition | null | undefined; onChange: (c: Condition | null) => void; options: PathOption[]; emptyLabel?: string }) {
   const icon = useIcon();
   const t = useT();
-  const cond = value ?? { match: 'all' as const, rules: [] };
+  const cond = value ?? { match: ConditionMatch.All, rules: [] };
   const set = (c: Condition) => onChange(c.rules.length ? c : null);
   return (
     <div className="mb-condition">
@@ -71,8 +72,8 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
           value={cond.match}
           onChange={(match) => set({ ...cond, match })}
           options={[
-            { value: 'all', label: 'All rules match' },
-            { value: 'any', label: 'Any rule matches' },
+            { value: ConditionMatch.All, label: 'All rules match' },
+            { value: ConditionMatch.Any, label: 'Any rule matches' },
           ]}
         />
       )}
@@ -85,12 +86,12 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
             <Select value={r.op} onChange={(o) => patch({ op: o })} options={OPS} />
             {!op?.noValue && <TextInput value={String(r.value ?? '')} onChange={(v) => patch({ value: v })} placeholder="value" />}
             <button type="button" className="mb-icon-btn" title={t('Remove rule')} aria-label={t('Remove rule')} onClick={() => set({ ...cond, rules: cond.rules.filter((_, j) => j !== i) })}>
-              {icon('close')}
+              {icon(EditorIcon.Close)}
             </button>
           </div>
         );
       })}
-      <button type="button" className="mb-btn" onClick={() => set({ ...cond, rules: [...cond.rules, { path: options[0]?.value ?? 'name', op: 'notEmpty', value: '' }] })}>
+      <button type="button" className="mb-btn" onClick={() => set({ ...cond, rules: [...cond.rules, { path: options[0]?.value ?? 'name', op: ConditionOp.NotEmpty, value: '' }] })}>
         + {t('Add rule')}
       </button>
     </div>
@@ -104,7 +105,7 @@ export function RepeatEditor({ value, onChange }: { value: RepeatSpec; onChange:
   const sources = sourceOptions(schema, t);
   const current = sourceKey(value.source);
   const options = sourcePathOptions(schema, value.source);
-  const sort: SortSpec = value.sort ?? { path: '', dir: 'asc' };
+  const sort: SortSpec = value.sort ?? { path: '', dir: SortDirection.Asc };
   return (
     <>
       <Field label="Repeat for each">
@@ -124,7 +125,7 @@ export function RepeatEditor({ value, onChange }: { value: RepeatSpec; onChange:
         <div className="mb-inline">
           <Select value={sort.path} onChange={(path) => onChange({ sort: path ? { ...sort, path } : null })} options={[{ value: '', label: 'Source order' }, ...options]} />
           {sort.path && (
-            <Select value={sort.dir} onChange={(dir) => onChange({ sort: { ...sort, dir } })} options={[{ value: 'asc', label: 'Ascending' }, { value: 'desc', label: 'Descending' }]} />
+            <Select value={sort.dir} onChange={(dir) => onChange({ sort: { ...sort, dir } })} options={[{ value: SortDirection.Asc, label: 'Ascending' }, { value: SortDirection.Desc, label: 'Descending' }]} />
           )}
         </div>
       </Field>
@@ -140,11 +141,11 @@ export function RepeatEditor({ value, onChange }: { value: RepeatSpec; onChange:
 
 const AGGS: { value: AggregateFn | ''; label: string }[] = [
   { value: '', label: 'No total' },
-  { value: 'sum', label: 'Sum' },
-  { value: 'avg', label: 'Average' },
-  { value: 'min', label: 'Min' },
-  { value: 'max', label: 'Max' },
-  { value: 'count', label: 'Count' },
+  { value: AggregateFn.Sum, label: 'Sum' },
+  { value: AggregateFn.Avg, label: 'Average' },
+  { value: AggregateFn.Min, label: 'Min' },
+  { value: AggregateFn.Max, label: 'Max' },
+  { value: AggregateFn.Count, label: 'Count' },
 ];
 
 export function RepeaterColumnsEditor({ columns, onChange, options }: { columns: RepeaterColumn[]; onChange: (c: RepeaterColumn[]) => void; options: PathOption[] }) {
@@ -165,9 +166,9 @@ export function RepeaterColumnsEditor({ columns, onChange, options }: { columns:
           <summary>
             <span>{c.header || c.path}</span>
             <span className="mb-col-actions">
-              <button type="button" className="mb-icon-btn" title={t('Move up')} aria-label={t('Move up')} onClick={(e) => (e.preventDefault(), move(i, -1))}>{icon('moveUp')}</button>
-              <button type="button" className="mb-icon-btn" title={t('Move down')} aria-label={t('Move down')} onClick={(e) => (e.preventDefault(), move(i, 1))}>{icon('moveDown')}</button>
-              <button type="button" className="mb-icon-btn" title={t('Remove column')} aria-label={t('Remove column')} onClick={(e) => (e.preventDefault(), onChange(columns.filter((_, j) => j !== i)))}>{icon('close')}</button>
+              <button type="button" className="mb-icon-btn" title={t('Move up')} aria-label={t('Move up')} onClick={(e) => (e.preventDefault(), move(i, -1))}>{icon(EditorIcon.MoveUp)}</button>
+              <button type="button" className="mb-icon-btn" title={t('Move down')} aria-label={t('Move down')} onClick={(e) => (e.preventDefault(), move(i, 1))}>{icon(EditorIcon.MoveDown)}</button>
+              <button type="button" className="mb-icon-btn" title={t('Remove column')} aria-label={t('Remove column')} onClick={(e) => (e.preventDefault(), onChange(columns.filter((_, j) => j !== i)))}>{icon(EditorIcon.Close)}</button>
             </span>
           </summary>
           <Field label="Header">
@@ -189,7 +190,7 @@ export function RepeaterColumnsEditor({ columns, onChange, options }: { columns:
           <FormatFields renderer={c.renderer} type={options.find((o) => o.value === c.path)?.type} format={c.format} onChange={(format) => patch(i, { format })} />
           <div className="mb-inline">
             <Field label="Align">
-              <Select value={c.align} onChange={(align) => patch(i, { align })} options={[{ value: 'left', label: 'Left' }, { value: 'center', label: 'Center' }, { value: 'right', label: 'Right' }]} />
+              <Select value={c.align} onChange={(align) => patch(i, { align })} options={[{ value: Align.Left, label: 'Left' }, { value: Align.Center, label: 'Center' }, { value: Align.Right, label: 'Right' }]} />
             </Field>
             <Field label="Width %">
               <NumberInput value={c.width} min={0} max={100} onChange={(width) => patch(i, { width })} />
@@ -211,21 +212,21 @@ export function RepeaterColumnsEditor({ columns, onChange, options }: { columns:
 export function FormatFields({ renderer: given, type, format, onChange }: { renderer: FieldRenderer; type?: string; format: RepeaterColumn['format']; onChange: (f: RepeaterColumn['format']) => void }) {
   const t = useT();
   const set = (p: Partial<RepeaterColumn['format']>) => onChange({ ...format, ...p });
-  const renderer = given === 'auto' && type ? autoRenderer(type as FieldType) : given;
-  if (renderer === 'number' || renderer === 'auto') {
-    const style = format.numberStyle ?? (format.currency ? 'currency' : 'number');
+  const renderer = given === FieldRenderer.Auto && type ? autoRenderer(type as FieldType) : given;
+  if (renderer === FieldRenderer.Number || renderer === FieldRenderer.Auto) {
+    const style = format.numberStyle ?? (format.currency ? NumberStyle.Currency : NumberStyle.Number);
     return (
       <>
         <Field label="Number format">
           <Select
             value={style}
-            onChange={(numberStyle) => set({ numberStyle: numberStyle === 'number' ? undefined : numberStyle, ...(numberStyle === 'currency' || numberStyle === 'accounting' ? {} : { currency: undefined }) })}
+            onChange={(numberStyle) => set({ numberStyle: numberStyle === NumberStyle.Number ? undefined : numberStyle, ...(numberStyle === NumberStyle.Currency || numberStyle === 'accounting' ? {} : { currency: undefined }) })}
             options={[
-              { value: 'number', label: 'Number' },
-              { value: 'currency', label: 'Currency' },
-              { value: 'percent', label: 'Percent (25 → 25%)' },
-              { value: 'compact', label: 'Compact (12K)' },
-              { value: 'accounting', label: 'Accounting ((50.00))' },
+              { value: NumberStyle.Number, label: 'Number' },
+              { value: NumberStyle.Currency, label: 'Currency' },
+              { value: NumberStyle.Percent, label: 'Percent (25 → 25%)' },
+              { value: NumberStyle.Compact, label: 'Compact (12K)' },
+              { value: NumberStyle.Accounting, label: 'Accounting ((50.00))' },
             ]}
           />
         </Field>
@@ -237,7 +238,7 @@ export function FormatFields({ renderer: given, type, format, onChange }: { rend
               options={[{ value: '', label: 'Automatic' }, ...['0', '1', '2', '3', '4'].map((d) => ({ value: d, label: d }))]}
             />
           </Field>
-          {(style === 'currency' || style === 'accounting') && (
+          {(style === NumberStyle.Currency || style === 'accounting') && (
             <Field label="Currency">
               <CurrencyInput value={format.currency ?? ''} onChange={(currency) => set({ currency: currency || undefined })} placeholder={t('Email default')} />
             </Field>
@@ -246,7 +247,7 @@ export function FormatFields({ renderer: given, type, format, onChange }: { rend
       </>
     );
   }
-  if (renderer === 'date' || renderer === 'dateRange')
+  if (renderer === FieldRenderer.Date || renderer === FieldRenderer.DateRange)
     return (
       <>
         <Field label="Date format">
@@ -259,13 +260,13 @@ export function FormatFields({ renderer: given, type, format, onChange }: { rend
         )}
       </>
     );
-  if (renderer === 'link')
+  if (renderer === FieldRenderer.Link)
     return (
       <Field label="Link text">
         <TextInput value={format.linkText ?? ''} onChange={(linkText) => set({ linkText })} placeholder="Use the value" />
       </Field>
     );
-  if (renderer === 'boolean')
+  if (renderer === FieldRenderer.Boolean)
     return (
       <div className="mb-inline">
         <Field label="Yes text">
@@ -276,7 +277,7 @@ export function FormatFields({ renderer: given, type, format, onChange }: { rend
         </Field>
       </div>
     );
-  if (renderer === 'chips' || renderer === 'person')
+  if (renderer === FieldRenderer.Chips || renderer === FieldRenderer.Person)
     return (
       <Field label="Show at most" hint="0 shows all">
         <NumberInput value={format.maxItems ?? 0} min={0} onChange={(maxItems) => set({ maxItems })} />
