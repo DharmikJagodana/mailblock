@@ -103,6 +103,14 @@ export function Inspector() {
   );
 }
 
+/** The path inside a value that is one merge tag ("{{ item.close_date }}" → "item.close_date"), or "". Scans, no regex, so long input stays fast. */
+function tagPath(value: string | undefined): string {
+  const v = (value ?? '').trim();
+  if (!v.startsWith('{{') || !v.endsWith('}}')) return '';
+  const inner = v.slice(2, -2).trim();
+  return inner && !inner.includes('{') && !inner.includes('}') ? inner : '';
+}
+
 function LockSection({ kind, id }: { kind: typeof NodeKind.Row | typeof NodeKind.Block; id: string }) {
   const { design, update, canLock } = useEditor();
   const t = useT();
@@ -752,7 +760,7 @@ function BlockFields({ block, set, options }: { block: Block; set: (patch: Recor
             </Field>
             <Field label="Or use a date field">
               <Select
-                value={(/^\{\{\s*([^}]+?)\s*\}\}$/.exec(p.endAt)?.[1] ?? '').replace(/^item\./, '')}
+                value={tagPath(p.endAt).replace(/^item\./, '')}
                 onChange={(v) => v && set({ endAt: `{{${v.includes('.') ? v : `item.${v}`}}}` })}
                 options={[{ value: '', label: 'Choose a field…' }, ...options.filter((o) => !o.type || /date|time/.test(o.type)).map((o) => ({ value: o.value, label: o.label, raw: true }))]}
               />
