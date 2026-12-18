@@ -3,7 +3,14 @@ import { KnownFieldType } from "../types/enums";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATETIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** One @, no spaces, and a dot inside the domain. Checked without a regex so long inputs stay linear. */
+const looksLikeEmail = (v: string): boolean => {
+  if (v.length > 320 || /\s/.test(v)) return false;
+  const at = v.indexOf('@');
+  if (at < 1 || at !== v.lastIndexOf('@')) return false;
+  const dot = v.lastIndexOf('.');
+  return dot > at + 1 && dot < v.length - 1;
+};
 const URL_RE = /^https?:\/\/\S+$/i;
 const RESERVED = new Set(['id', 'name', 'url', 'children', 'related', 'updates', 'group', 'createdAt', 'updatedAt']);
 
@@ -18,7 +25,7 @@ function guessType(v: unknown): FieldType {
   if (typeof v === 'string') {
     if (DATE.test(v)) return KnownFieldType.Date;
     if (DATETIME.test(v)) return KnownFieldType.Datetime;
-    if (EMAIL.test(v)) return KnownFieldType.Email;
+    if (looksLikeEmail(v)) return KnownFieldType.Email;
     if (URL_RE.test(v)) return KnownFieldType.Link;
     return v.includes('\n') ? KnownFieldType.LongText : KnownFieldType.Text;
   }
