@@ -1,16 +1,16 @@
 /**
  * Version history: the saved versions of the email, what changed since each,
  * a side-by-side compare, and restore. The editor never stores versions: the
- * host passes a VersionSource (or templateVersions(store, id) over its
- * TemplateStore). Restoring is an ordinary, undoable edit; saving it as a new
- * version is up to the host, as with any other edit.
+ * host passes a VersionSource over its own data. Restoring is an ordinary,
+ * undoable edit; saving it as a new version is up to the host, as with any
+ * other edit.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import type { RenderOptions, RenderResult } from '../render/render';
 import { diffDesigns, type DesignChange } from '../schema/diff';
 import { normalizeDesign } from '../schema/normalize';
 import type { EmailDesign } from '../schema/types';
-import type { TemplateStore, VersionInfo } from '../library/types';
+import type { VersionInfo } from '../library/types';
 import { versionLabel } from '../library/versions';
 import { EditorContext } from './context';
 import type { Selection } from './context';
@@ -24,14 +24,6 @@ export interface VersionSource {
   list(): Promise<VersionInfo[]>;
   /** The design saved as that version. */
   get(version: number): Promise<EmailDesign | null>;
-}
-
-/** A VersionSource over a template in your TemplateStore. */
-export function templateVersions(store: TemplateStore, templateId: string): VersionSource {
-  return {
-    list: () => store.listTemplateVersions(templateId),
-    get: async (v) => (await store.getTemplateVersion(templateId, v))?.design ?? null,
-  };
 }
 
 const when = (iso: string) => {

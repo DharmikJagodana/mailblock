@@ -560,6 +560,7 @@ const ar: Record<string, string> = {
   "Saved by your app. Type {{ or use the merge tag button to add one.": "يحفظه تطبيقك. اكتب {{ أو استخدم زر وسوم الدمج لإضافة وسم.",
   "Saved rows": "الصفوف المحفوظة",
   "Saved versions": "الإصدارات المحفوظة",
+  "Saved {name} v{v}.": "تم حفظ {name} v{v}.",
   "Saving…": "جارٍ الحفظ…",
   "Screen readers guess the language and may read it wrongly. Set lang when rendering.": "تخمّن قارئات الشاشة اللغة وقد تقرأ بشكل خاطئ. عيّن lang عند العرض.",
   "Screen readers read the file name, and blocked images leave an empty box. Add alt text, or alt=\"\" for decoration.": "تقرأ قارئات الشاشة اسم الملف، والصور المحظورة تترك مربعًا فارغًا. أضف نصًا بديلًا، أو alt=\"\" للزخرفة.",

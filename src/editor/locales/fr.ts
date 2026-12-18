@@ -560,6 +560,7 @@ const fr: Record<string, string> = {
   "Saved by your app. Type {{ or use the merge tag button to add one.": "Enregistré par votre appli. Tapez {{ ou utilisez le bouton des balises de fusion pour en ajouter une.",
   "Saved rows": "Lignes enregistrées",
   "Saved versions": "Versions enregistrées",
+  "Saved {name} v{v}.": "{name} v{v} enregistré.",
   "Saving…": "Enregistrement…",
   "Screen readers guess the language and may read it wrongly. Set lang when rendering.": "Les lecteurs d’écran devinent la langue et risquent de mal lire. Définissez lang lors du rendu.",
   "Screen readers read the file name, and blocked images leave an empty box. Add alt text, or alt=\"\" for decoration.": "Les lecteurs d’écran lisent le nom du fichier, et les images bloquées laissent une case vide. Ajoutez un texte alternatif, ou alt=\"\" pour la décoration.",

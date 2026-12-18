@@ -595,6 +595,7 @@ export const EDITOR_MESSAGES: readonly string[] = [
   "Saved by your app. Type {{ or use the merge tag button to add one.",
   "Saved rows",
   "Saved versions",
+  "Saved {name} v{v}.",
   "Saving…",
   "Screen readers guess the language and may read it wrongly. Set lang when rendering.",
   "Screen readers read the file name, and blocked images leave an empty box. Add alt text, or alt=\"\" for decoration.",

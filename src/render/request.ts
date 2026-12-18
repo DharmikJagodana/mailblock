@@ -1,7 +1,7 @@
 /**
  * JSON in, HTML out: one request shape for every caller (REST endpoint, queue
- * worker, MCP tool, CLI). The request names a design or a stored template,
- * plain JSON data, optional content changes and theme, and gets back the
+ * worker, MCP tool, CLI). The request carries the design itself, plain JSON
+ * data, optional content changes and theme, and gets back the
  * finished HTML, plain text, subject and a report of versions and client
  * support.
  */
@@ -13,11 +13,10 @@ import { validateData, type DataIssue } from '../data/contract';
 import { checkClientSupport, CompatReport } from '../compat';
 import { fromPlainData, isRenderData, PlainData } from '../data/plain';
 import type { DataSchema, RenderData } from '../data/types';
-import { getTemplateAt } from '../library/manage';
-import type { ComponentSource, TemplateStore, ThemeSource } from '../library/types';
+import type { ComponentSource, ThemeSource } from '../library/types';
 import { normalizeDesign } from '../schema/normalize';
 import type { EmailDesign } from '../schema/types';
-import { ThemeRefSchema, VersionSpecSchema } from '../schema/zod';
+import { ThemeRefSchema } from '../schema/zod';
 import { ThemeContentSchema } from '../theme/zod';
 import type { ThemeContent } from '../theme/types';
 import type { MjmlCompiler, RenderResult } from './render';
@@ -42,8 +41,7 @@ export const RecipientSchema = z.strictObject({
 
 export const RenderRequestSchema = z
   .strictObject({
-    design: z.unknown().optional().describe('A design JSON. Give this or template.'),
-    template: z.strictObject({ id: z.string().min(1), version: VersionSpecSchema.optional() }).optional().describe('A stored template at "latest", a number, "v3" or a tag'),
+    design: z.unknown().describe('The design JSON to render'),
     data: z
       .record(z.string(), z.unknown())
       .optional()
@@ -74,7 +72,6 @@ export const RenderRequestSchema = z
 export type RenderRequest = z.infer<typeof RenderRequestSchema>;
 
 export interface RenderEnv {
-  templates?: TemplateStore;
   components?: ComponentSource;
   themes?: ThemeSource;
   customBlocks?: Record<string, CustomBlockRenderer>;
@@ -93,9 +90,8 @@ export interface RenderResponse {
   text?: string;
   mjml?: string;
   sizeKb: number;
-  /** What went in: template version, component versions, theme versions. */
+  /** What went in: component versions, theme versions. */
   versions: {
-    template?: { id: string; version: number };
     components: RenderResult['components'];
     theme: RenderResult['theme'];
   };
@@ -111,15 +107,8 @@ export interface RenderResponse {
 /** Render a request with the given MJML compiler. Throws MailblocksError / ZodError on a bad request. */
 export async function renderRequestWith(compile: MjmlCompiler, input: unknown, env: RenderEnv = {}): Promise<RenderResponse> {
   const req = RenderRequestSchema.parse(input);
-  let design: EmailDesign;
-  let template: RenderResponse['versions']['template'];
-  if (req.design) design = normalizeDesign(req.design).design;
-  else if (req.template) {
-    if (!env.templates) throw new Error('A template was requested but no template store is configured.');
-    const tv = await getTemplateAt(env.templates, req.template.id, req.template.version ?? 'latest');
-    design = normalizeDesign(tv.design).design;
-    template = { id: tv.templateId, version: tv.version };
-  } else throw new Error('Give a design or a template.');
+  if (req.design == null) throw new MailblocksError('invalid_input', 'Give a design.');
+  let design: EmailDesign = normalizeDesign(req.design).design;
 
   let data: RenderData | null = null;
   if (req.data) data = isRenderData(req.data) ? (req.data as unknown as RenderData) : fromPlainData(req.data as unknown as PlainData, { schema: (req.dataSchema as DataSchema) ?? null, childrenKey: req.childrenKey });
@@ -166,7 +155,7 @@ export async function renderRequestWith(compile: MjmlCompiler, input: unknown, e
     sizeKb: result.sizeKb,
     language: result.language,
     ...(result.locale ? { locale: result.locale } : {}),
-    versions: { ...(template ? { template } : {}), components: result.components, theme: result.theme },
+    versions: { components: result.components, theme: result.theme },
     ...(out.compatibility === false ? {} : { compatibility: checkClientSupport(result.html, design) }),
     contentWarnings,
     ...(dataIssues ? { dataIssues } : {}),

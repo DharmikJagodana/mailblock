@@ -12,7 +12,7 @@ export type { FieldOptions } from './fields';
 export { EDITOR_MESSAGES } from './messages';
 export { DEFAULT_STARTERS } from './Starter';
 export type { StarterTemplate } from './Starter';
-export { HistoryPanel, ChangeList, templateVersions } from './VersionHistory';
+export { HistoryPanel, ChangeList } from './VersionHistory';
 export type { VersionSource } from './VersionHistory';
 export { editorShortcuts, ShortcutsDialog } from './Shortcuts';
 export type { ShortcutGroup } from './Shortcuts';

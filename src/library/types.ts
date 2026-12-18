@@ -51,62 +51,36 @@ export interface ComponentVersion extends ComponentContent {
   createdBy?: string;
 }
 
-export interface TemplateInfo {
-  id: string;
-  name: string;
-  description?: string;
-  latestVersion: number;
-  tags: Tags;
-  updatedAt?: string;
-}
-
-export interface TemplateVersion {
-  templateId: string;
-  version: number;
-  design: EmailDesign;
-  createdAt: string;
-  note?: string;
-  createdBy?: string;
-}
-
-export interface SaveInfo {
-  /** Set or change the display name (required the first time). */
-  name?: string;
-  description?: string;
-  note?: string;
-  createdBy?: string;
-}
-
 /**
- * Where components live. Your app implements this over its own database or
- * API; mailblocks never stores anything itself. Versions are immutable: a
- * change is a new version.
+ * Read access to your components. Your app implements this over its own
+ * database or API; mailblock never stores or saves anything. Versions are
+ * immutable: a change is a new version, which your app creates.
  */
-export interface ComponentStore {
+export interface ComponentCatalog {
   listComponents(): Promise<ComponentInfo[]>;
   getComponent(id: string): Promise<ComponentInfo | null>;
   listComponentVersions(id: string): Promise<VersionInfo[]>;
   getComponentVersion(id: string, version: number): Promise<ComponentVersion | null>;
-  /** Store a new version (latestVersion + 1), creating the component on first save. */
-  createComponentVersion(id: string, content: ComponentContent, info: SaveInfo): Promise<ComponentVersion>;
-  /** Point a tag at a version, or remove it with null. */
-  setComponentTag(id: string, tag: string, version: number | null): Promise<void>;
 }
 
-/** Where templates live. Same rules as ComponentStore. */
-export interface TemplateStore {
-  listTemplates(): Promise<TemplateInfo[]>;
-  getTemplate(id: string): Promise<TemplateInfo | null>;
-  listTemplateVersions(id: string): Promise<VersionInfo[]>;
-  getTemplateVersion(id: string, version: number): Promise<TemplateVersion | null>;
-  createTemplateVersion(id: string, design: EmailDesign, info: SaveInfo): Promise<TemplateVersion>;
-  setTemplateTag(id: string, tag: string, version: number | null): Promise<void>;
+/**
+ * What the editor hands your app when someone saves rows as a central
+ * component. Your app stores it and says which component and version it became.
+ */
+export interface SaveComponentRequest {
+  /** The component to add a version to; absent for a new component. */
+  componentId?: string;
+  /** Name for a new component. */
+  name?: string;
+  /** What changed, for the version list. */
+  note?: string;
+  content: ComponentContent;
 }
 
-/** The part of a ComponentStore that rendering needs. */
-export type ComponentSource = Pick<ComponentStore, 'getComponent' | 'getComponentVersion'>;
+/** The part of a ComponentCatalog that rendering needs. */
+export type ComponentSource = Pick<ComponentCatalog, 'getComponent' | 'getComponentVersion'>;
 
-/** A theme's stored versions. Same shape as components and templates. */
+/** A theme's versions. Same shape as components. */
 export interface ThemeInfo {
   id: string;
   name: string;
@@ -125,15 +99,13 @@ export interface ThemeVersion {
   createdBy?: string;
 }
 
-/** Where themes live. Same rules as ComponentStore: your database, immutable versions, tags. */
-export interface ThemeStore {
+/** Read access to your themes. Same rules as ComponentCatalog. */
+export interface ThemeCatalog {
   listThemes(): Promise<ThemeInfo[]>;
   getTheme(id: string): Promise<ThemeInfo | null>;
   listThemeVersions(id: string): Promise<VersionInfo[]>;
   getThemeVersion(id: string, version: number): Promise<ThemeVersion | null>;
-  createThemeVersion(id: string, theme: ThemeContent, info: SaveInfo): Promise<ThemeVersion>;
-  setThemeTag(id: string, tag: string, version: number | null): Promise<void>;
 }
 
-/** The part of a ThemeStore that rendering needs. */
-export type ThemeSource = Pick<ThemeStore, 'getTheme' | 'getThemeVersion'>;
+/** The part of a ThemeCatalog that rendering needs. */
+export type ThemeSource = Pick<ThemeCatalog, 'getTheme' | 'getThemeVersion'>;

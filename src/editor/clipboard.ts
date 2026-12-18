@@ -1,10 +1,9 @@
-/** Copy and paste of rows and blocks, kept in localStorage so it works across templates and tabs. */
+/** Copy and paste of rows and blocks, kept in memory for this page only. Nothing is written to browser storage. */
 import { cloneWithNewIds } from '../schema/defaults';
 import { findBlock, findColumn, findRow, insertBlock, insertRow } from '../schema/ops';
 import type { Block, EmailDesign, Row } from '../schema/types';
 import type { Selection } from './context';
 
-const KEY = 'mailblocks-clipboard';
 let memory: { kind: 'row'; row: Row } | { kind: 'block'; block: Block } | null = null;
 
 export function copySelection(design: EmailDesign, sel: Selection): boolean {
@@ -17,27 +16,12 @@ export function copySelection(design: EmailDesign, sel: Selection): boolean {
     if (!r) return false;
     memory = { kind: 'row', row: { ...r.row, group: null } };
   } else return false;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(memory));
-  } catch {
-    /* storage may be unavailable */
-  }
   return true;
-}
-
-function read(): typeof memory {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {
-    /* ignore */
-  }
-  return memory;
 }
 
 /** Paste after the selection. Returns the new design and what to select, or null if there is nothing to paste. */
 export function pasteClipboard(design: EmailDesign, sel: Selection): { design: EmailDesign; selection: Selection } | null {
-  const clip = read();
+  const clip = memory;
   if (!clip) return null;
   const rowIndexAfter = () => {
     if (sel.kind === 'row') return (findRow(design, sel.id)?.index ?? design.rows.length - 1) + 1;

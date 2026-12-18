@@ -1,7 +1,7 @@
 /**
  * Theme functions on a design. Pure: (design, input) => { design }. They
  * only change which theme, variant or surface a node points at; the theme
- * itself lives in your ThemeStore.
+ * itself lives in your ThemeCatalog.
  */
 import { defaultBody, defaultColumnProps, defaultProps, defaultRowProps } from '../schema/defaults';
 import type { Block, BlockType, EmailDesign, Row, ThemeRef, VersionSpec } from '../schema/types';

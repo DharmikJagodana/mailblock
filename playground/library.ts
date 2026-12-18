@@ -1,6 +1,5 @@
 import * as api from '../src/api';
-import { createMemoryLibrary, publishTheme, saveRowsAsComponent, tagComponentVersion, tagThemeVersion } from '../src/library';
-import type { ComponentStore, TemplateStore, ThemeStore } from '../src/library';
+import { createMemoryLibrary, type ComponentStore, type TemplateStore, type ThemeStore } from '../examples/hostStore';
 import type { EmailDesign } from '../src/schema/types';
 import { demoDesign } from './demo';
 
@@ -23,18 +22,19 @@ export async function seedDemoLibrary(store: ComponentStore & TemplateStore & Th
   const footerTextId = footer.columns[0].blocks[1].id;
 
   const headerSlots = [{ id: 'title', label: 'Header title', blockId: headingId, prop: 'html' }];
-  await saveRowsAsComponent(store, design, { rowIds: [header.id], componentId: 'brand-header', name: 'Brand header', slots: headerSlots, note: 'Navy' });
+  const rowsOf = (d: EmailDesign, rowId: string, slots: typeof headerSlots) => api.componentFromRows(d, { rowIds: [rowId], slots });
+  await store.createComponentVersion('brand-header', rowsOf(design, header.id, headerSlots), { name: 'Brand header', note: 'Navy' });
   const purple = api.updateRow(design, { rowId: header.id, props: { contentBackgroundColor: '#5b21b6' } }).design;
-  await saveRowsAsComponent(store, purple, { rowIds: [header.id], componentId: 'brand-header', slots: headerSlots, note: 'Purple rebrand' });
-  await tagComponentVersion(store, 'brand-header', 'stable', 1);
+  await store.createComponentVersion('brand-header', rowsOf(purple, header.id, headerSlots), { note: 'Purple rebrand' });
+  await store.setComponentTag('brand-header', 'stable', 1);
 
   const footerSlots = [{ id: 'line', label: 'Footer line', blockId: footerTextId, prop: 'html' }];
-  await saveRowsAsComponent(store, design, { rowIds: [footer.id], componentId: 'brand-footer', name: 'Brand footer', slots: footerSlots, note: 'First version' });
+  await store.createComponentVersion('brand-footer', rowsOf(design, footer.id, footerSlots), { name: 'Brand footer', note: 'First version' });
   const withLegal = api.updateBlock(design, { blockId: footerTextId, props: { html: '<p>{{company.name}} · {{company.website}}<br>You get this email because you are a customer. <a href="{{unsubscribe_url}}">Unsubscribe</a></p>' } }).design;
-  await saveRowsAsComponent(store, withLegal, { rowIds: [footer.id], componentId: 'brand-footer', slots: footerSlots, note: 'Adds unsubscribe line' });
+  await store.createComponentVersion('brand-footer', rowsOf(withLegal, footer.id, footerSlots), { note: 'Adds unsubscribe line' });
 
   // Themes: an agency base (fonts, spacing) and a client theme on top of it.
-  await publishTheme(store, 'agency-base', {
+  await store.createThemeVersion('agency-base', {
     name: 'Agency base',
     tokens: { font: { heading: "Georgia, 'Times New Roman', serif" }, radius: { md: 8 }, layout: { gutter: 28 } },
     elements: { row: { default: { padding: '{space.sm} {layout.gutter}' } } },
@@ -45,9 +45,9 @@ export async function seedDemoLibrary(store: ComponentStore & TemplateStore & Th
     tokens: { color: { primary, link: '{color.primary}', accent, inverse: '#111827', surfaceMuted: '#f5f3ff' } },
     dark: { color: { background: '#0f1420', surface: '#1a2133', surfaceMuted: '#232b40', text: '#e6e9f0', heading: '#ffffff', link: '#c4b5fd' } },
   });
-  await publishTheme(store, 'acme', acme('#5b21b6', '#f59e0b'), { name: 'Acme', note: 'Purple' });
-  await publishTheme(store, 'acme', acme('#0f766e', '#f97316'), { note: 'Teal refresh' });
-  await tagThemeVersion(store, 'acme', 'stable', 1);
+  await store.createThemeVersion('acme', acme('#5b21b6', '#f59e0b'), { name: 'Acme', note: 'Purple' });
+  await store.createThemeVersion('acme', acme('#0f766e', '#f97316'), { note: 'Teal refresh' });
+  await store.setThemeTag('acme', 'stable', 1);
   design = api.setTheme(design, { themeId: 'acme', version: 'stable' }).design;
 
   design = api.linkRows(design, { rowIds: [header.id], componentId: 'brand-header', version: 'stable' }).design;

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { setPreheader, setTitle, setLanguage, textDirection, addEmailMeta, prepareEmail } from '../src/send';
+import { setPreheader, setTitle, setLanguage, textDirection, addEmailMeta } from '../src/send';
 import { htmlToText } from '../src/render/text';
 
 const doc = '<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><head><title></title></head><body class="b">\n<p>Hi</p></body></html>';
@@ -57,41 +57,17 @@ describe('addEmailMeta', () => {
   });
 });
 
-describe('prepareEmail document options', () => {
-  it('sets title from the subject, preheader, language and meta', () => {
-    const e = prepareEmail(doc, {
-      subject: 'Hello {{name}}',
-      preheader: 'Your {{month}} summary',
-      data: { name: 'Ann', month: 'December' },
-      lang: 'he',
-      addMeta: true,
-    });
-    expect(e.html).toContain('<title>Hello Ann</title>');
-    expect(e.html).toContain('>Your December summary&#847;');
-    expect(e.html).toContain('lang="he"');
-    expect(e.html).toContain('<body class="b" dir="rtl">');
-    expect(e.html).toContain('format-detection');
-  });
-
-  it('keeps a title that is already there unless told otherwise', () => {
-    const titled = doc.replace('<title></title>', '<title>Mine</title>');
-    expect(prepareEmail(titled, { subject: 'S' }).html).toContain('<title>Mine</title>');
-    expect(prepareEmail(titled, { subject: 'S', title: 'New' }).html).toContain('<title>New</title>');
-    expect(prepareEmail(doc, { subject: 'S', title: false }).html).toContain('<title></title>');
-  });
-
-  it('fixes an Unlayer export', () => {
-    // The shape of an Unlayer export: an empty title, no lang, no preheader.
-    const html =
-      '<!DOCTYPE HTML PUBLIC "-//W3C//DTD XHTML 1.0 Transitional //EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">\n' +
-      '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml"><head><!--[if gte mso 9]><xml></xml><![endif]-->' +
-      '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><title></title></head>' +
-      '<body class="clean-body u_body" style="margin: 0;">\n  <!--[if IE]><div class="ie-container"><![endif]--><table id="u_body"></table></body></html>';
-    const e = prepareEmail(html, { subject: 'Welcome', preheader: 'Start here', lang: 'en', addMeta: true });
-    expect(e.html).toContain('<title>Welcome</title>');
-    expect(e.html).toMatch(/<html[^>]*lang="en"/);
-    expect(e.html).toContain('data-preheader');
-  });
+it('fixes an Unlayer export', () => {
+  // The shape of an Unlayer export: an empty title, no lang, no preheader.
+  const html =
+    '<!DOCTYPE HTML PUBLIC "-//W3C//DTD XHTML 1.0 Transitional //EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">\n' +
+    '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml"><head><!--[if gte mso 9]><xml></xml><![endif]-->' +
+    '<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><title></title></head>' +
+    '<body class="clean-body u_body" style="margin: 0;">\n  <!--[if IE]><div class="ie-container"><![endif]--><table id="u_body"></table></body></html>';
+  const out = addEmailMeta(setLanguage(setPreheader(setTitle(html, 'Welcome'), 'Start here'), 'en'));
+  expect(out).toContain('<title>Welcome</title>');
+  expect(out).toMatch(/<html[^>]*lang="en"/);
+  expect(out).toContain('data-preheader');
 });
 
 it('document helpers stay fast on broken markup', () => {

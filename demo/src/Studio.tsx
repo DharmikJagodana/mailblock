@@ -1,6 +1,7 @@
 /** The editor screen: a template from the database, or a feature demo. */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { EmailEditor, EmailPreview, HistoryPanel, templateVersions, type EditorConfig, type EmailEditorHandle, type SavedRow } from '../../src/editor';
+import { saveComponentTo, templateVersions } from '../../examples/hostStore';
+import { EmailEditor, EmailPreview, HistoryPanel, type EditorConfig, type EmailEditorHandle, type SavedRow } from '../../src/editor';
 import { renderEmailInBrowser } from '../../src/render/browser';
 import type { EmailDesign } from '../../src/schema/types';
 import { FEATURES, type FeatureSetup } from './features';
@@ -76,6 +77,7 @@ function Shell({ lib, design, setup, config, onChange, bar, side, panel, setPane
           mergeTags={extraTags}
           onUploadImage={uploadImage}
           components={lib}
+          onSaveComponent={saveComponentTo(lib)}
           themes={lib}
           customBlocks={CUSTOM_BLOCKS}
           fonts={FONTS}

@@ -12,8 +12,8 @@ import { ConditionEditor, FormatFields, PathPicker, RENDERERS, RepeatEditor, Rep
 import { itemPathOptions, PathOption, sourcePathOptions } from './dataOptions';
 import { BLOCK_META } from './meta';
 import { useComponent, useComponentVersion, useComponentVersions } from './hooks';
-import { setComponentOverrides, setComponentVersion, setComponentVersionEverywhere } from '../api/components';
-import { detachComponentRow, saveRowsAsComponent } from '../library/manage';
+import { componentFromRows, linkRows, setComponentOverrides, setComponentVersion, setComponentVersionEverywhere } from '../api/components';
+import { detachComponentRow } from '../library/manage';
 import { useComponents } from './hooks';
 import { ColoursSection, StyleSection } from './ThemeControls';
 
@@ -1134,12 +1134,10 @@ function LinkedRowPanel({ row }: { row: Row }) {
   );
 }
 
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'component';
-
-/** Save rows to the central library as a new component, or as a new version of one, and link them. */
+/** Hand rows to the host as a new component, or a new version of one, and link them. The host stores it. */
 function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultName: string }) {
   const t = useT();
-  const { components, design, update, select } = useEditor();
+  const { components, onSaveComponent, design, update, select } = useEditor();
   const list = useComponents(components);
   const [target, setTarget] = React.useState('__new');
   const [name, setName] = React.useState(defaultName);
@@ -1147,7 +1145,7 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
   const [link, setLink] = React.useState(true);
   const [busy, setBusy] = React.useState(false);
   const [msg, setMsg] = React.useState('');
-  if (!components) return null;
+  if (!onSaveComponent) return null;
   const isNew = target === '__new';
   return (
     <Section title="Save as central component" defaultOpen={false}>
@@ -1171,14 +1169,14 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
           setBusy(true);
           setMsg('');
           try {
-            let id = isNew ? slug(name) : target;
-            if (isNew && (list.data ?? []).some((c) => c.id === id)) id = `${id}-${Date.now().toString(36)}`;
-            const r = await saveRowsAsComponent(components, design, { rowIds, componentId: id, name: isNew ? name.trim() : undefined, note: note || undefined, link });
-            setMsg(`Saved ${r.version.componentId} v${r.version.version}.`);
+            const content = componentFromRows(design, { rowIds });
+            const saved = await onSaveComponent({ ...(isNew ? { name: name.trim() } : { componentId: target }), ...(note ? { note } : {}), content });
+            setMsg(t('Saved {name} v{v}.', { name: saved.componentId, v: saved.version }));
             list.reload();
             if (link) {
-              update(() => r.design);
-              if (r.rowId) select({ kind: 'row', id: r.rowId });
+              const linked = linkRows(design, { rowIds, componentId: saved.componentId, version: 'latest' });
+              update(() => linked.design);
+              select({ kind: 'row', id: linked.id });
             }
           } catch (e) {
             setMsg(e instanceof Error ? e.message : String(e));

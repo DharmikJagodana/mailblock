@@ -1,7 +1,7 @@
 {
   "name": "@mailblock/mcp",
   "version": "0.2.1",
-  "description": "MCP server for mailblocks: let AI assistants design, theme, write, check and render HTML emails, with versioned templates, components and themes.",
+  "description": "Stateless MCP server for mailblocks: let AI assistants design, theme, write, check and render HTML emails.",
   "license": "MIT",
   "type": "module",
   "keywords": [

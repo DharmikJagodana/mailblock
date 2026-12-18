@@ -14,7 +14,7 @@ import type {
   ThemeStore,
   ThemeVersion,
   VersionInfo,
-} from '../../src/library';
+} from '../../examples/hostStore';
 import type { EmailDesign } from '../../src/schema/types';
 import type { ThemeContent } from '../../src/theme/types';
 import type { LocalDb } from './db';

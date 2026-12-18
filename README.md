@@ -2,7 +2,7 @@
 
 An open-source, drag-and-drop email builder for React, with data-bound blocks.
 
-- **JSON design format.** Rows, columns and blocks as plain JSON that you store wherever you like.
+- **JSON design format.** Rows, columns and blocks as plain JSON that you store wherever you like. mailblock itself stores nothing: your app owns every save, through callbacks.
 - **Renders to email-safe HTML** with [MJML](https://mjml.io), on the server (Node) or in the browser.
 - **Data blocks.** Bind a block to a record's fields, or repeat a table, list or whole row once per child item, linked record or list value. Filters, sorting, limits and totals are built in.
 - **Display conditions.** Show a row or block only when a field matches a rule.
@@ -81,8 +81,8 @@ export function TemplateEditor({ design, schema, theme }) {
 | `fonts` | Extra fonts for the font pickers: `{ label, value, url? }`. A `url` adds the web font to the email when chosen. |
 | `canLock` | Whether this user may lock and unlock rows and blocks (default `true`). When `false`, locked content can't be edited, moved, deleted or dropped into. |
 | `knownTags` | Merge tags your send pipeline fills, so the quality check doesn't flag them. |
-| `components`, `onEditComponent` | Your component store, for linked rows (see Central components). |
-| `themes`, `theme` | Your theme store, or one theme object to draw and export with (see Themes). |
+| `components`, `onEditComponent`, `onSaveComponent` | Read access to your components for linked rows, and the callback that stores rows saved as a component (see Central components). |
+| `themes`, `theme` | Read access to your themes, or one theme object to draw and export with (see Themes). |
 | `config` | The editor's language (`locale`: Arabic, German, French, Hebrew and Spanish built in, right-to-left aware; add your own with `locales`), text overrides, icons, which blocks and panels show, and slots for your own UI. See [Configuring the editor](https://dharmikjagodana.github.io/mailblock/guide/config). |
 | `appearance` | The editor's own look: `{ theme: 'light' \| 'dark' \| 'system' \| 'your-name', tokens, density: 'compact' }`. Everything is styled from `--mb-*` design tokens, so you can also theme it with plain CSS. See [Styling the editor](https://dharmikjagodana.github.io/mailblock/guide/design-system). |
 
@@ -101,7 +101,7 @@ export function TemplateEditor({ design, schema, theme }) {
 
 The same work is available without React: `exportJson`, `importJson` (from a string or an object, repairs old shapes and reports problems), `renderEmail` / `renderEmailInBrowser` with `{ theme }` and the functional API.
 
-**Editor features:** undo and redo, desktop, mobile and custom-width views, drag and drop from the palette and within the canvas, a Layers tree, copy, cut, paste and duplicate (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D), Alt+↑ / Alt+↓ to move, a Check panel that lists problems and jumps to them, image crop and resize before upload, 1 to 4 column layouts, inline rich text with a merge tag menu, a properties panel for every node, keyboard undo and redo (Ctrl+Z, Ctrl+Shift+Z), Delete to remove, problem markers on the blocks with one-click fixes, and a light, dark or compact editor look. `EmailPreview` (exported) renders the real HTML with its size (Gmail clips at 102 KB), plain text, Liquid and Handlebars views, and light, dark and inverted previews, for your app's own Preview button. Empty emails open on a starter screen, the palette has a search box (`/`), `?` lists every shortcut. `HistoryPanel` (exported) compares any saved version side by side, for your app's own History screen.
+**Editor features:** undo and redo, desktop, mobile and custom-width views, drag and drop from the palette and within the canvas, a Layers tree, copy, cut, paste and duplicate (Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D), Alt+↑ / Alt+↓ to move, a Check panel that lists problems and jumps to them, image crop and resize before upload, 1 to 4 column layouts, inline rich text with a merge tag menu, a properties panel for every node, keyboard undo and redo (Ctrl+Z, Ctrl+Shift+Z), Delete to remove, problem markers on the blocks with one-click fixes, and a light, dark or compact editor look. `EmailPreview` (exported) renders the real HTML with its size (Gmail clips at 102 KB), plain text, Liquid and Handlebars views, and light, dark and inverted previews, for your app's own Preview button. Empty emails open on a starter screen, the palette has a search box (`/`), `?` lists every shortcut. `HistoryPanel` (exported) compares any saved version side by side, for your app's own History screen: your app passes its versions through a `VersionSource` (`list()` and `get(version)`).
 
 **Keyboard and accessibility:** every block on the canvas can be reached with Tab. Arrow ↑ / ↓ moves between blocks, Enter edits (text on the canvas, anything else in the inspector), Escape leaves text editing, and Delete removes the focused block. Links inside the email stay out of the Tab order. Adding, deleting, undoing and redoing are announced to screen readers; a deleted block shows an Undo toast, and a new block scrolls into view and flashes. On narrow screens the side panels open as dialogs that hold focus until closed. Touch drags start after a short press, so swipes still scroll. On phones the panels are bottom sheets you swipe down to close, with a Done bar above the keyboard while typing. The editor's colour tokens meet WCAG AA contrast in light and dark.
 
@@ -160,38 +160,33 @@ Positions are final indexes: `0`, `'start'`, `'end'` (default), `{ before: id }`
 
 ## Central components and versions
 
-A linked row stands for a central component and is resolved every time the email renders, so a change to the component reaches every template that follows it. mailblocks stores nothing: you implement `ComponentStore` and `TemplateStore` over your own database or API (`createMemoryLibrary()` is a reference implementation).
+A linked row stands for a central component and is resolved every time the email renders, so a change to the component reaches every template that follows it. mailblock stores nothing: your app keeps components in its own database or API and gives mailblock read access through a `ComponentCatalog` (`listComponents`, `getComponent`, `listComponentVersions`, `getComponentVersion`). Creating components and versions, tagging them and finding where they are used is your app's job.
 
-- **Versions are immutable.** Saving creates the next version (1, 2, 3...).
-- **Version specs** everywhere: `"latest"`, `3`, `"v3"`, or a tag you set such as `"stable"` or `"black-friday"`. Each linked row says which one it wants, so switching a template to another version is one change.
+- **Version specs** everywhere: `"latest"`, `3`, `"v3"`, or a tag your app sets such as `"stable"`. Each linked row says which one it wants, so switching a template to another version is one change.
 - **Slots** mark what a template may override (a headline, an image, a link). Everything else stays central.
-- **Templates are versioned the same way**, with their own tags (e.g. `"production"`).
 
 ```ts
-import { insertComponent, setComponentVersion } from '@mailblock/core/api';
-import { saveRowsAsComponent, tagComponentVersion, loadTemplate, findComponentUsages } from '@mailblock/core/library';
+import { insertComponent, setComponentVersion, componentFromRows } from '@mailblock/core/api';
 
-await saveRowsAsComponent(store, design, { rowIds: [footerRowId], componentId: 'brand-footer', name: 'Brand footer', link: true });
-await tagComponentVersion(store, 'brand-footer', 'stable', 'v1');
 let d = insertComponent(design, { componentId: 'brand-footer', version: 'stable' }).design;
 d = setComponentVersion(d, { rowId, version: 'latest' }).design;
+const html = await renderEmail(d, { data, components: catalog }); // result.components lists the versions used
 
-const html = await renderEmail(d, { data, components: store });      // result.components lists the versions used
-const { design: ready } = await loadTemplate(store, store, 'welcome', 'production');
-const usages = await findComponentUsages(store, store, 'brand-footer'); // which templates use it, and at which version
+// Rows to store as a component in your system:
+const content = componentFromRows(design, { rowIds: [footerRowId] });
 ```
 
 | Module | Functions |
 | --- | --- |
 | `@mailblock/core/api` (pure) | `insertComponent`, `setComponentVersion`, `setComponentVersionEverywhere`, `setComponentOverrides`, `listComponentRefs`, `componentFromRows`, `linkRows`, `detachComponent`, `instantiate` |
-| `@mailblock/core/library` (your store) | `resolveVersion`, `resolveDesign`, `getComponentAt`, `getTemplateAt`, `publishComponent`, `saveRowsAsComponent`, `tagComponentVersion`, `tagTemplateVersion`, `saveTemplate`, `loadTemplate`, `findComponentUsages`, `detachComponentRow`, `createMemoryLibrary` |
-| `@mailblock/core/editor` (React) | `useComponents`, `useComponent`, `useComponentVersions`, `useComponentVersion`, `useTemplates`, `useTemplate`, `useTemplateVersions`, `useTemplateVersion`, `useAsync` |
+| `@mailblock/core/library` (reads your catalog) | `resolveVersion`, `resolveDesign`, `getComponentAt`, `detachComponentRow` |
+| `@mailblock/core/editor` (React) | `useComponents`, `useComponent`, `useComponentVersions`, `useComponentVersion`, `useAsync` |
 
-In the editor, pass `components={store}`: the Rows tab lists components to insert as a link or a copy, linked rows show their version, and the panel picks the version, fills slots, detaches, or saves rows as a new component or a new version. `onEditComponent` lets your app open a component for editing.
+In the editor, pass `components={catalog}`: the Rows tab lists components to insert as a link or a copy, linked rows show their version, and the panel picks the version, fills slots and detaches. Pass `onSaveComponent` to offer "Save as central component": the editor hands your app the rows as a `SaveComponentRequest`, your app stores them and returns `{ componentId, version }`, and the editor links the rows. `onEditComponent` lets your app open a component for editing.
 
 ## Themes
 
-A theme is a versioned JSON file with three layers, stored in your own `ThemeStore` like components:
+A theme is a JSON file with three layers. Pass it directly, or keep versions in your own system and give mailblock read access through a `ThemeCatalog`, like components:
 
 - **Tokens**: brand values (`color.primary`, `font.heading`, `size.lg`, `space.md`, `radius.md`, `layout.width`). Any style prop can hold a token reference such as `"{color.primary}"` or `"{space.lg} {layout.gutter}"`.
 - **Surfaces**: `default`, `muted`, `inverse`, `brand` (or your own). Rows, columns and groups pick one; blocks inside take its text, heading, link and border colours.
@@ -200,39 +195,38 @@ A theme is a versioned JSON file with three layers, stored in your own `ThemeSto
 For each style prop the first of these wins: the node's own value, its variant, the surface it sits on (colours), the element default. A value still equal to the builder default counts as "not set", so existing designs keep every value they changed. Themes can `extend` another theme, and `dark.color` tokens become the dark-mode CSS.
 
 ```ts
-import { publishTheme, tagThemeVersion } from '@mailblock/core/library';
 import { setTheme, setThemeOverrides, setVariant, setSurface } from '@mailblock/core/api';
 import { renderEmail } from '@mailblock/core/render/node';
 
-await publishTheme(store, 'acme', { extends: { themeId: 'agency-base' }, tokens: { color: { primary: '#5b21b6' } } }, { name: 'Acme' });
-await tagThemeVersion(store, 'acme', 'stable', 1);
-
+// A theme your app stores as acme v1, tagged "stable":
+// { extends: { themeId: 'agency-base' }, tokens: { color: { primary: '#5b21b6' } } }
 let d = setTheme(design, { themeId: 'acme', version: 'stable' }).design;
 d = setThemeOverrides(d, { overrides: { color: { primary: '#0f766e' } } }).design; // this template only
 d = setSurface(d, { id: heroRowId, surface: 'brand' }).design;
 d = setVariant(d, { id: buttonId, variant: 'outline' }).design;
 
-const { html, theme } = await renderEmail(d, { themes: store }); // theme = versions used
+const { html, theme } = await renderEmail(d, { themes: catalog }); // theme = versions used
+const direct = await renderEmail(design, { theme: acmeThemeJson }); // or pass theme JSON, no catalog
 ```
 
-Also: `applyTheme`, `resolveTheme`, `tokenizeDesign` ("convert to theme"), `validateTheme` and `BASE_THEME` from `@mailblock/core/theme`; `loadTheme`, `getThemeAt`, `findThemeUsages` from `@mailblock/core/library`; `useThemes`, `useThemeVersions`, `useResolvedTheme` hooks; registry operations `set_theme`, `set_theme_overrides`, `set_variant`, `set_surface`, `reset_style`, `validate_theme`. Pass `themes={store}` to `<EmailEditor>` for the theme picker, variant and surface pickers and token colour swatches.
+Also: `applyTheme`, `resolveTheme`, `tokenizeDesign` ("convert to theme"), `validateTheme` and `BASE_THEME` from `@mailblock/core/theme`; `loadTheme`, `getThemeAt` from `@mailblock/core/library`; `useThemes`, `useThemeVersions`, `useResolvedTheme` hooks; registry operations `set_theme`, `set_theme_overrides`, `set_variant`, `set_surface`, `reset_style`, `validate_theme`. Pass `themes={catalog}` (or `theme={json}`) to `<EmailEditor>` for the theme picker, variant and surface pickers and token colour swatches.
 
 ## JSON in, HTML out
 
-One request shape for every caller (REST, queue worker, MCP, CLI): a design or stored template, plain JSON data, optional content changes and theme.
+One request shape for every caller (REST, queue worker, MCP, CLI): the design, plain JSON data, optional content changes and theme.
 
 ```ts
 import { renderJson } from '@mailblock/core/render/node';
 
 const r = await renderJson(
   {
-    template: { id: 'quote', version: 'stable' },
+    design,
     data: { item: { name: 'Acme renewal', amount: 12500, close_date: '2026-12-31', lines: [{ name: 'Licence', qty: 10 }] }, globals: { company: { name: 'Acme' } }, locale: 'de-DE' },
     childrenKey: 'lines',
     subject: 'Your quote for {{item.name}}',
     content: { 'b_hero.html': 'Thanks for your order' },
   },
-  { templates: store, components: store, themes: store }
+  { components: catalog, themes: catalog }
 );
 // r.html, r.text, r.subject, r.preheader, r.sizeKb, r.versions, r.compatibility, r.warnings
 ```
@@ -243,7 +237,7 @@ Plain data types are read from a `dataSchema` when given, else guessed (numbers,
 
 **Client support check.** `checkClientSupport(html)` from `@mailblock/core/compat` reports what Outlook (Windows, new, Mac, mobile), Gmail (web, apps), Apple Mail and iOS, Yahoo/AOL, Samsung Email and Thunderbird would drop or change: SVG/WebP/data: images, rgba colours, rounded corners, web fonts, dark mode, flex/grid/position, video, forms, scripts, Gmail's 16 KB style and 102 KB clipping limits, missing alt and lang. The editor's Check panel shows it too.
 
-**Sending.** `@mailblock/core/send` has what you need after rendering when you send the email yourself. `prepareEmail` runs every step for one recipient. `fillTags` fills merge tags, and a value can be a function that is told where its tag sits, so unsubscribe and preference links are your own code. `addOpenPixel` and `unsubscribeHeaders` (one-click) cover opens and unsubscribes. `findLinks` and `rewriteLinks` find and rewrite every link for click tracking, including Outlook's VML buttons, links in Outlook-only blocks and URLs written in the text; `addUtm` tags them and `findUnsafeLinks` flags `javascript:` and similar links. `buildMime` builds a raw message for the Gmail API, Microsoft Graph or SES (text and HTML alternative, inline images, attachments, encoded headers, no header injection), with `formatAddress`, `parseAddress`, `isValidEmail`, `encodeHeader` and `isBlockedAttachment`. See [Sending](docs/guide/sending.md).
+**HTML utilities.** `@mailblock/core/send` has stateless helpers for the rendered HTML, for your app to use before it hands the email to its sending service. `fillTags` and `fillSubject` fill merge tags, and a value can be a function that is told where its tag sits; `findTags` lists the tags left. `findLinks` and `rewriteLinks` find and rewrite every link, including Outlook's VML buttons, links in Outlook-only blocks and URLs written in the text; `addUtm` tags them and `findUnsafeLinks` flags `javascript:` and similar links. `setPreheader`, `setTitle`, `setLanguage` and `addEmailMeta` fix the document around the content, for HTML from other editors too. Sending, tracking and unsubscribe handling stay with your sending service. See [HTML utilities](docs/guide/sending.md).
 
 **Content for AI.** `contentFields(design)` lists every writable piece of content (subject, preheader, headings, text, button labels and links, image URLs and alt, table cells, menu and social links...) with where it sits, a writing hint and a length limit; `contentSchema` / `contentJsonSchema` give a schema for structured output; `setContent` writes it back (rich text sanitised, links checked) and leaves layout and style alone. Registry operations: `get_content_fields`, `get_content_schema`, `set_content`.
 

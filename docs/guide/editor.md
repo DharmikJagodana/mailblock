@@ -91,11 +91,14 @@ The editor only edits. Saving, the subject line, preview, version history, test 
 
 - **Your buttons read the editor:** `ref.current.getDesign()` for Save, `ref.current.renderHtml(design, { data })` or `exportHtml()` for your own preview or send, `ref.current.setDesign(design)` to load a version.
 - **Subject:** pass `subject` and `onSubjectChange` to show it in Email settings with a merge tag menu. Leave them out and the editor shows no subject.
-- **Parts you can reuse:** `EmailPreview` is the preview dialog (desktop and mobile, light, dark and inverted, HTML, plain text, Liquid, Handlebars). `device` and `colorScheme` choose how it opens, and `language` which language version. `HistoryPanel` lists versions, shows what changed and compares them side by side; outside the editor give it `design` and `onSelect`. Wrap them in an element with the `mb-scope` class to get the editor's look.
+- **Parts you can reuse:** `EmailPreview` is the preview dialog (desktop and mobile, light, dark and inverted, HTML, plain text, Liquid, Handlebars). `device` and `colorScheme` choose how it opens, and `language` which language version. `HistoryPanel` lists versions, shows what changed and compares them side by side. Your app passes its versions as a `VersionSource`: `list()` returns `{ version, createdAt, note?, createdBy?, tags }` for each, and `get(version)` returns that version's design. Outside the editor give it `design` and `onSelect`. Wrap them in an element with the `mb-scope` class to get the editor's look.
 - **Inputs you can reuse:** `MergeTagInput` is the text field the editor uses wherever merge tags are allowed: tags show as named chips (unknown ones in amber), `{ }` opens a searchable picker, and typing `{{` suggests tags. The value stays plain text with `{{tags}}`. Outside the editor pass `tags`. `LanguageInput` is a searchable language picker that stores a code such as `de` or `pt-BR`. Use them for your own subject or settings fields so they match the editor.
 
 ```tsx
-import { EmailEditor, EmailPreview, HistoryPanel, templateVersions } from '@mailblock/core/editor';
+import { EmailEditor, EmailPreview, HistoryPanel, type VersionSource } from '@mailblock/core/editor';
+
+// Your versions, from your own API:
+const versions: VersionSource = { list: () => myApi.listVersions(id), get: (v) => myApi.getVersionDesign(id, v) };
 
 <header>
   <button onClick={() => save(ref.current!.getDesign())}>Save</button>
@@ -105,7 +108,7 @@ import { EmailEditor, EmailPreview, HistoryPanel, templateVersions } from '@mail
 {preview && <EmailPreview design={ref.current!.getDesign()} data={sample} onClose={() => setPreview(false)} />}
 {history && (
   <div className="mb-scope">
-    <HistoryPanel source={templateVersions(store, id)} design={current} onSelect={(s) => ref.current?.select(s)}
+    <HistoryPanel source={versions} design={current} onSelect={(s) => ref.current?.select(s)}
       render={(d, o) => ref.current!.renderHtml(d, o)} onRestore={(v, d) => ref.current?.setDesign(d)} onClose={() => setHistory(false)} />
   </div>
 )}

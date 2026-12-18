@@ -17,7 +17,7 @@ Your browser can clear this storage, for example in a private window or when you
 
 ## The stores, over SQLite
 
-mailblocks never stores anything itself. You give the editor and the renderer a `TemplateStore`, `ComponentStore` and `ThemeStore`, written over your own database or API ([Components and versions](/guide/components)). The demo's are written over SQLite in about 150 lines, in [`demo/src/store.ts`](https://github.com/DharmikJagodana/mailblock/blob/main/demo/src/store.ts). The same tables work in Postgres or MySQL:
+mailblock never stores anything itself. The demo plays the host app: it keeps templates, components and themes in its own SQLite database, gives the editor and the renderer read access (a `ComponentCatalog` and `ThemeCatalog`, see [Components and versions](/guide/components)), and saves through the editor's callbacks. Its store is about 150 lines, in [`demo/src/store.ts`](https://github.com/DharmikJagodana/mailblock/blob/main/demo/src/store.ts). The same tables work in Postgres or MySQL:
 
 ```sql
 -- One row per template, component or theme.
@@ -29,12 +29,12 @@ CREATE TABLE tags (kind TEXT, item_id TEXT, tag TEXT, version INTEGER, PRIMARY K
 ```
 
 ```ts
-import { EmailEditor, HistoryPanel, templateVersions } from '@mailblock/core/editor';
+import { EmailEditor, HistoryPanel } from '@mailblock/core/editor';
 
-const lib = sqliteLibrary(db); // TemplateStore & ComponentStore & ThemeStore
+const lib = sqliteLibrary(db); // the demo's own store; mailblock only reads from it
 
-<EmailEditor value={design} onChange={saveDraft} components={lib} themes={lib} />;
-<HistoryPanel source={templateVersions(lib, templateId)} design={design} onClose={close} />;
+<EmailEditor value={design} onChange={saveDraft} components={lib} themes={lib} onSaveComponent={saveComponentTo(lib)} />;
+<HistoryPanel source={{ list: () => lib.listTemplateVersions(templateId), get: async (v) => (await lib.getTemplateVersion(templateId, v))?.design ?? null }} design={design} onClose={close} />;
 ```
 
 ## Run it yourself

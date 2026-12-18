@@ -2,20 +2,20 @@
 
 ## JSON in, HTML out
 
-One request shape for every caller (REST, queue worker, MCP, CLI): a design or stored template, plain JSON data, optional content changes and theme.
+One request shape for every caller (REST, queue worker, MCP, CLI): the design, plain JSON data, optional content changes and theme.
 
 ```ts
 import { renderJson } from '@mailblock/core/render/node';
 
 const r = await renderJson(
   {
-    template: { id: 'quote', version: 'stable' },
+    design,
     data: { item: { name: 'Acme renewal', amount: 12500, close_date: '2026-12-31', lines: [{ name: 'Licence', qty: 10 }] }, globals: { company: { name: 'Acme' } }, locale: 'de-DE' },
     childrenKey: 'lines',
     subject: 'Your quote for {{item.name}}',
     content: { 'b_hero.html': 'Thanks for your order' },
   },
-  { templates: store, components: store, themes: store }
+  { components: catalog, themes: catalog }
 );
 // r.html, r.text, r.subject, r.preheader, r.sizeKb, r.versions, r.compatibility, r.warnings
 ```

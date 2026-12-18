@@ -1,8 +1,89 @@
-import type { EmailDesign } from '../schema/types';
-import { MailblocksError } from '../api/functions';
-import { checkTagName } from './versions';
-import type { ComponentContent, ComponentInfo, ComponentStore, ComponentVersion, SaveInfo, TemplateInfo, TemplateStore, TemplateVersion, ThemeInfo, ThemeStore, ThemeVersion, VersionInfo } from './types';
-import type { ThemeContent } from '../theme/types';
+/**
+ * An example of the storage a host app writes: in-memory components,
+ * templates and themes with immutable versions and tags. mailblock itself
+ * never stores anything; this file is for the playground, demo and tests,
+ * and as a reference for a store over your own database. It is not part of
+ * the published package.
+ */
+import type { EmailDesign } from '../src/schema/types';
+import { MailblocksError } from '../src/api/functions';
+import type { ComponentCatalog, ComponentContent, SaveComponentRequest, ComponentInfo, ComponentVersion, Tags, ThemeCatalog, ThemeInfo, ThemeVersion, VersionInfo } from '../src/library/types';
+import type { ThemeContent } from '../src/theme/types';
+
+export type { ComponentContent, ComponentInfo, ComponentVersion, ThemeInfo, ThemeVersion, VersionInfo } from '../src/library/types';
+
+export interface SaveInfo {
+  /** Set or change the display name (required the first time). */
+  name?: string;
+  description?: string;
+  note?: string;
+  createdBy?: string;
+}
+
+export interface TemplateInfo {
+  id: string;
+  name: string;
+  description?: string;
+  latestVersion: number;
+  tags: Tags;
+  updatedAt?: string;
+}
+
+export interface TemplateVersion {
+  templateId: string;
+  version: number;
+  design: EmailDesign;
+  createdAt: string;
+  note?: string;
+  createdBy?: string;
+}
+
+/** The catalog mailblock reads, plus the writes your app does. */
+export interface ComponentStore extends ComponentCatalog {
+  createComponentVersion(id: string, content: ComponentContent, info: SaveInfo): Promise<ComponentVersion>;
+  setComponentTag(id: string, tag: string, version: number | null): Promise<void>;
+}
+
+export interface TemplateStore {
+  listTemplates(): Promise<TemplateInfo[]>;
+  getTemplate(id: string): Promise<TemplateInfo | null>;
+  listTemplateVersions(id: string): Promise<VersionInfo[]>;
+  getTemplateVersion(id: string, version: number): Promise<TemplateVersion | null>;
+  createTemplateVersion(id: string, design: EmailDesign, info: SaveInfo): Promise<TemplateVersion>;
+  setTemplateTag(id: string, tag: string, version: number | null): Promise<void>;
+}
+
+export interface ThemeStore extends ThemeCatalog {
+  createThemeVersion(id: string, theme: ThemeContent, info: SaveInfo): Promise<ThemeVersion>;
+  setThemeTag(id: string, tag: string, version: number | null): Promise<void>;
+}
+
+/** Tag names: a letter first, and not "latest", a number or v1, v2... which always mean versions. */
+export function checkTagName(tag: string): void {
+  if (!/^[a-zA-Z][\w.-]{0,63}$/.test(tag)) throw new MailblocksError('invalid_input', `Tag "${tag}" must start with a letter and use letters, digits, "_", "-" or ".".`);
+  if (tag === 'latest' || /^v?\d+$/i.test(tag)) throw new MailblocksError('invalid_input', `"${tag}" is reserved. "latest", numbers and v1, v2... always mean versions.`);
+}
+
+/** An onSaveComponent handler for the editor that stores the component in this store. */
+export function saveComponentTo(store: ComponentStore) {
+  return async (req: SaveComponentRequest) => {
+    let id = req.componentId;
+    if (!id) {
+      const base = (req.name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'component';
+      id = (await store.getComponent(base)) ? `${base}-${Date.now().toString(36)}` : base;
+    }
+    const v = await store.createComponentVersion(id, req.content, { ...(req.name ? { name: req.name } : {}), ...(req.note ? { note: req.note } : {}) });
+    return { componentId: v.componentId, version: v.version };
+  };
+}
+
+/** A VersionSource for the editor's History panel over a template in this store. */
+export function templateVersions(store: TemplateStore, templateId: string) {
+  return {
+    list: () => store.listTemplateVersions(templateId),
+    get: async (v: number) => (await store.getTemplateVersion(templateId, v))?.design ?? null,
+  };
+}
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -11,10 +92,7 @@ interface Entry<I, V> {
   versions: V[];
 }
 
-/**
- * An in-memory ComponentStore, TemplateStore and ThemeStore. Good for tests, demos and as
- * a reference when writing a store over your own database.
- */
+/** An in-memory ComponentStore, TemplateStore and ThemeStore. */
 export function createMemoryLibrary(now: () => string = () => new Date().toISOString()): ComponentStore & TemplateStore & ThemeStore {
   const components = new Map<string, Entry<ComponentInfo, ComponentVersion>>();
   const templates = new Map<string, Entry<TemplateInfo, TemplateVersion>>();

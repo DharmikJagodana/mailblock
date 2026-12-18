@@ -22,7 +22,7 @@ import { useHistory } from './history';
 import { Inspector } from './Inspector';
 import { BLOCK_META } from './meta';
 import { Sidebar } from './Sidebar';
-import type { ComponentStore, ThemeStore } from '../library/types';
+import type { ComponentCatalog, SaveComponentRequest, ThemeCatalog } from '../library/types';
 import { applyTheme, designUsesTokens, resolveTheme } from '../theme/apply';
 import type { ResolvedTheme, ThemeContent } from '../theme/types';
 import { useResolvedTheme } from './hooks';
@@ -64,12 +64,18 @@ export interface EmailEditorProps {
   /** Merge tags your send pipeline fills (e.g. "unsubscribe_url"); the quality check won't flag them. */
   knownTags?: string[];
   /**
-   * Your central component library. Enables the Components tab, linked rows
+   * Your central component library (read only). Enables the Components tab, linked rows
    * on the canvas, version picking and detach.
    */
-  components?: ComponentStore | null;
+  components?: ComponentCatalog | null;
   /** Called when the user clicks "Edit component" on a linked row. */
   onEditComponent?: (componentId: string, version: number) => void;
+  /**
+   * Called when the user saves rows as a central component. Store it in your
+   * system and return the component id and the version it became. Without
+   * it, "Save as central component" is hidden.
+   */
+  onSaveComponent?: (request: SaveComponentRequest) => Promise<{ componentId: string; version: number }>;
   /**
    * The subject line, owned by your app. When given, Email settings shows it
    * with merge tag help and reports edits through onSubjectChange; the editor
@@ -80,10 +86,10 @@ export interface EmailEditorProps {
   /** Called when someone switches Light/Dark/System or density in the More menu, so your app can remember it. */
   onAppearanceChange?: (appearance: { theme: string; density: 'comfortable' | 'compact' }) => void;
   /**
-   * Your theme store. Enables the theme picker, variants and surfaces, and
+   * Your theme catalog (read only). Enables the theme picker, variants and surfaces, and
    * draws the canvas in the design's theme.
    */
-  themes?: ThemeStore | null;
+  themes?: ThemeCatalog | null;
   /** Draw and export with this theme instead of loading design.theme (e.g. while editing a theme). */
   theme?: ThemeContent | ResolvedTheme | null;
   /**
@@ -241,7 +247,7 @@ const chipAtCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform })
 };
 
 export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
-  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = 'desktop', onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, subject, onSubjectChange, onAppearanceChange, themes = null, theme: themeProp = null } = props;
+  const { value, onChange, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = 'desktop', onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, onSaveComponent, subject, onSubjectChange, onAppearanceChange, themes = null, theme: themeProp = null } = props;
   const cfg = useResolvedConfig(config);
   const uiLocale = cfg.locale;
   const customBlocks = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, d])), [customList]);
@@ -799,6 +805,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     isLocked,
     components,
     onEditComponent,
+    onSaveComponent,
     themes,
     theme,
     view,

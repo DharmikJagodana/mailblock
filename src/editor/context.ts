@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 import type { DataSchema, RenderData } from '../data/types';
 import type { EmailDesign, RepeatSpec } from '../schema/types';
 import type { CustomBlockContext } from '../render/toMjml';
-import type { ComponentStore, ThemeStore } from '../library/types';
+import type { ComponentCatalog, SaveComponentRequest, ThemeCatalog } from '../library/types';
 import type { ResolvedTheme } from '../theme/types';
 
 export type Selection =
@@ -88,12 +88,14 @@ export interface EditorCtx {
   fonts: FontOption[];
   /** True when the node (or the row around it) is locked for this user. */
   isLocked: (id: string) => boolean;
-  /** Central component library (your store). Null when linked components aren't used. */
-  components: ComponentStore | null;
+  /** Central component library (your catalog, read only). Null when linked components aren't used. */
+  components: ComponentCatalog | null;
   /** Open a component for editing in your app. */
   onEditComponent?: (componentId: string, version: number) => void;
-  /** Your theme store. Null when themes aren't used. */
-  themes: ThemeStore | null;
+  /** Save rows as a component in your app. */
+  onSaveComponent?: (request: SaveComponentRequest) => Promise<{ componentId: string; version: number }>;
+  /** Your theme catalog (read only). Null when themes aren't used. */
+  themes: ThemeCatalog | null;
   /** The theme in use (loaded from design.theme, or given as a prop), ready to apply. */
   theme: ResolvedTheme | null;
   /** The design with the theme applied: what the canvas draws. Same ids as `design`. */
