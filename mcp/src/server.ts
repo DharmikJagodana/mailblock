@@ -39,7 +39,7 @@ import { checkId, type FileLibrary } from './fileStore';
 import { GUIDE, PROMPTS } from './prompts';
 
 export const SERVER_NAME = 'mailblocks';
-export const SERVER_VERSION = '0.2.0';
+export const SERVER_VERSION = '0.2.1';
 
 interface Tool {
   name: string;
