@@ -1,5 +1,6 @@
 /** The React editor: props, callbacks, handle, config and the shapes it shares with the host. */
 
+import type * as React from 'react';
 import type { BlockGroup, BlockType, CustomFieldKind, Density, Device, Direction, EditorColorScheme, EditorIcon, SidebarTab, NodeKind } from './enums';
 import type { ComponentCatalog, SaveComponentRequest, ThemeCatalog, VersionInfo } from './library';
 import type { CustomBlockContext, RenderOptions, RenderResult } from './render';

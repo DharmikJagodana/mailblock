@@ -1,5 +1,6 @@
 /** Types used inside mailblock only. Not exported from any package entry point. */
 
+import type * as React from 'react';
 import type { Text } from './text';
 import type { BlockGroup, BlockType, ClientId, Device, Direction, PreviewScheme, TemplateLanguage, NodeKind } from './enums';
 import type { ComponentCatalog, ComponentSource, SaveComponentRequest, ThemeCatalog, ThemeSource } from './library';

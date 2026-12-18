@@ -115,7 +115,7 @@ export function RichText({ html, onChange, style, tag = 'div', inline }: RichTex
   );
 }
 
-function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLElement>; onChange: () => void; inline?: boolean }) {
+function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLElement | null>; onChange: () => void; inline?: boolean }) {
   const icon = useIcon();
   const t = useT();
   const { mergeTags } = useEditor();

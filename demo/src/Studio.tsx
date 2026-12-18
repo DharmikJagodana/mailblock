@@ -20,7 +20,7 @@ interface ShellProps {
   side?: React.ReactNode;
   panel: 'history' | 'preview' | null;
   setPanel: (p: 'history' | 'preview' | null) => void;
-  editor: React.RefObject<EmailEditorHandle>;
+  editor: React.RefObject<EmailEditorHandle | null>;
   history?: React.ReactNode;
 }
 

@@ -158,7 +158,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const rootRef = useRef<HTMLDivElement>(null);
   /** Polite announcement for screen readers, and an optional visible toast with Undo. */
   const [notice, setNotice] = useState<{ text: string; undo?: boolean; key: number } | null>(null);
-  const noticeTimer = useRef<ReturnType<typeof setTimeout>>();
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const announce = useCallback((text: string, undo = false) => {
     clearTimeout(noticeTimer.current);
     setNotice({ text, undo, key: Date.now() });

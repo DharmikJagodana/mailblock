@@ -21,9 +21,10 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
-const ROOT = resolve(__dirname, '..');
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENUMS_FILE = join(ROOT, 'src/types/enums.ts');
 /** Folders whose code must use the enums. Tests and fixtures may write plain JSON values. */
 const SCOPE = ['src', 'mcp/src', 'examples', 'playground', 'demo'].map((d) => join(ROOT, d) + '/');
