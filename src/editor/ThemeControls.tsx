@@ -9,6 +9,7 @@ import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
 import { ColorInput, Field, Section, Select, Toggle } from './controls';
 import { useThemes, useThemeVersions } from './hooks';
+import { linkVersion } from '../library/versions';
 import { BlockType, NodeKind } from '../types/enums';
 
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
@@ -34,7 +35,7 @@ const BRAND_COLOURS: { token: string; label: string }[] = [
 export function ColoursSection() {
   const t = useT();
   const config = useConfig();
-  const { design, update, themes, theme } = useEditor();
+  const { design, update, themes, theme, defaultThemeVersion } = useEditor();
   const list = useThemes(themes);
   const ref = design.theme ?? null;
   const versions = useThemeVersions(themes, ref?.themeId);
@@ -92,7 +93,7 @@ export function ColoursSection() {
         <Field label="Theme" hint="Colours, fonts and spacing come from the theme unless a part sets its own.">
           <Select
             value={ref?.themeId ?? ''}
-            onChange={(id) => update((d) => setTheme(d, id ? { themeId: id, version: 'latest' } : null).design)}
+            onChange={(id) => update((d) => setTheme(d, id ? { themeId: id, version: linkVersion(list.data?.find((x) => x.id === id), defaultThemeVersion) } : null).design)}
             options={[{ value: '', label: 'No theme' }, ...(list.data ?? []).map((x) => ({ value: x.id, label: x.name, raw: true }))]}
           />
         </Field>

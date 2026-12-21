@@ -1,8 +1,10 @@
-import type { Cached, ComponentCatalog, ThemeCatalog } from '../types/library';
+import type { Cached, ComponentCatalog, PageRequest, ThemeCatalog } from '../types/library';
 import type { CacheEntry } from '../types/internal';
 
 /** How long the cache keeps reads that can change (lists, info with tags and latest version). */
 export const CATALOG_CACHE_MS = 30_000;
+
+const pageKey = (p?: PageRequest) => (p ? `${p.cursor ?? ''}:${p.limit}` : 'all');
 
 function memo(ttl: number, now: () => number) {
   const entries = new Map<string, CacheEntry>();
@@ -32,9 +34,9 @@ function memo(ttl: number, now: () => number) {
 export function cachedComponents(catalog: ComponentCatalog, opts: { ttlMs?: number; now?: () => number } = {}): Cached<ComponentCatalog> {
   const m = memo(opts.ttlMs ?? CATALOG_CACHE_MS, opts.now ?? Date.now);
   return {
-    listComponents: () => m.get('list|', () => catalog.listComponents()),
+    listComponents: (page) => m.get(`list||${pageKey(page)}`, () => catalog.listComponents(page)),
     getComponent: (id) => m.get(`info|${id}`, () => catalog.getComponent(id)),
-    listComponentVersions: (id) => m.get(`versions|${id}`, () => catalog.listComponentVersions(id)),
+    listComponentVersions: (id, page) => m.get(`versions|${id}|${pageKey(page)}`, () => catalog.listComponentVersions(id, page)),
     getComponentVersion: (id, version) => m.get(`version|${id}|${version}`, () => catalog.getComponentVersion(id, version), true),
     clear: (id) => m.clear(id),
   };
@@ -44,9 +46,9 @@ export function cachedComponents(catalog: ComponentCatalog, opts: { ttlMs?: numb
 export function cachedThemes(catalog: ThemeCatalog, opts: { ttlMs?: number; now?: () => number } = {}): Cached<ThemeCatalog> {
   const m = memo(opts.ttlMs ?? CATALOG_CACHE_MS, opts.now ?? Date.now);
   return {
-    listThemes: () => m.get('list|', () => catalog.listThemes()),
+    listThemes: (page) => m.get(`list||${pageKey(page)}`, () => catalog.listThemes(page)),
     getTheme: (id) => m.get(`info|${id}`, () => catalog.getTheme(id)),
-    listThemeVersions: (id) => m.get(`versions|${id}`, () => catalog.listThemeVersions(id)),
+    listThemeVersions: (id, page) => m.get(`versions|${id}|${pageKey(page)}`, () => catalog.listThemeVersions(id, page)),
     getThemeVersion: (id, version) => m.get(`version|${id}|${version}`, () => catalog.getThemeVersion(id, version), true),
     clear: (id) => m.clear(id),
   };

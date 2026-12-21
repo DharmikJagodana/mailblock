@@ -168,7 +168,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
       <EmailEditor
         ref={ref}
-        value={initial}
+        defaultValue={initial}
         onChange={(d, change) => {
           // A draft survives a reload; a version is made only when someone saves.
           localStorage.setItem(KEY, JSON.stringify(d));

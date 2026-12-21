@@ -51,7 +51,8 @@ export function TemplateEditor({ design, schema, theme }) {
       <button onClick={save}>Save</button>  {/* your own UI, anywhere */}
       <EmailEditor
         ref={ref}
-        value={design}
+        defaultValue={design}
+        designKey={templateId}
         dataSchema={schema}
         onChange={(d) => setDirty(true)}
         onUploadImage={async (file) => uploadAndReturnUrl(file)}
@@ -63,7 +64,9 @@ export function TemplateEditor({ design, schema, theme }) {
 
 | Prop | What it does |
 | --- | --- |
-| `value` | Initial design. Passing a different design later replaces it and clears undo history. |
+| `defaultValue`, `designKey` | The design to start with. It is read once, so refetching or re-rendering your page never resets the email or its undo history. Change `designKey` (e.g. the template id) to load `defaultValue` again. `value` still works but is deprecated: any new object there replaces the design. |
+| `versions`, `versionsPageSize` | Your saved versions as a `VersionSource`. The editor then has a History button and panel: versions a page at a time (default 20), what changed, any two compared side by side, and Restore as an undoable, unsaved edit. It reloads after each save. |
+| `defaultComponentVersion`, `defaultThemeVersion` | The version new component links and theme picks ask for. Default `"latest"`; pass a tag such as `"stable"` so templates move only when your team moves the tag. Components and themes without that tag are linked at `"latest"`. |
 | `onChange(design)` | Called after every change, including undo and redo. |
 | `onHistoryChange({ canUndo, canRedo })` | Called when undo or redo becomes available or unavailable, for your own buttons. |
 | `onSelectionChange(selection)` | Called when the user selects the body, a row, column, group or block. |

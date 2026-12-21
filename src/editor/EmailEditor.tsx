@@ -34,12 +34,13 @@ import { useResolvedTheme } from './hooks';
 import { ShortcutsDialog } from './Shortcuts';
 import { useSheetSwipe, useTypingBar } from './mobile';
 import { TranslationsPanel } from './TranslationsPanel';
+import { HistoryPanel } from './VersionHistory';
 import { DataPanel } from './DataPanel';
 import { defaultLanguage, editInLanguage, listLanguages, localizeDesign } from '../api/translations';
 import { ToolbarMenu } from './Menu';
 import { languageName } from './langCodes';
 import { trapTab } from './dialog';
-import { BlockType, Density, Device, EditorColorScheme, EditorErrorSource, EditorIcon, EditorPanel, IssueLevel, NodeKind, EditorDrawer } from '../types/enums';
+import { BlockType, Density, Device, EditorColorScheme, EditorDrawer, EditorErrorSource, EditorIcon, EditorPanel, IssueLevel, NodeKind } from '../types/enums';
 
 /** Width below which emails switch to their mobile layout (stacked columns, mobile-only blocks). */
 export const MOBILE_BREAKPOINT = 480;
@@ -90,7 +91,7 @@ const chipAtCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform })
 };
 
 export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
-  const { value, onChange, onSave, onDirtyChange, onError, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = Device.Desktop, onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components: componentsProp = null, onEditComponent, onSaveComponent, onLanguageChange, onAppearanceChange, themes: themesProp = null, theme: themeProp = null } = props;
+  const { value, defaultValue, designKey, onChange, onSave, onDirtyChange, onError, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = Device.Desktop, onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components: componentsProp = null, onEditComponent, onSaveComponent, onLanguageChange, onAppearanceChange, defaultComponentVersion = 'latest', defaultThemeVersion = 'latest', versions = null, versionsPageSize = 20, themes: themesProp = null, theme: themeProp = null } = props;
   // The canvas, panels and previews read the same components and themes again and again:
   // ask your catalogs once (versions never change; lists and info are kept for 30 seconds).
   const components = useMemo(() => (componentsProp ? cachedComponents(componentsProp) : null), [componentsProp]);
@@ -112,7 +113,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const langRef = useRef<string | null>(null);
   const changeCb = useRef(onChange);
   changeCb.current = onChange;
-  const history = useHistory<EmailDesign>(normalizeDesign(value ?? createDesign()).design, (next, previous, source) => {
+  const history = useHistory<EmailDesign>(normalizeDesign(defaultValue ?? value ?? createDesign()).design, (next, previous, source) => {
     const cb = changeCb.current;
     if (!cb) return;
     let changes: DesignChange[] | undefined;
@@ -193,7 +194,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const wanted = viewportWidth(viewport, history.value.body.width);
   const canvasWidth = viewport !== Device.Mobile && room && room > 200 && room < wanted ? room : wanted;
   const device: Device = canvasWidth < MOBILE_BREAKPOINT ? Device.Mobile : Device.Desktop;
-  const show = (k: keyof ToolbarOptions) => toolbar !== false && toolbar[k] !== false;
+  const show = (k: keyof ToolbarOptions) => toolbar !== false && toolbar[k] !== false && (k !== EditorPanel.Versions || !!versions);
   const [showData, setShowData] = useState(true);
   /** Editor look: starts from the appearance prop, people can switch it in More. */
   const [look, setLookState] = useState({ theme: appearance?.theme ?? EditorColorScheme.Light, density: appearance?.density ?? Density.Comfortable });
@@ -210,10 +211,10 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   /** Polite announcement for screen readers, and an optional visible toast with Undo. */
   const [notice, setNotice] = useState<{ text: string; undo?: boolean; key: number } | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const announce = useCallback((text: string, undo = false) => {
+  const announce = useCallback((text: string, undo = false, ms?: number) => {
     clearTimeout(noticeTimer.current);
     setNotice({ text, undo, key: Date.now() });
-    noticeTimer.current = setTimeout(() => setNotice(null), undo ? 6000 : 2500);
+    noticeTimer.current = setTimeout(() => setNotice(null), ms ?? (undo ? 6000 : 2500));
   }, []);
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
   const announceRef = useRef(announce);
@@ -256,6 +257,18 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     if (value && value !== design) load(value);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
+  // defaultValue is read once; a new designKey (another template, a reload) reads it again.
+  const firstKey = useRef(true);
+  const defaultRef = useRef(defaultValue);
+  defaultRef.current = defaultValue;
+  useEffect(() => {
+    if (firstKey.current) {
+      firstKey.current = false;
+      return;
+    }
+    load(defaultRef.current ?? createDesign());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [designKey]);
 
   const sample = useMemo(() => props.sampleData ?? (dataSchema ? makeSampleData(dataSchema) : null), [props.sampleData, dataSchema]);
   const data = useMemo(() => (showData && sample ? { ...sample, itemPrefixes: sample.itemPrefixes ?? [tokenPrefix] } : null), [showData, sample, tokenPrefix]);
@@ -360,6 +373,8 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   saveCb.current = onSave;
   const designRef = useRef(design);
   designRef.current = design;
+  /** Bumped after each save, so the History panel lists the new version. */
+  const [versionsKey, setVersionsKey] = useState(0);
   // One save at a time: save() while a save is running returns that save's result instead of
   // calling onSave again (two quick Ctrl+S presses used to store the email twice).
   const saving = useRef<Promise<boolean> | null>(null);
@@ -370,8 +385,17 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     const d = designRef.current;
     const run = (async () => {
       try {
-        const ok = (await cb(d)) !== false;
-        if (ok) setSaved(d);
+        const r = await cb(d);
+        if (r && typeof r === 'object' && r.ok === false) {
+          // Refused by the app, with a reason to show (e.g. someone else saved first).
+          announceRef.current(r.message, false, 8000);
+          return false;
+        }
+        const ok = r !== false;
+        if (ok) {
+          setSaved(d);
+          setVersionsKey((k) => k + 1);
+        }
         return ok;
       } catch (e) {
         reportError(EditorErrorSource.Save, e);
@@ -385,14 +409,17 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     return run;
   }, [reportError]);
 
+  /** An older version back as one undoable edit; the email counts as unsaved until it is saved. */
+  const restoreDesign = useCallback((d: EmailDesign) => {
+    if (readOnly) return;
+    const next = normalizeDesign(d).design;
+    history.set(() => next);
+  }, [history, readOnly]);
+
   useImperativeHandle(ref, () => ({
     getDesign: () => design,
     setDesign: load,
-    restore: (d) => {
-      if (readOnly) return;
-      const next = normalizeDesign(d).design;
-      history.set(() => next);
-    },
+    restore: restoreDesign,
     save,
     isDirty: () => designRef.current !== saved,
     markSaved: (d) => setSaved(d ?? designRef.current),
@@ -416,8 +443,10 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     getLanguage: () => lang,
     setLanguage: (l) => setEditLang(l && l !== defaultLanguage(design) ? l : null),
     openData: () => setPanel(EditorPanel.Data),
+    openVersions: () => setPanel(EditorPanel.Versions),
+    closeVersions: () => setPanel((p) => (p === EditorPanel.Versions ? null : p)),
     closeData: () => setPanel((p) => (p === EditorPanel.Data ? null : p)),
-  }), [design, lang, history, renderWith, viewport, setViewport, selection, setSelection, load, save, saved, readOnly]);
+  }), [design, lang, history, renderWith, viewport, setViewport, selection, setSelection, load, save, saved, restoreDesign]);
 
   const isLocked = useCallback(
     (id: string) => {
@@ -763,6 +792,8 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     components,
     onEditComponent,
     onSaveComponent,
+    defaultComponentVersion,
+    defaultThemeVersion,
     themes,
     theme,
     view,
@@ -777,13 +808,14 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const swipe = useSheetSwipe(closeDrawer);
   const typingBar = useTypingBar(rootRef);
   const slots = config?.slots ?? {};
-  const panelTitle = checkOpen ? t('Check') : panel === 'languages' ? t('Languages') : panel === 'data' ? t('Data this email needs') : t('Settings');
+  const panelTitle = checkOpen ? t('Check') : panel === EditorPanel.Languages ? t('Languages') : panel === 'data' ? t('Data this email needs') : panel === 'versions' ? t('Version history') : t('Settings');
   /** The right panel's tabs: settings, then each tool panel the toolbar offers. */
   const panelTabs: { id: typeof panel; label: string }[] = [
     { id: null, label: t('Settings') },
     ...(show(EditorPanel.Check) ? [{ id: 'check' as const, label: t('Check') }] : []),
     ...(show(EditorPanel.Data) ? [{ id: 'data' as const, label: t('Data') }] : []),
     ...(show(EditorPanel.Languages) ? [{ id: 'languages' as const, label: t('Languages') }] : []),
+    ...(show(EditorPanel.Versions) ? [{ id: 'versions' as const, label: t('History') }] : []),
   ];
   const togglePanel = (p: EditorPanel) => {
     const open = panel !== p;
@@ -811,6 +843,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     ...(show('sampleData') && sample ? [{ kind: 'check' as const, label: t('Sample data'), icon: icon(EditorIcon.SampleData), checked: showData, onChange: setShowData, className: narrow }] : []),
     ...(show(EditorPanel.Languages) ? [{ label: lang ? `${t('Languages')} (${lang})` : t('Languages'), icon: icon(EditorIcon.Globe), onSelect: () => togglePanel(EditorPanel.Languages), className: narrow }] : []),
     ...(show(EditorPanel.Data) ? [{ label: t('Data this email needs'), icon: icon(EditorIcon.DataContract), onSelect: () => togglePanel(EditorPanel.Data), className: narrow }] : []),
+    ...(show(EditorPanel.Versions) ? [{ label: t('Version history'), icon: icon(EditorIcon.History), onSelect: () => togglePanel(EditorPanel.Versions), className: narrow }] : []),
     ...(show('viewport')
       ? [
           { kind: 'heading' as const, label: t('View'), className: 'mb-phone-only' },
@@ -912,6 +945,12 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
             )}
             <span className="mb-topbar-sep" aria-hidden="true" />
             <div className="mb-tools">
+              {show(EditorPanel.Versions) && (
+                <button type="button" className={`mb-btn mb-btn-ghost mb-wide-only${panel === EditorPanel.Versions ? ' is-active' : ''}`} onClick={() => togglePanel(EditorPanel.Versions)} title={t('Version history')} aria-label={t('Version history')} aria-pressed={panel === EditorPanel.Versions}>
+                  {icon(EditorIcon.History)}
+                  <span className="mb-tool-label">{t('History')}</span>
+                </button>
+              )}
               {show(EditorPanel.Data) && (
                 <button type="button" className={`mb-btn mb-btn-ghost mb-wide-only${panel === EditorPanel.Data ? ' is-active' : ''}`} onClick={() => togglePanel(EditorPanel.Data)} title={t('Data this email needs')} aria-label={t('Data this email needs')} aria-pressed={panel === EditorPanel.Data}>
                   {icon(EditorIcon.DataContract)}
@@ -972,8 +1011,19 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
                 )}
                 {checkOpen ? (
                   <QualityPanel tokenPrefix={tokenPrefix} knownTags={allKnownTags} renderers={renderers} onShowSettings={() => setPanel(null)} onClose={() => { setPanel(null); setDrawer(null); }} />
-                ) : panel === 'languages' ? (
+                ) : panel === EditorPanel.Languages ? (
                   <TranslationsPanel design={design} change={change} editing={lang} onEdit={setEditLang} readOnly={readOnly} onClose={() => { setPanel(null); setDrawer(null); }} />
+                ) : panel === 'versions' && versions ? (
+                  <HistoryPanel
+                    source={versions}
+                    reloadKey={versionsKey}
+                    pageSize={versionsPageSize}
+                    language={lang}
+                    canRestore={!readOnly}
+                    render={renderWith}
+                    onRestore={(_v, d) => restoreDesign(d)}
+                    onClose={() => { setPanel(null); setDrawer(null); }}
+                  />
                 ) : panel === 'data' ? (
                   <DataPanel design={design} change={change} schema={dataSchema} tokenPrefix={tokenPrefix} knownTags={allKnownTags} sample={sample} readOnly={readOnly} onClose={() => { setPanel(null); setDrawer(null); }} />
                 ) : (

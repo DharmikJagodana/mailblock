@@ -22,12 +22,12 @@ npm run reset-data   # start again from the seed data
 | --- | --- |
 | The host owns all data; mailblock stores nothing | `lib/server/store.ts` (a JSON file in `.data/`), `lib/server/seed.ts` |
 | REST routes mailblock reads through | `app/api/templates`, `app/api/components`, `app/api/themes` |
-| Catalogs and version source as fetch wrappers | `lib/client/catalogs.ts` |
+| Catalogs, version source and component save over HTTP with `httpCatalog` | `lib/client/catalogs.ts` |
 | `onSave` (Ctrl+S and the host's Save button), `onDirtyChange`, `onChange`, `onError` | `components/TemplateEditor.tsx` |
-| Failed save (the "Fail next save" box) and two-tab conflicts (409 via `expected`) | `TemplateEditor.tsx`, `app/api/templates/[id]/versions/route.ts` |
-| Version history passed in, 20 per page, cursor paging, compare any two | `HistoryPanel` in `TemplateEditor.tsx`; `pageOf` in `store.ts` |
+| Failed save (the "Fail next save" box) and two-tab conflicts (409 via `expected`, shown with `{ ok: false, message }`) | `TemplateEditor.tsx`, `app/api/templates/[id]/versions/route.ts` |
+| Version history passed in (`versions`), 20 per page, cursor paging, compare any two, restore | `TemplateEditor.tsx`; `pageOf` in `store.ts` |
 | Templates in several languages, `onLanguageChange` driving the host's badge, preview and server HTML | seed (welcome: en/de/ar, order: en/fr), `TemplateEditor.tsx` |
-| Components and themes from catalogs, tags (`stable`) and versions | seed, `componentCatalog` / `themeCatalog` |
+| Components and themes from catalogs, paged lists, new links pinned to `stable` | seed, `lib/server/paging.ts`, `TemplateEditor.tsx` |
 | `onSaveComponent` writing a new component to the host store | `app/api/components/route.ts` |
 | Server-side render on save and for sending, per language, with no editor | `lib/server/render.ts`, `GET /api/render?template=welcome&language=de` |
 

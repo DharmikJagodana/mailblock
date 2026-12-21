@@ -3,6 +3,7 @@
 import type { MissingComponentPolicy } from './enums';
 import type { Row, RowGroup, VersionSpec } from './design';
 import type { ThemeContent } from './theme';
+import type { VersionSource } from './editor';
 
 /**
  * A value a template may change in a component, e.g. the headline text or
@@ -64,10 +65,33 @@ export interface ComponentVersion extends ComponentContent {
  * database or API; mailblock never stores or saves anything. Versions are
  * immutable: a change is a new version, which your app creates.
  */
+/** What a list asks for when it loads a page at a time. */
+export interface PageRequest {
+  /** The `next` cursor of the page before; absent for the first page. */
+  cursor?: string;
+  /** How many items to return at most. */
+  limit: number;
+}
+
+/** One page of a list. */
+export interface Page<T> {
+  items: T[];
+  /** Pass back as `cursor` for the next page; absent or null on the last page. */
+  next?: string | null;
+}
+
+/**
+ * A list method may return everything as an array (and ignore the request),
+ * or one page at a time as { items, next }.
+ */
+export type ListResult<T> = Promise<T[] | Page<T>>;
+
 export interface ComponentCatalog {
-  listComponents(): Promise<ComponentInfo[]>;
+  /** Components, a page at a time if you like (the Components tab shows "Load more"). */
+  listComponents(page?: PageRequest): ListResult<ComponentInfo>;
   getComponent(id: string): Promise<ComponentInfo | null>;
-  listComponentVersions(id: string): Promise<VersionInfo[]>;
+  /** Versions, newest first. Pickers ask for the first 50; tags and "latest" come from getComponent. */
+  listComponentVersions(id: string, page?: PageRequest): ListResult<VersionInfo>;
   getComponentVersion(id: string, version: number): Promise<ComponentVersion | null>;
 }
 
@@ -109,9 +133,11 @@ export interface ThemeVersion {
 
 /** Read access to your themes. Same rules as ComponentCatalog. */
 export interface ThemeCatalog {
-  listThemes(): Promise<ThemeInfo[]>;
+  /** Themes. The theme picker loads every page. */
+  listThemes(page?: PageRequest): ListResult<ThemeInfo>;
   getTheme(id: string): Promise<ThemeInfo | null>;
-  listThemeVersions(id: string): Promise<VersionInfo[]>;
+  /** Versions, newest first. The version picker asks for the first 50. */
+  listThemeVersions(id: string, page?: PageRequest): ListResult<VersionInfo>;
   getThemeVersion(id: string, version: number): Promise<ThemeVersion | null>;
 }
 
@@ -146,3 +172,25 @@ export interface ComponentUse {
 
 /** A catalog that remembers what it read (cachedComponents, cachedThemes). `clear()` forgets everything, `clear(id)` one component or theme. */
 export type Cached<C> = C & { clear(id?: string): void };
+
+/** Options for httpCatalog. */
+export interface HttpCatalogOptions {
+  /** Where your API lives, e.g. "/api/mailblock" or "https://api.example.com/email". */
+  baseUrl: string;
+  /** Headers for every request (auth), or a function that returns them. */
+  headers?: Record<string, string> | (() => Record<string, string> | Promise<Record<string, string>>);
+  /** fetch's credentials mode, e.g. "include" for cookies on another origin. */
+  credentials?: RequestCredentials;
+  /** Your own fetch (tests, retries, a server-side caller). Default: the global fetch. */
+  fetch?: typeof fetch;
+}
+
+/** What httpCatalog returns: everything the editor reads, plus the component save. */
+export interface HttpCatalog {
+  components: ComponentCatalog;
+  themes: ThemeCatalog;
+  /** The version source for one template, for `<EmailEditor versions>` or HistoryPanel. */
+  versions(templateId: string): VersionSource;
+  /** POST a component; pass it as onSaveComponent. */
+  saveComponent(request: SaveComponentRequest): Promise<{ componentId: string; version: number }>;
+}
