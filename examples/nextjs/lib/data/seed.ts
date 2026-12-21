@@ -5,7 +5,7 @@
  */
 import * as api from '@mailblock/core/api';
 import { createBlock, createRow, setSubject, type EmailDesign } from '@mailblock/core/schema';
-import type { Db } from './store';
+import type { Db } from './types';
 
 const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
 

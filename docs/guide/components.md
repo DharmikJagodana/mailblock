@@ -53,4 +53,4 @@ Your API answers these (`limit` and `cursor` are optional; return an array to ig
 | `GET /templates/:id/versions?cursor=&limit=` | `{ items, next }` or `VersionInfo[]` |
 | `GET /templates/:id/versions/:version` | the `EmailDesign` saved as that version, or 404 |
 
-Any other error status throws, using `{ "error": "…" }` from the body as the message. `examples/nextjs` implements this API with Next.js route handlers.
+Any other error status throws, using `{ "error": "…" }` from the body as the message. `examples/nextjs` implements this API once (`lib/data/api.ts`) and runs it either as a Next.js route or inside the browser over IndexedDB, by passing its own `fetch`. The docs site publishes the browser version at [/mailblock/nextjs/](https://dharmikjagodana.github.io/mailblock/nextjs/).

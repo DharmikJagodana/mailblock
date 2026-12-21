@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # The live demo is built from the library's source, so changes there redeploy it too.
-    paths: ['docs/**', 'demo/**', 'src/**', 'playground/**', 'test/fixtures/**', 'package-lock.json', '.github/workflows/docs.yml']
+    paths: ['docs/**', 'demo/**', 'src/**', 'playground/**', 'examples/nextjs/**', 'test/fixtures/**', 'package-lock.json', '.github/workflows/docs.yml']
   workflow_dispatch:
 
 permissions:
@@ -36,6 +36,16 @@ jobs:
         env:
           DEMO_BASE: /mailblock/demo/
           DEMO_OUT: ../docs/.vitepress/dist/demo
+      # The Next.js sample as static files, served at /mailblock/nextjs/. With no
+      # API URL it keeps its data in each visitor's browser (IndexedDB).
+      - run: npm run build
+      - run: npm ci --no-audit --no-fund
+        working-directory: examples/nextjs
+      - run: npm run build:static
+        working-directory: examples/nextjs
+        env:
+          BASE_PATH: /mailblock/nextjs
+      - run: cp -r examples/nextjs/out docs/.vitepress/dist/nextjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

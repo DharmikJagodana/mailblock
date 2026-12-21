@@ -9,7 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { EmailEditor, EmailPreview, type EditorChange, type EditorError, type EmailEditorHandle } from '@mailblock/core/editor';
 import type { SaveComponentRequest } from '@mailblock/core/library';
 import type { EmailDesign } from '@mailblock/core/schema';
-import { ApiError, catalog, onRequest, requestLog, saveTemplate } from '@/lib/client/catalogs';
+import Link from 'next/link';
+import { ApiError, catalog, mode, onRequest, renderedHtml, requestLog, saveTemplate } from '@/lib/client/catalogs';
 
 type SaveState = { kind: 'saved'; version: number } | { kind: 'saving' } | { kind: 'failed'; message: string } | { kind: 'conflict'; message: string };
 
@@ -105,6 +106,18 @@ export function TemplateEditor({ templateId, name, initialDesign, initialVersion
     return () => window.removeEventListener('beforeunload', stop);
   }, [dirty]);
 
+  // The send path: the host API renders the stored version. Open the tab first, so the popup isn't blocked.
+  const showHtml = useCallback(async () => {
+    const tab = window.open('', '_blank');
+    try {
+      const html = await renderedHtml(templateId, latestVersion.current, language);
+      if (tab) tab.location.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    } catch (e) {
+      tab?.close();
+      push('error', `render: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }, [templateId, language, push]);
+
   const status =
     save.kind === 'saving' ? 'Saving…'
     : save.kind === 'failed' ? `Save failed: ${save.message}`
@@ -115,7 +128,7 @@ export function TemplateEditor({ templateId, name, initialDesign, initialVersion
   return (
     <div className="shell">
       <header className="bar">
-        <a href="/" className="back" aria-label="Back to templates">←</a>
+        <Link href="/" className="back" aria-label="Back to templates">←</Link>
         <div className="title">
           <strong>{name}</strong>
           <span className={`status is-${save.kind}${dirty ? ' is-dirty' : ''}`} data-testid="status">{status}</span>
@@ -126,7 +139,7 @@ export function TemplateEditor({ templateId, name, initialDesign, initialVersion
         </label>
         <button onClick={() => setPanel(panel === 'log' ? null : 'log')} className={panel === 'log' ? 'on' : ''}>Events</button>
         <button onClick={() => setPanel('preview')}>Preview</button>
-        <a className="btn" href={`/api/render?template=${templateId}&version=${save.kind === 'saved' ? save.version : latestVersion.current}${language ? `&language=${language}` : ''}`} target="_blank">Server HTML</a>
+        <button onClick={showHtml} title="The HTML the host API renders for the saved version, with no editor">{mode === 'api' ? 'Server HTML' : 'Send HTML'}</button>
         <button className="primary" disabled={!dirty || save.kind === 'saving'} onClick={() => editor.current?.save()}>Save</button>
       </header>
       <div className="work">
