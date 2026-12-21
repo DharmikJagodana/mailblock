@@ -138,9 +138,10 @@ export function createApi(store: Store, render: Renderer) {
       const out = await route(req, url, path.split('/').filter(Boolean));
       return out instanceof Response ? out : json(out);
     } catch (e) {
-      const status = e instanceof HttpError ? e.status : 500;
-      if (status === 500) console.error(e);
-      return json({ error: e instanceof Error ? e.message : String(e) }, status);
+      // Only our own HttpError messages go back to the caller; anything else is logged, not shown.
+      if (e instanceof HttpError) return json({ error: e.message }, e.status);
+      console.error(e);
+      return json({ error: 'Something went wrong on the host. Check its log.' }, 500);
     }
   };
 }
