@@ -10,9 +10,11 @@ import { useIcon, useT, useTx } from './config';
 import { applyIssueFix, ISSUE_FIELD_LABELS } from './QualityPanel';
 import { focusInspectorField } from './focus';
 import { IssueLevel } from '../types/enums';
+import { useFloating } from './floating';
 
 export function IssueMarker({ nodeId, kind }: { nodeId: string; kind: typeof NodeKind.Row | typeof NodeKind.Block }) {
   const t = useT();
+  const pop = useFloating<HTMLDivElement>();
   const tx = useTx();
   const icon = useIcon();
   const { issues, openIssue, setOpenIssue, update, select, linked, readOnly } = useEditor();
@@ -39,7 +41,7 @@ export function IssueMarker({ nodeId, kind }: { nodeId: string; kind: typeof Nod
         {list.length > 1 ? list.length : '!'}
       </button>
       {open && (
-        <div className="mb-issue-pop" role="dialog" aria-label={t('Problems')} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setOpenIssue(null))}>
+        <div className="mb-issue-pop" ref={pop} role="dialog" aria-label={t('Problems')} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setOpenIssue(null))}>
           {list.map((i, k) => {
             const field = ISSUE_FIELD_LABELS[i.code];
             return (

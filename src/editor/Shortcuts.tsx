@@ -2,6 +2,7 @@ import type { ShortcutGroup } from "../types/editor";
 import React, { useEffect, useRef } from 'react';
 import { useIcon, useT } from './config';
 import { EditorIcon } from '../types/enums';
+import { onTop } from './floating';
 
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 /** Key names that some keyboards print differently (Strg, Umschalt, Entf…). */
@@ -59,7 +60,7 @@ export function ShortcutsDialog({ onClose, canSave = false }: { onClose: () => v
     return () => back?.focus?.({ preventScroll: true });
   }, []);
   return (
-    <div className="mb-modal" onClick={onClose}>
+    <div className="mb-modal" ref={onTop} onClick={onClose}>
       <div
         ref={ref}
         className="mb-modal-panel mb-shortcuts"

@@ -1,5 +1,6 @@
 import type { ToolbarMenuItem } from "../types/editor";
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { useFloating } from './floating';
 
 export function ToolbarMenu({
   icon,
@@ -23,6 +24,7 @@ export function ToolbarMenu({
   title?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const pop = useFloating<HTMLDivElement>();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -83,7 +85,7 @@ export function ToolbarMenu({
         {badge}
       </button>
       {open && (
-        <div className="mb-menu-pop" role="menu" id={id} aria-label={label}>
+        <div className="mb-menu-pop" ref={pop} role="menu" id={id} aria-label={label}>
           {items.map((it, k) => {
             const cls = it.className ? ` ${it.className}` : '';
             if (it.kind === 'separator') return <div key={k} className={`mb-menu-sep${cls}`} role="separator" />;
