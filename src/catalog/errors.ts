@@ -64,6 +64,8 @@ export const ErrorText = {
   unsafeLink: (key: string, value: string, hint: string) => `${key}: "${value}" is not a safe link. ${hint}.`,
   notLanguageCode: (lang: unknown) => `Not a language code: ${JSON.stringify(lang)}`,
   notJson: (reason: string) => `Not valid JSON: ${reason}`,
+  notADesign: () => 'Not an email design: it has neither rows nor body.',
+  partNotUsable: (part: string, expected: string) => `"${part}" should be ${expected}; it was left out.`,
   // Editor
   outsideEditor: () => 'useEditor must be used inside <EmailEditor>',
   historyNeedsDesign: () => 'HistoryPanel needs a design prop outside <EmailEditor>.',

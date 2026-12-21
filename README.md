@@ -90,7 +90,8 @@ export function TemplateEditor({ design, schema, theme }) {
 
 | Method | What it does |
 | --- | --- |
-| `getDesign()`, `setDesign(design)` | Read or replace the design object. `setDesign` clears undo history. |
+| `getDesign()`, `setDesign(design)` | Read or replace the design object. `setDesign` is for opening another email: it clears undo history and counts as saved. |
+| `restore(design)` | Bring back an older version as an edit: it can be undone, and the email counts as unsaved until `onSave` stores it. Use it in `HistoryPanel`'s `onRestore`. |
 | `exportJson({ pretty? })` | The design as a JSON string. |
 | `exportHtml(options)` | Render the current design: `{ html, text, mjml, warnings, errors, sizeKb }`. Options include `theme` (a whole theme object), `data`, `compact`, `templateLanguage`. |
 | `renderHtml(design, options)` | Render any design with the editor's custom blocks, components and themes. |

@@ -484,6 +484,7 @@ export const EDITOR_MESSAGES: readonly string[] = [
   "No text",
   "No theme",
   "No total",
+  "No {language} version; main language shown",
   "None ({value})",
   "Nothing",
   "Nothing (hide)",

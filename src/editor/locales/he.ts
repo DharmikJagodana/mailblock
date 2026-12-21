@@ -146,6 +146,7 @@ const he: Record<string, string> = {
   "Compact (12K)": "מקוצר (12K)",
   "Compare side by side": "השוואה זה לצד זה",
   "Compare versions": "השוואת גרסאות",
+  "No {language} version; main language shown": "אין גרסה ב-{language}; מוצגת השפה הראשית",
   Components: "רכיבים",
   Conditional: "מותנה",
   Containers: "מכלים",

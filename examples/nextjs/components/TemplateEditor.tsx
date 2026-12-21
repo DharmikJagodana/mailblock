@@ -159,14 +159,9 @@ export function TemplateEditor({ templateId, name, initialDesign, initialVersion
               onSelect={(sel) => editor.current?.select(sel)}
               render={(d, o) => editor.current!.renderHtml(d, o)}
               onRestore={(v, d) => {
-                const ed = editor.current!;
-                const before = ed.getDesign();
-                ed.setDesign(d);
-                // Workaround (friction #4): setDesign counts the restored design as saved and
-                // clears undo, so Save stays disabled. Marking the old design as "saved" makes
-                // the restored one count as an unsaved change.
-                ed.markSaved(before);
-                push('change', `Restored v${v} (host called setDesign + markSaved(before))`);
+                // An undoable edit that leaves the email unsaved, so Save stores it as a new version.
+                editor.current?.restore(d);
+                push('change', `Restored v${v}`);
               }}
               onClose={() => setPanel(null)}
             />

@@ -236,7 +236,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
             onClose={() => setPanel(null)}
             render={(d, opts) => renderEmailInBrowser(d, { components: store, themes: store, ...opts })}
             onRestore={(v, d) => {
-              ref.current?.setDesign(d);
+              ref.current?.restore(d);
               setStatus(`Restored v${v}`);
             }}
           />

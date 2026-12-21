@@ -146,6 +146,7 @@ const ar: Record<string, string> = {
   "Compact (12K)": "مختصر (12 ألف)",
   "Compare side by side": "مقارنة جنبًا إلى جنب",
   "Compare versions": "مقارنة الإصدارات",
+  "No {language} version; main language shown": "لا توجد نسخة {language}؛ تُعرض اللغة الرئيسية",
   Components: "المكوّنات",
   Conditional: "شرطي",
   Containers: "حاويات",

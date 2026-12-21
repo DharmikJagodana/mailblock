@@ -222,3 +222,9 @@ export interface ReplacedTag {
   value: string;
   noTrack: boolean;
 }
+
+/** One remembered catalog read. */
+export interface CacheEntry {
+  at: number;
+  value: Promise<unknown>;
+}

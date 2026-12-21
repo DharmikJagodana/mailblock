@@ -16,6 +16,8 @@ export async function resolveDesign(
   source: ComponentSource,
   opts: ResolveOptions = {}
 ): Promise<{ design: EmailDesign; used: ResolvedUse[]; warnings: string[] }> {
+  // A localized design (localizeDesign) says its language in body.lang; components use their own translations for it.
+  const language = opts.language !== undefined ? opts.language : (design.body?.lang ?? null);
   const used: ResolvedUse[] = [];
   const warnings: string[] = [];
   const infoCache = new Map<string, Promise<Awaited<ReturnType<ComponentSource['getComponent']>>>>();
@@ -65,7 +67,7 @@ export async function resolveDesign(
         continue;
       }
       if (depth === 0) used.push({ rowId: row.id, componentId: ref.componentId, requested: ref.version, version: n });
-      const inst = instantiate(content, ref.overrides, (id) => `${row.id}__${id}`);
+      const inst = instantiate(content, ref.overrides, (id) => `${row.id}__${id}`, language);
       inst.warnings.forEach((w) => warnings.push(WarningText.inComponent(meta.name, w)));
       Object.assign(groups, inst.groups);
       const inner = await expand(inst.rows, groups, depth + 1, [...chain, ref.componentId]);

@@ -40,6 +40,34 @@ test.describe('editing', () => {
     expect((await events()).at(-1)).toBe('{"type":"dirty","dirty":false}');
   });
 
+  test('Ctrl+S saves while typing in a text block', async ({ page }) => {
+    await openEditor(page);
+    const saves = () => page.evaluate(() => ((window as unknown as { __mbEvents?: { type: string }[] }).__mbEvents ?? []).filter((e) => e.type === 'save').length);
+    const heading = page.locator('.mb-canvas .mb-block', { hasText: 'Your quote is ready' }).first();
+    await heading.click();
+    await heading.locator('[contenteditable="true"]').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' today');
+    // Still typing: focus is in the text.
+    await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.isContentEditable)).toBe(true);
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.pg-title')).toContainText(/Saved as v\d+/);
+    await expect.poll(saves).toBe(1);
+  });
+
+  test('restoring a version from History is an unsaved edit that can be undone', async ({ page }) => {
+    await openEditor(page);
+    await page.getByRole('button', { name: 'History', exact: true }).click();
+    const panel = page.locator('.mb-history');
+    await panel.locator('.mb-version').filter({ hasText: 'v2' }).click();
+    const dirty = () => page.evaluate(() => ((window as unknown as { __mbEvents?: { type: string; dirty?: boolean }[] }).__mbEvents ?? []).filter((e) => e.type === 'dirty').at(-1)?.dirty ?? false);
+    await panel.getByRole('button', { name: /^Restore/ }).click();
+    await expect.poll(dirty).toBe(true);
+    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect.poll(dirty).toBe(false);
+  });
+
   test('history loads versions a page at a time and compares any two', async ({ page }) => {
     await openEditor(page);
     await page.getByRole('button', { name: 'History', exact: true }).click();

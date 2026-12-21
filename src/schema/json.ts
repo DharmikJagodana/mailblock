@@ -20,5 +20,14 @@ export function importJson(input: string | unknown): ImportJsonResult {
     }
   }
   const { design, warnings } = normalizeDesign(raw);
-  return { design, warnings, issues: validateDesign(design).issues };
+  // normalizeDesign makes something usable out of anything; say what it had to throw away,
+  // so a server can't mistake garbage for an empty email.
+  const shape: ValidationIssue[] = [];
+  const r = raw as Record<string, unknown> | null;
+  if (!r || typeof r !== 'object' || Array.isArray(r) || (r.rows === undefined && r.body === undefined)) shape.push({ path: 'design', message: ErrorText.notADesign() });
+  else {
+    if (r.rows !== undefined && !Array.isArray(r.rows)) shape.push({ path: 'design.rows', message: ErrorText.partNotUsable('rows', 'a list') });
+    if (r.body !== undefined && (typeof r.body !== 'object' || r.body === null || Array.isArray(r.body))) shape.push({ path: 'design.body', message: ErrorText.partNotUsable('body', 'an object') });
+  }
+  return { design, warnings, issues: [...shape, ...validateDesign(design).issues] };
 }

@@ -180,7 +180,7 @@ export function TemplatePage({ lib, id, go, notify }: { lib: Library; id: string
               onClose={() => setPanel(null)}
               render={(d, opts) => renderEmailInBrowser(d, { components: lib, themes: lib, customBlocks: RENDERERS, ...opts })}
               onRestore={(v, d) => {
-                editor.current?.setDesign(d);
+                editor.current?.restore(d);
                 setStatus(`Restored v${v} as a draft`);
               }}
             />
