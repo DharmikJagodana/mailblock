@@ -146,6 +146,7 @@ const de: Record<string, string> = {
   "Compact (12K)": "Kompakt (12K)",
   "Compare side by side": "Nebeneinander vergleichen",
   "Compare versions": "Versionen vergleichen",
+  "No {language} version; main language shown": "Keine Version auf {language}; Hauptsprache angezeigt",
   Components: "Komponenten",
   Conditional: "Bedingt",
   Containers: "Container",

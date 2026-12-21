@@ -297,7 +297,10 @@ function CompareDialog({ before, after, beforeLabel, afterLabel, changes, render
         <div className="mb-compare-body">
           {[beforeLabel, afterLabel].map((label, i) => (
             <figure key={i} className="mb-compare-side">
-              <figcaption>{label}</figcaption>
+              <figcaption>
+                {label}
+                {language && ![before, after][i].translations?.[language] && <span className="mb-muted"> · {t('No {language} version; main language shown', { language })}</span>}
+              </figcaption>
               <div className="mb-compare-frame">
                 {html ? <iframe title={label} srcDoc={html[i]} style={{ width }} sandbox="" /> : <div className="mb-muted mb-center">{t('Rendering…')}</div>}
               </div>

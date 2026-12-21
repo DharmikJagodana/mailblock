@@ -10,6 +10,7 @@ import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useSensor, useSensors, KeyboardSensor, CollisionDetection, Modifier } from '@dnd-kit/core';
 import { sampleData as makeSampleData } from '../data/sample';
 import { renderEmailInBrowser } from '../render/browser';
+import { cachedComponents, cachedThemes } from '../library/cache';
 import { cloneWithNewIds, createBlock, createDesign, createRow } from '../schema/defaults';
 import { normalizeDesign } from '../schema/normalize';
 import { exportJson } from '../schema/json';
@@ -89,7 +90,11 @@ const chipAtCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform })
 };
 
 export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(function EmailEditor(props, ref) {
-  const { value, onChange, onSave, onDirtyChange, onError, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = Device.Desktop, onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components = null, onEditComponent, onSaveComponent, onLanguageChange, onAppearanceChange, themes = null, theme: themeProp = null } = props;
+  const { value, onChange, onSave, onDirtyChange, onError, dataSchema = null, mergeTags: extraTags, tokenPrefix = 'item', onUploadImage, savedRows = [], onSaveRow, readOnly = false, toolbar = {}, appearance, config, toolbarExtra, viewport: viewportProp, defaultViewport = Device.Desktop, onViewportChange, onHistoryChange, onSelectionChange, className, style, customBlocks: customList, fonts = [], canLock = true, knownTags, components: componentsProp = null, onEditComponent, onSaveComponent, onLanguageChange, onAppearanceChange, themes: themesProp = null, theme: themeProp = null } = props;
+  // The canvas, panels and previews read the same components and themes again and again:
+  // ask your catalogs once (versions never change; lists and info are kept for 30 seconds).
+  const components = useMemo(() => (componentsProp ? cachedComponents(componentsProp) : null), [componentsProp]);
+  const themes = useMemo(() => (themesProp ? cachedThemes(themesProp) : null), [themesProp]);
   const cfg = useResolvedConfig(config);
   const uiLocale = cfg.locale;
   const customBlocks = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, d])), [customList]);
@@ -317,6 +322,9 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
       return;
     }
     const [pb, nb, pr, nr] = [allBlocks(prev).length, allBlocks(design).length, prev.rows.length, design.rows.length];
+    const linked = (d: EmailDesign) => d.rows.filter((r) => r.component).length;
+    // Rows that became a linked component: their blocks now live in the component, nothing was deleted.
+    if (linked(design) > linked(prev) && nr <= pr) return;
     if (nr < pr) announce(cfg.t(pr - nr > 1 ? '{n} rows deleted' : 'Row deleted', { n: pr - nr }), true);
     else if (nb < pb) announce(cfg.t('Block deleted'), true);
     else if (nb > pb || nr > pr) {
@@ -352,24 +360,39 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   saveCb.current = onSave;
   const designRef = useRef(design);
   designRef.current = design;
-  const save = useCallback(async (): Promise<boolean> => {
+  // One save at a time: save() while a save is running returns that save's result instead of
+  // calling onSave again (two quick Ctrl+S presses used to store the email twice).
+  const saving = useRef<Promise<boolean> | null>(null);
+  const save = useCallback((): Promise<boolean> => {
     const cb = saveCb.current;
-    if (!cb) return false;
+    if (!cb) return Promise.resolve(false);
+    if (saving.current) return saving.current;
     const d = designRef.current;
-    try {
-      const ok = (await cb(d)) !== false;
-      if (ok) setSaved(d);
-      return ok;
-    } catch (e) {
-      reportError(EditorErrorSource.Save, e);
-      announceRef.current(cfgRef.current.t('Couldn’t save the email.'));
-      return false;
-    }
+    const run = (async () => {
+      try {
+        const ok = (await cb(d)) !== false;
+        if (ok) setSaved(d);
+        return ok;
+      } catch (e) {
+        reportError(EditorErrorSource.Save, e);
+        announceRef.current(cfgRef.current.t('Couldn’t save the email.'));
+        return false;
+      } finally {
+        saving.current = null;
+      }
+    })();
+    saving.current = run;
+    return run;
   }, [reportError]);
 
   useImperativeHandle(ref, () => ({
     getDesign: () => design,
     setDesign: load,
+    restore: (d) => {
+      if (readOnly) return;
+      const next = normalizeDesign(d).design;
+      history.set(() => next);
+    },
     save,
     isDirty: () => designRef.current !== saved,
     markSaved: (d) => setSaved(d ?? designRef.current),
@@ -394,7 +417,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     setLanguage: (l) => setEditLang(l && l !== defaultLanguage(design) ? l : null),
     openData: () => setPanel(EditorPanel.Data),
     closeData: () => setPanel((p) => (p === EditorPanel.Data ? null : p)),
-  }), [design, lang, history, renderWith, viewport, setViewport, selection, setSelection, load, save, saved]);
+  }), [design, lang, history, renderWith, viewport, setViewport, selection, setSelection, load, save, saved, readOnly]);
 
   const isLocked = useCallback(
     (id: string) => {
@@ -584,6 +607,21 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     return () => document.removeEventListener('pointerdown', onDown, true);
   }, []);
 
+  // Ctrl/Cmd+S. Listens in the capture phase so it works while typing too, like Save does
+  // everywhere else: text fields stop their keys from bubbling up to the window.
+  useEffect(() => {
+    const onSaveKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 's' || !saveCb.current) return;
+      const el = e.target as HTMLElement;
+      const inEditor = !!rootRef.current?.contains(el) || ((el === document.body || el === document.documentElement) && engaged.current);
+      if (!inEditor) return;
+      e.preventDefault();
+      void save();
+    };
+    window.addEventListener('keydown', onSaveKey, true);
+    return () => window.removeEventListener('keydown', onSaveKey, true);
+  }, [save]);
+
   // Keyboard: undo / redo / delete selected / escape.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -592,11 +630,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
       if (!inEditor) return;
       const typing = el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
       const mod = e.metaKey || e.ctrlKey;
-      if (mod && e.key.toLowerCase() === 's' && !e.shiftKey && !e.altKey && saveCb.current) {
-        // Works while typing too, like Save does everywhere else.
-        e.preventDefault();
-        void save();
-      } else if (mod && e.key.toLowerCase() === 'z' && !typing) {
+      if (mod && e.key.toLowerCase() === 'z' && !typing) {
         e.preventDefault();
         if (e.shiftKey) redo();
         else undo();

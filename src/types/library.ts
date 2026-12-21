@@ -21,6 +21,13 @@ export interface ComponentContent {
   rows: Row[];
   groups?: Record<string, RowGroup>;
   slots: Slot[];
+  /**
+   * Words, links and images in other languages, by language code and content
+   * key ("<blockId>.html"), e.g. { de: { "b_x1.html": "<p>Hallo</p>" } }.
+   * Filled from the template's language versions when rows become a component,
+   * and used when an email is shown or rendered in that language.
+   */
+  translations?: Record<string, Record<string, unknown>>;
 }
 
 /** Tags point names at version numbers, e.g. { stable: 2, "black-friday": 4 }. "latest" is always the newest. */
@@ -122,6 +129,8 @@ export interface ResolvedUse {
 }
 
 export interface ResolveOptions {
+  /** Language to show components in (their own translations). Default: the design's body.lang, which localizeDesign sets. */
+  language?: string | null;
   /** What to do when a component or version can't be found. Default "error". */
   onMissing?: MissingComponentPolicy;
   /** Linked components inside components are resolved up to this depth. Default 5. */
@@ -134,3 +143,6 @@ export interface ComponentUse {
   version: VersionSpec;
   overrides: Record<string, unknown>;
 }
+
+/** A catalog that remembers what it read (cachedComponents, cachedThemes). `clear()` forgets everything, `clear(id)` one component or theme. */
+export type Cached<C> = C & { clear(id?: string): void };

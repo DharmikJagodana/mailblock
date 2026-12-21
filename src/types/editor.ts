@@ -292,8 +292,13 @@ export interface ToolbarOptions {
 export interface EmailEditorHandle {
   /** The current design object. */
   getDesign: () => EmailDesign;
-  /** Replace the design (clears undo history). */
+  /** Replace the design (clears undo history). Use it to open another email; the result counts as saved. */
   setDesign: (design: EmailDesign) => void;
+  /**
+   * Bring back an older version as an edit: it can be undone, and the email
+   * counts as unsaved until onSave stores it. Use it from HistoryPanel's onRestore.
+   */
+  restore: (design: EmailDesign) => void;
   /** The current design as a JSON string, ready for your app to store. */
   exportJson: (opts?: ExportJsonOptions) => string;
   /**

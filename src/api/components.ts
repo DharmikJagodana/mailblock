@@ -4,7 +4,8 @@ import type { ComponentContent, ComponentUse, Slot } from "../types/library";
 import { z } from 'zod';
 import { createRow, newId } from '../schema/defaults';
 import { BlockPropsSchemas, VersionSpecSchema } from '../schema/zod';
-import { MailblocksError } from './functions';
+import { MailblocksError, createDesign } from './functions';
+import { setContent } from './content';
 import { ErrorText, WarningText } from '../catalog';
 import { ErrorCode, Edge } from '../types/enums';
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -99,10 +100,13 @@ export function listComponentRefs(design: EmailDesign): ComponentUse[] {
 export function instantiate(
   content: ComponentContent,
   overrides: Record<string, unknown> = {},
-  rename: (id: string) => string = (id) => newId(id.split('_')[0] || 'n')
+  rename: (id: string) => string = (id) => newId(id.split('_')[0] || 'n'),
+  language?: string | null
 ): { rows: Row[]; groups: Record<string, RowGroup>; warnings: string[] } {
   const warnings: string[] = [];
-  const rows: Row[] = clone(content.rows);
+  let rows: Row[] = clone(content.rows);
+  const translated = (language && content.translations?.[language]) || null;
+  if (translated) rows = translateRows(rows, content.groups, translated);
   const slots = new Map<string, Slot>((content.slots ?? []).map((s) => [s.id, s]));
   for (const [slotId, value] of Object.entries(overrides)) {
     const slot = slots.get(slotId);
@@ -110,6 +114,8 @@ export function instantiate(
       warnings.push(WarningText.unknownSlot(slotId));
       continue;
     }
+    // A template's override is written in the main language; the component's own translation wins in other languages.
+    if (translated && `${slot.blockId}.${slot.prop}` in translated) continue;
     const block = rows.flatMap((r) => r.columns.flatMap((c) => c.blocks)).find((b) => b.id === slot.blockId);
     if (!block) {
       warnings.push(WarningText.slotMissingBlock(slotId));
@@ -173,17 +179,51 @@ export function componentFromRows(design: EmailDesign, input: { rowIds: string[]
   for (const s of input.slots ?? []) {
     if (!blockIds.has(s.blockId)) throw new MailblocksError(ErrorCode.InvalidInput, ErrorText.slotOutsideRows(s.id, s.blockId));
   }
-  return { rows, ...(Object.keys(groups).length ? { groups } : {}), slots: input.slots ?? [] };
+  // The rows' language versions travel with them, so linking doesn't lose them.
+  const translations: Record<string, Record<string, unknown>> = {};
+  for (const [language, v] of Object.entries(design.translations ?? {})) {
+    const mine = Object.entries(v.content).filter(([k, t]) => blockIds.has(k.split('.')[0]) && t.text !== undefined && t.text !== null && t.text !== '');
+    if (mine.length) translations[language] = Object.fromEntries(mine.map(([k, t]) => [k, t.text]));
+  }
+  return { rows, ...(Object.keys(groups).length ? { groups } : {}), slots: input.slots ?? [], ...(Object.keys(translations).length ? { translations } : {}) };
 }
 
 /** Replace rows (next to each other) with one linked row, e.g. right after saving them as a component. */
 export function linkRows(design: EmailDesign, input: { rowIds: string[]; componentId: string; version?: VersionSpec }): CreateResult {
   const idx = input.rowIds.map((id) => rowAt(design, id)).sort((a, b) => a - b);
   if (idx.some((v, k) => k > 0 && v !== idx[k - 1] + 1)) throw new MailblocksError(ErrorCode.NotAllowed, ErrorText.rowsNotAdjacent());
-  const row = makeComponentRow({ componentId: input.componentId, version: input.version ?? 'latest' });
+  // The linked row keeps the first row's id, so history and diffs see one row that became a link.
+  const row = { ...makeComponentRow({ componentId: input.componentId, version: input.version ?? 'latest' }), id: design.rows[idx[0]].id };
+  const gone = new Set(idx.flatMap((k) => design.rows[k].columns.flatMap((c) => c.blocks.map((b) => b.id))));
   const rows = [...design.rows];
   rows.splice(idx[0], idx.length, row);
   const used = new Set(rows.map((r) => r.group).filter(Boolean));
   const groups = Object.fromEntries(Object.entries(design.groups ?? {}).filter(([g]) => used.has(g)));
-  return { design: { ...design, rows, groups }, id: row.id };
+  // Their translations now live in the component (componentFromRows copies them); drop the template's copies.
+  let translations = design.translations;
+  if (translations) {
+    translations = Object.fromEntries(
+      Object.entries(translations).map(([l, v]) => [l, { ...v, content: Object.fromEntries(Object.entries(v.content).filter(([k]) => !gone.has(k.split('.')[0]))) }])
+    );
+  }
+  return { design: { ...design, rows, groups, ...(translations ? { translations } : {}) }, id: row.id };
+}
+
+/** Component rows with one language's words, links and images written in (as localizeDesign does for a template). */
+function translateRows(rows: Row[], groups: Record<string, RowGroup> | undefined, content: Record<string, unknown>): Row[] {
+  const host = { ...createDesign().design, rows, groups: groups ?? {} } as EmailDesign;
+  try {
+    return setContent(host, { content }).design.rows;
+  } catch {
+    // A translation that no longer fits its field: write the ones that do, one by one.
+    let d = host;
+    for (const [k, v] of Object.entries(content)) {
+      try {
+        d = setContent(d, { content: { [k]: v } }).design;
+      } catch {
+        /* skip */
+      }
+    }
+    return d.rows;
+  }
 }

@@ -24,8 +24,20 @@ export default defineConfig({
   target: 'es2020',
   external: ['react', 'react-dom', 'react/jsx-runtime', 'mjml', 'mjml-browser', '@dnd-kit/core'],
   async onSuccess() {
-    const { copyFile, mkdir } = await import('node:fs/promises');
+    const { copyFile, mkdir, readFile, writeFile } = await import('node:fs/promises');
     await mkdir('dist/editor', { recursive: true });
     await copyFile('src/editor/styles.css', 'dist/editor/styles.css');
+    // The editor is a client component: mark its entry so React Server Component frameworks
+    // (Next.js App Router and others) can import it without a wrapper. Only this entry: the
+    // renderer, schema and API stay usable on the server. The source map moves down one line.
+    for (const ext of ['js', 'cjs']) {
+      const file = `dist/editor/index.${ext}`;
+      const code = await readFile(file, 'utf8');
+      if (code.startsWith('"use client"')) continue;
+      await writeFile(file, `"use client";\n${code}`);
+      const map = JSON.parse(await readFile(`${file}.map`, 'utf8'));
+      map.mappings = `;${map.mappings}`;
+      await writeFile(`${file}.map`, JSON.stringify(map));
+    }
   },
 });

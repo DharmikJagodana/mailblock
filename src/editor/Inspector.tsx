@@ -1175,6 +1175,7 @@ function SaveAsComponent({ rowIds, defaultName }: { rowIds: string[]; defaultNam
             const content = componentFromRows(design, { rowIds });
             const saved = await onSaveComponent({ ...(isNew ? { name: name.trim() } : { componentId: target }), ...(note ? { note } : {}), content });
             setMsg(t('Saved {name} v{v}.', { name: saved.componentId, v: saved.version }));
+            (components as { clear?: (id?: string) => void } | null)?.clear?.(saved.componentId);
             list.reload();
             if (link) {
               const linked = linkRows(design, { rowIds, componentId: saved.componentId, version: 'latest' });
