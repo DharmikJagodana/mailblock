@@ -26,6 +26,7 @@ export default defineConfig({
         items: [
           { text: 'Getting started', link: '/guide/getting-started' },
           { text: 'The editor', link: '/guide/editor' },
+          { text: 'Without React (script tag)', link: '/guide/embed' },
           { text: 'Configuring the editor', link: '/guide/config' },
           { text: 'Styling the editor', link: '/guide/design-system' },
           { text: 'Functional API', link: '/guide/api' },

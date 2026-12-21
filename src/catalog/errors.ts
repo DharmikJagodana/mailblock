@@ -65,6 +65,8 @@ export const ErrorText = {
   notLanguageCode: (lang: unknown) => `Not a language code: ${JSON.stringify(lang)}`,
   notJson: (reason: string) => `Not valid JSON: ${reason}`,
   httpFailed: (method: string, url: string, status: number) => `${method} ${url} failed with HTTP ${status}.`,
+  noMountTarget: (target: string) => `No element matches "${target}"; give mount() an element or a selector that finds one.`,
+  editorDestroyed: () => 'This editor was destroyed; mount a new one.',
   notADesign: () => 'Not an email design: it has neither rows nor body.',
   partNotUsable: (part: string, expected: string) => `"${part}" should be ${expected}; it was left out.`,
   // Editor

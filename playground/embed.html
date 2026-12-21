@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>mailblock mount()</title>
+  <link rel="stylesheet" href="../src/editor/styles.css">
+  <style>html, body { margin: 0; height: 100%; } #editor { height: 100vh; }</style>
+</head>
+<body>
+  <div id="editor"></div>
+  <!-- mount() with no React in the page's own code (e2e/embed.spec.ts). -->
+  <script type="module">
+    import { mount } from '../src/embed/browser.ts';
+    window.__saves = [];
+    window.__dirty = [];
+    window.mb = mount('#editor', {
+      style: { height: '100%' },
+      onSave: (design) => { window.__saves.push(design); },
+      onDirtyChange: (dirty) => { window.__dirty.push(dirty); },
+    });
+    window.mount = mount;
+  </script>
+</body>
+</html>

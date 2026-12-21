@@ -1,7 +1,7 @@
 import type { ContentField, ContentWarning } from "../types/api";
 import type { Block, EmailDesign } from "../types/design";
 import type { Text } from "../types/text";
-import { z } from 'zod';
+import * as z from 'zod';
 import { safeUrl } from '../data/format';
 import { sanitizeRichText } from '../render/sanitize';
 import { MailblocksError } from './functions';

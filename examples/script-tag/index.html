@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mailblock with a script tag</title>
+  <style>
+    html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; }
+    body { display: flex; flex-direction: column; }
+    header { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid #e5e7eb; }
+    header .status { flex: 1; color: #6b7280; }
+    #editor { flex: 1; min-height: 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>No React, no bundler</strong>
+    <span class="status" id="status">Loading…</span>
+    <button id="save" disabled>Save</button>
+    <button id="reset">Reset</button>
+  </header>
+  <div id="editor"></div>
+
+  <!-- From npm: https://unpkg.com/@mailblock/core/dist/browser/mailblock.global.js -->
+  <script src="../../dist/browser/mailblock.global.js"></script>
+  <script>
+  (function () {
+    // The host owns the data. This page keeps one design in localStorage.
+    var KEY = 'mailblock-script-tag-demo';
+    var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    var status = document.getElementById('status');
+    var saveButton = document.getElementById('save');
+
+    Mailblock.mount('#editor', {
+      defaultValue: saved || undefined,
+      style: { height: '100%' },
+      onSave: function (design) {
+        localStorage.setItem(KEY, JSON.stringify(design));
+        status.textContent = 'Saved at ' + new Date().toLocaleTimeString();
+      },
+      onDirtyChange: function (dirty) {
+        saveButton.disabled = !dirty;
+        if (dirty) status.textContent = 'Unsaved changes';
+      },
+      onError: function (e) { status.textContent = 'Error: ' + e.message; },
+    }).then(function (editor) {
+      status.textContent = saved ? 'Loaded your saved design' : 'New design';
+      saveButton.onclick = function () { editor.save(); };
+      document.getElementById('reset').onclick = function () {
+        localStorage.removeItem(KEY);
+        location.reload();
+      };
+      window.mailblockEditor = editor; // try mailblockEditor.exportHtml() in the console
+    });
+  })();
+  </script>
+</body>
+</html>

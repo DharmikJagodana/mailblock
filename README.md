@@ -136,6 +136,20 @@ When rendering outside the editor, pass the same renderers: `renderEmail(design,
 
 Set **Ends at** to a date-time or a date field (`{{item.close_date}}`) and a time zone. Without an image URL, the timer shows the time left when the email is rendered. For a live, ticking timer, point **Timer image URL** at your own GIF endpoint, with placeholders `{end}`, `{bg}`, `{color}`, `{labelColor}`, `{fontSize}` and `{labels}`.
 
+### Without React
+
+`mount(element, options)` puts the editor on any page, with the same options as the props and the same methods as the ref, plus `update` and `destroy`. `dist/browser` is a script-tag build with React inside:
+
+```html
+<div id="editor" style="height: 100vh"></div>
+<script src="https://unpkg.com/@mailblock/core/dist/browser/mailblock.global.js"></script>
+<script>
+  Mailblock.mount('#editor', { onSave: (design) => save(design) }).then((editor) => { /* editor.getDesign() … */ });
+</script>
+```
+
+With a bundler, `import { mount } from '@mailblock/core/embed'` uses your own React. See [docs/guide/embed.md](docs/guide/embed.md).
+
 ## Functional API
 
 Every change to a design is a small, pure function in `@mailblock/core/api`. Each takes `(design, input)`, returns `{ design }` (plus `id` when it creates something), never mutates its input, and throws a `MailblocksError` with a `code` and a readable message on bad input. The editor, an MCP server, a REST API or a script can all call the same functions.

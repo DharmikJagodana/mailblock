@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as z from 'zod';
 import { VersionSpecSchema, WebFontSchema } from '../schema/zod';
 
 const tokenValue = z.union([z.string(), z.number()]);

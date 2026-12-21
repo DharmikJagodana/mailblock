@@ -16,13 +16,14 @@ export default defineConfig({
     'compat/index': 'src/compat/index.ts',
     'send/index': 'src/send/index.ts',
     'editor/index': 'src/editor/index.ts',
+    'embed/index': 'src/embed/index.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,
   sourcemap: true,
   clean: true,
   target: 'es2020',
-  external: ['react', 'react-dom', 'react/jsx-runtime', 'mjml', 'mjml-browser', '@dnd-kit/core'],
+  external: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'mjml', 'mjml-browser', '@dnd-kit/core'],
   async onSuccess() {
     const { copyFile, mkdir, readFile, writeFile } = await import('node:fs/promises');
     await mkdir('dist/editor', { recursive: true });

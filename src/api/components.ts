@@ -1,7 +1,7 @@
 import type { CreateResult, Position, Result } from "../types/api";
 import type { Block, ComponentRef, EmailDesign, Row, RowGroup, VersionSpec } from "../types/design";
 import type { ComponentContent, ComponentUse, Slot } from "../types/library";
-import { z } from 'zod';
+import * as z from 'zod';
 import { createRow, newId } from '../schema/defaults';
 import { BlockPropsSchemas, VersionSpecSchema } from '../schema/zod';
 import { MailblocksError, createDesign } from './functions';
