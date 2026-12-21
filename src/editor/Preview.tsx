@@ -6,7 +6,7 @@ import type { ComponentSource, ThemeSource } from "../types/library";
 import type { CustomBlockRenderer, RenderResult } from "../types/render";
 import type { ResolvedTheme } from "../types/theme";
 import React, { useEffect, useMemo, useState } from 'react';
-import { renderEmailInBrowser } from '../render/browser';
+import { renderEmailLazily as renderEmailInBrowser } from '../render/lazy';
 import { EditorContext } from './context';
 import { ConfigContext, DEFAULT_RESOLVED_CONFIG, useIcon, useResolvedConfig, useT, useUiLocale } from './config';
 import { languageName } from './langCodes';

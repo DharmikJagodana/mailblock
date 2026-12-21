@@ -1,7 +1,7 @@
 import type { BlockInput, CreateResult, OutlineRow, Position, Result, RowInput } from "../types/api";
 import type { Block, BodyProps, Column, ColumnProps, Condition, EmailDesign, RepeatSpec, Row, RowGroup, RowProps, Visibility } from "../types/design";
 import type { Device } from "../types/enums";
-import { z } from 'zod';
+import * as z from 'zod';
 import {
   cloneWithNewIds,
   createBlock,

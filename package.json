@@ -121,6 +121,18 @@
       }
     },
     "./editor/styles.css": "./dist/editor/styles.css",
+    "./embed": {
+      "import": {
+        "types": "./dist/embed/index.d.ts",
+        "default": "./dist/embed/index.js"
+      },
+      "require": {
+        "types": "./dist/embed/index.d.cts",
+        "default": "./dist/embed/index.cjs"
+      }
+    },
+    "./browser": "./dist/browser/mailblock.js",
+    "./browser/*": "./dist/browser/*",
     "./package.json": "./package.json",
     "./api": {
       "import": {
@@ -183,7 +195,7 @@
   },
   "scripts": {
     "dev": "vite --config playground/vite.config.ts",
-    "build": "node --max-old-space-size=4096 node_modules/tsup/dist/cli-default.js",
+    "build": "node --max-old-space-size=4096 node_modules/tsup/dist/cli-default.js && node scripts/build-browser.mjs",
     "build:playground": "vite build --config playground/vite.config.ts",
     "test": "vitest run",
     "typecheck": "node node_modules/typescript7/bin/tsc --noEmit",

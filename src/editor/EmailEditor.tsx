@@ -9,7 +9,7 @@ import type { EditorCtx } from '../types/internal';
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useSensor, useSensors, KeyboardSensor, CollisionDetection, Modifier } from '@dnd-kit/core';
 import { sampleData as makeSampleData } from '../data/sample';
-import { renderEmailInBrowser } from '../render/browser';
+import { renderEmailLazily as renderEmailInBrowser } from '../render/lazy';
 import { cachedComponents, cachedThemes } from '../library/cache';
 import { cloneWithNewIds, createBlock, createDesign, createRow } from '../schema/defaults';
 import { normalizeDesign } from '../schema/normalize';

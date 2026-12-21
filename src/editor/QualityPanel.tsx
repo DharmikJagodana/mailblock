@@ -3,7 +3,7 @@ import type { Issue } from "../types/quality";
 import type { CustomBlockRenderer } from "../types/render";
 import React, { useEffect, useMemo, useState } from 'react';
 import { checkDesign } from '../quality/check';
-import { renderEmailInBrowser } from '../render/browser';
+import { renderEmailLazily as renderEmailInBrowser } from '../render/lazy';
 import { findBlock, findRow, removeBlock, removeRow, updateBlockProps, updateBody } from '../schema/ops';
 import { useEditor } from './context';
 import { useIcon, useT, useTx } from './config';

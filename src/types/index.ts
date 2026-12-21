@@ -12,3 +12,4 @@ export type * from './send';
 export type * from './text';
 export type * from './theme';
 export type * from './translations';
+export type * from './embed';

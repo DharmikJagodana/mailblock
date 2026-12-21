@@ -12,7 +12,7 @@ import type { ComponentSource, ThemeSource } from "../types/library";
 import type { CustomBlockRenderer, MjmlCompiler, RenderEnv, RenderResponse, RenderResult } from "../types/render";
 import type { ThemeContent } from "../types/theme";
 import type { CompatReport } from '../types/compat';
-import { z } from 'zod';
+import * as z from 'zod';
 import { setContent } from '../api/content';
 import { localizeDesign } from '../api/translations';
 import { MailblocksError } from '../api/functions';
