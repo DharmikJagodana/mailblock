@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "dev:api": "NEXT_PUBLIC_MAILBLOCK_API_URL=/api next dev",
+    "build": "NEXT_PUBLIC_MAILBLOCK_API_URL=/api next build",
+    "build:static": "STATIC=1 next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "reset-data": "rm -rf .data"

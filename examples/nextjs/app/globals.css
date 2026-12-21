@@ -26,3 +26,5 @@ html, body { margin: 0; height: 100%; font: 14px/1.4 system-ui, sans-serif; colo
 .log time { color: #9ca3af; }
 .log .k-error b { color: #b91c1c; }
 .log .k-save b { color: #047857; }
+.error { color: #b91c1c; }
+button.link { font: inherit; padding: 0; border: 0; background: none; color: #4f46e5; text-decoration: underline; cursor: pointer; }
