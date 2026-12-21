@@ -5,7 +5,7 @@ import type { BlockGroup, BlockType, ChangeSource, CustomFieldKind, Density, Dev
 import type { ComponentCatalog, SaveComponentRequest, ThemeCatalog, VersionInfo } from './library';
 import type { CustomBlockContext, RenderOptions, RenderResult } from './render';
 import type { DataSchema, RenderData } from './data';
-import type { DesignChange, EmailDesign, ExportJsonOptions, Row } from './design';
+import type { DesignChange, EmailDesign, ExportJsonOptions, Row, VersionSpec } from './design';
 import type { Issue } from './quality';
 import type { ResolvedTheme, ThemeContent } from './theme';
 
@@ -153,10 +153,31 @@ export interface EditorError {
  * What onSave may return. Return false, or a promise of false, when the save
  * failed: the email then stays marked as having unsaved changes.
  */
-export type SaveResult = void | boolean | Promise<void | boolean>;
+export type SaveResult = void | boolean | SaveRefused | Promise<void | boolean | SaveRefused>;
+
+/**
+ * What onSave returns when your app refused the save for a reason the person
+ * should read, e.g. someone else saved first. The editor shows the message and
+ * keeps the email unsaved; onError is not called (nothing went wrong).
+ */
+export interface SaveRefused {
+  ok: false;
+  message: string;
+}
 
 export interface EmailEditorProps {
-  /** Initial design. Changing it later replaces the design and clears history. */
+  /**
+   * The design to start with. Read once: later changes to it are ignored, so
+   * refetching or re-rendering your page never resets the email or its undo
+   * history. Change `designKey` to load it again (e.g. another template).
+   */
+  defaultValue?: EmailDesign | null;
+  /** Change it (a template id, a version) to load `defaultValue` again, clearing undo history. */
+  designKey?: string | number;
+  /**
+   * @deprecated Use `defaultValue` (and `designKey`). Any new object here
+   * replaces the design and clears undo history, which a refetch triggers easily.
+   */
   value?: EmailDesign | null;
   /** Called after every edit, undo and redo, with what caused it and what changed. */
   onChange?: (design: EmailDesign, change: EditorChange) => void;
@@ -203,6 +224,14 @@ export interface EmailEditorProps {
    * on the canvas, version picking and detach.
    */
   components?: ComponentCatalog | null;
+  /**
+   * The version new component links ask for: "latest" (default), or a tag
+   * such as "stable" so templates only move when your team moves the tag.
+   * Components without that tag are linked at "latest".
+   */
+  defaultComponentVersion?: VersionSpec;
+  /** The same for themes picked in Email settings. */
+  defaultThemeVersion?: VersionSpec;
   /** Called when the user clicks "Edit component" on a linked row. */
   onEditComponent?: (componentId: string, version: number) => void;
   /**
@@ -211,6 +240,14 @@ export interface EmailEditorProps {
    * it, "Save as central component" is hidden.
    */
   onSaveComponent?: (request: SaveComponentRequest) => Promise<{ componentId: string; version: number }>;
+  /**
+   * Your saved versions of this email. The editor then shows a History panel:
+   * versions a page at a time, what changed, any two compared side by side,
+   * and Restore (an undoable, unsaved edit). It reloads after each save.
+   */
+  versions?: VersionSource | null;
+  /** How many versions History asks for at a time. Default 20. */
+  versionsPageSize?: number;
   /**
    * Called when the canvas switches to another language version (its code), or
    * back to the main language (null). Edits to words, links and images go to it.
@@ -287,6 +324,8 @@ export interface ToolbarOptions {
   languages?: boolean;
   /** The Data button: what data the email needs, and a data check. */
   data?: boolean;
+  /** The History button, shown when you pass `versions`. */
+  versions?: boolean;
 }
 
 export interface EmailEditorHandle {
@@ -342,6 +381,9 @@ export interface EmailEditorHandle {
   setLanguage: (language: string | null) => void;
   /** Open or close the "Data this email needs" panel. */
   openData: () => void;
+  /** The History panel (when `versions` is passed). */
+  openVersions: () => void;
+  closeVersions: () => void;
   closeData: () => void;
 }
 

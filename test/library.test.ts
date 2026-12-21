@@ -40,7 +40,7 @@ describe('versions', () => {
     expect(v1.version).toBe(1);
     expect((await store.getComponent('footer'))!.latestVersion).toBe(2);
     await store.setComponentTag('footer', 'stable', 1);
-    const versions = await store.listComponentVersions('footer');
+    const versions = lib.asPage(await store.listComponentVersions('footer')).items;
     expect(versions.map((v) => [v.version, v.tags, v.note])).toEqual([
       [2, ['latest'], 'new legal name'],
       [1, ['stable'], 'first'],

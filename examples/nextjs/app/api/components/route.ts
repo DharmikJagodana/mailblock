@@ -1,8 +1,9 @@
 import type { SaveComponentRequest } from '@mailblock/core/library';
 import { handle } from '@/lib/server/http';
+import { paged } from '@/lib/server/paging';
 import { components, HttpError } from '@/lib/server/store';
 
-export const GET = handle(async () => components.list());
+export const GET = handle(async (req: Request) => paged(await components.list(), req));
 
 /** onSaveComponent lands here: a new component, or a new version of one. */
 export const POST = handle(async (req: Request) => {

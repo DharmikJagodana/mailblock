@@ -20,7 +20,7 @@ export interface FeatureSetup {
   /** The editor's own language; "pick" shows a language switcher on the page. */
   uiLocale?: string | 'pick';
   /** Panel to open once the editor is ready. */
-  open?: 'check' | 'languages' | 'data' | 'preview';
+  open?: EditorPanel | 'preview';
   previewLanguage?: string;
   previewScheme?: 'light' | 'dark' | 'inverted';
 }

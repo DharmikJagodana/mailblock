@@ -611,6 +611,7 @@ export const EditorPanel = {
   Check: 'check',
   Languages: 'languages',
   Data: 'data',
+  Versions: 'versions',
 } as const;
 export type EditorPanel = (typeof EditorPanel)[keyof typeof EditorPanel];
 

@@ -6,7 +6,7 @@ import type { BlockGroup, BlockType, ChangeSource, ClientId, Device, Direction, 
 import type { ComponentCatalog, ComponentSource, SaveComponentRequest, ThemeCatalog, ThemeSource } from './library';
 import type { CustomBlockDef, EditorConfig, FieldOptions, FontOption, IconName, MergeTag, SavedRow, Selection, Translate } from './editor';
 import type { DataSchema, RenderData, Scope } from './data';
-import type { Block, BodyProps, Column, EmailDesign, Row, RowGroup } from './design';
+import type { Block, BodyProps, Column, EmailDesign, Row, RowGroup, VersionSpec } from './design';
 import type { Issue, IssueFix } from './quality';
 import type { ResolvedTheme } from './theme';
 import type { CompatIssue } from './compat';
@@ -46,6 +46,9 @@ export interface EditorCtx {
   onEditComponent?: (componentId: string, version: number) => void;
   /** Save rows as a component in your app. */
   onSaveComponent?: (request: SaveComponentRequest) => Promise<{ componentId: string; version: number }>;
+  /** Version spec for new component and theme links (EmailEditorProps.defaultComponentVersion / defaultThemeVersion). */
+  defaultComponentVersion: VersionSpec;
+  defaultThemeVersion: VersionSpec;
   /** Your theme catalog (read only). Null when themes aren't used. */
   themes: ThemeCatalog | null;
   /** The theme in use (loaded from design.theme, or given as a prop), ready to apply. */

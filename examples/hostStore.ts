@@ -2,7 +2,7 @@ import type { EmailDesign } from "../src/types/design";
 import type { ComponentCatalog, ComponentContent, ComponentInfo, ComponentVersion, SaveComponentRequest, Tags, ThemeCatalog, ThemeInfo, ThemeVersion, VersionInfo } from "../src/types/library";
 import type { ThemeContent } from "../src/types/theme";
 import type { VersionPageRequest } from "../src/types/editor";
-import { versionPage } from "../src/library/versions";
+import { listPage, versionPage } from "../src/library/versions";
 import { MailblocksError } from '../src/api/functions';
 import { ErrorCode } from "../src/types/enums";
 
@@ -140,16 +140,17 @@ export function createMemoryLibrary(now: () => string = () => new Date().toISOSt
   }
 
   return {
-    async listComponents() {
-      return [...components.values()].map((e) => clone(e.info));
+    async listComponents(page) {
+      // A real store pages in its database query; this one pages the full list.
+      return listPage([...components.values()].map((e) => clone(e.info)), page);
     },
     async getComponent(id) {
       const e = components.get(id);
       return e ? clone(e.info) : null;
     },
-    async listComponentVersions(id) {
+    async listComponentVersions(id, page) {
       const e = components.get(id);
-      return e ? versionsOf(e) : [];
+      return listPage(e ? versionsOf(e) : [], page);
     },
     async getComponentVersion(id, version) {
       const v = components.get(id)?.versions[version - 1];
@@ -184,16 +185,16 @@ export function createMemoryLibrary(now: () => string = () => new Date().toISOSt
       setTag(templates.get(id) as never, id, tag, version);
     },
 
-    async listThemes() {
-      return [...themes.values()].map((e) => clone(e.info));
+    async listThemes(page) {
+      return listPage([...themes.values()].map((e) => clone(e.info)), page);
     },
     async getTheme(id) {
       const e = themes.get(id);
       return e ? clone(e.info) : null;
     },
-    async listThemeVersions(id) {
+    async listThemeVersions(id, page) {
       const e = themes.get(id);
-      return e ? versionsOf(e) : [];
+      return listPage(e ? versionsOf(e) : [], page);
     },
     async getThemeVersion(id, version) {
       const v = themes.get(id)?.versions[version - 1];

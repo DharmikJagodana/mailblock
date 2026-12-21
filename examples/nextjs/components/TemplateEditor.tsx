@@ -6,9 +6,10 @@
  * drawer, the error log. mailblock only edits and reports.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { EmailEditor, EmailPreview, HistoryPanel, type EditorChange, type EditorError, type EmailEditorHandle } from '@mailblock/core/editor';
+import { EmailEditor, EmailPreview, type EditorChange, type EditorError, type EmailEditorHandle } from '@mailblock/core/editor';
+import type { SaveComponentRequest } from '@mailblock/core/library';
 import type { EmailDesign } from '@mailblock/core/schema';
-import { ApiError, componentCatalog, onRequest, requestLog, saveComponent, saveTemplate, templateVersions, themeCatalog } from '@/lib/client/catalogs';
+import { ApiError, catalog, onRequest, requestLog, saveTemplate } from '@/lib/client/catalogs';
 
 type SaveState = { kind: 'saved'; version: number } | { kind: 'saving' } | { kind: 'failed'; message: string } | { kind: 'conflict'; message: string };
 
@@ -20,14 +21,11 @@ interface LogLine {
 
 export function TemplateEditor({ templateId, name, initialDesign, initialVersion }: { templateId: string; name: string; initialDesign: EmailDesign; initialVersion: number }) {
   const editor = useRef<EmailEditorHandle>(null);
-  // `value` must keep the same identity: a new object would replace the design and clear undo.
-  const [value] = useState(initialDesign);
   const [current, setCurrent] = useState(initialDesign);
   const [dirty, setDirty] = useState(false);
   const [language, setLanguage] = useState<string | null>(null);
   const [save, setSave] = useState<SaveState>({ kind: 'saved', version: initialVersion });
-  const [panel, setPanel] = useState<'history' | 'preview' | 'log' | null>(null);
-  const [historyKey, setHistoryKey] = useState(0);
+  const [panel, setPanel] = useState<'preview' | 'log' | null>(null);
   const [failNextSave, setFailNextSave] = useState(false);
   const [log, setLog] = useState<LogLine[]>([]);
   const latestVersion = useRef(initialVersion);
@@ -36,8 +34,8 @@ export function TemplateEditor({ templateId, name, initialDesign, initialVersion
     setLog((l) => [{ at: new Date().toLocaleTimeString(), kind, text }, ...l].slice(0, 80));
   }, []);
 
-  // The History panel's source must be stable too, or it reloads on every render.
-  const versions = useMemo(() => templateVersions(templateId), [templateId]);
+  // The History panel's source must keep its identity, or it reloads on every render.
+  const versions = useMemo(() => catalog.versions(templateId), [templateId]);
 
   // --- onSave: Ctrl+S / Cmd+S in the editor, and our own Save button (ref.save()).
   const onSave = useCallback(
@@ -47,13 +45,12 @@ export function TemplateEditor({ templateId, name, initialDesign, initialVersion
         const r = await saveTemplate(templateId, design, { expected: latestVersion.current, simulateFailure: failNextSave });
         latestVersion.current = r.version;
         setSave({ kind: 'saved', version: r.version });
-        setHistoryKey((k) => k + 1);
         push('save', `Saved as v${r.version}${r.warnings.length ? ` (${r.warnings.length} render warnings)` : ''}`);
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) {
           setSave({ kind: 'conflict', message: e.message });
-          // Returning false keeps the email dirty without the editor's own "save failed" message.
-          return false;
+          // The editor shows this message and keeps the email unsaved; onError isn't called.
+          return { ok: false as const, message: `${e.message} Reload to see their version.` };
         }
         setSave({ kind: 'failed', message: e instanceof Error ? e.message : String(e) });
         throw e; // the editor shows its message and calls onError
@@ -92,8 +89,8 @@ export function TemplateEditor({ templateId, name, initialDesign, initialVersion
   );
 
   const onSaveComponent = useCallback(
-    async (req: Parameters<typeof saveComponent>[0]) => {
-      const r = await saveComponent(req);
+    async (req: SaveComponentRequest) => {
+      const r = await catalog.saveComponent(req);
       push('component', `Saved component ${r.componentId} v${r.version}${req.note ? ` (“${req.note}”)` : ''}`);
       return r;
     },
@@ -128,7 +125,6 @@ export function TemplateEditor({ templateId, name, initialDesign, initialVersion
           <input type="checkbox" checked={failNextSave} onChange={(e) => setFailNextSave(e.target.checked)} /> Fail next save
         </label>
         <button onClick={() => setPanel(panel === 'log' ? null : 'log')} className={panel === 'log' ? 'on' : ''}>Events</button>
-        <button onClick={() => setPanel(panel === 'history' ? null : 'history')} className={panel === 'history' ? 'on' : ''}>History</button>
         <button onClick={() => setPanel('preview')}>Preview</button>
         <a className="btn" href={`/api/render?template=${templateId}&version=${save.kind === 'saved' ? save.version : latestVersion.current}${language ? `&language=${language}` : ''}`} target="_blank">Server HTML</a>
         <button className="primary" disabled={!dirty || save.kind === 'saving'} onClick={() => editor.current?.save()}>Save</button>
@@ -136,40 +132,25 @@ export function TemplateEditor({ templateId, name, initialDesign, initialVersion
       <div className="work">
         <EmailEditor
           ref={editor}
-          value={value}
+          defaultValue={initialDesign}
+          designKey={templateId}
           onSave={onSave}
           onChange={onChange}
           onDirtyChange={onDirtyChange}
           onError={onError}
           onLanguageChange={onLanguageChange}
-          components={componentCatalog}
-          themes={themeCatalog}
+          components={catalog.components}
+          themes={catalog.themes}
+          versions={versions}
+          defaultComponentVersion="stable"
+          defaultThemeVersion="stable"
           onSaveComponent={onSaveComponent}
           onEditComponent={(id, v) => push('component', `Host asked to edit ${id} v${v} (not built in this sample)`)}
           style={{ flex: 1, minWidth: 0 }}
         />
-        {panel === 'history' && (
-          <aside className="side mb-scope">
-            <HistoryPanel
-              source={versions}
-              reloadKey={historyKey}
-              pageSize={20}
-              design={current}
-              language={language}
-              onSelect={(sel) => editor.current?.select(sel)}
-              render={(d, o) => editor.current!.renderHtml(d, o)}
-              onRestore={(v, d) => {
-                // An undoable edit that leaves the email unsaved, so Save stores it as a new version.
-                editor.current?.restore(d);
-                push('change', `Restored v${v}`);
-              }}
-              onClose={() => setPanel(null)}
-            />
-          </aside>
-        )}
         {panel === 'log' && <EventLog log={log} />}
       </div>
-      {panel === 'preview' && <EmailPreview design={current} language={language} components={componentCatalog} themes={themeCatalog} onClose={() => setPanel(null)} />}
+      {panel === 'preview' && <EmailPreview design={current} language={language} components={catalog.components} themes={catalog.themes} onClose={() => setPanel(null)} />}
     </div>
   );
 }

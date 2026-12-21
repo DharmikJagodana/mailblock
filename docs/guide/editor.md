@@ -22,7 +22,8 @@ export function TemplateEditor({ design, schema, theme }) {
       <button onClick={() => ref.current!.save()} disabled={!dirty}>Save</button>  {/* your own UI, anywhere */}
       <EmailEditor
         ref={ref}
-        value={design}
+        defaultValue={design}
+        designKey={templateId}
         dataSchema={schema}
         onSave={save}
         onDirtyChange={setDirty}
@@ -37,9 +38,11 @@ export function TemplateEditor({ design, schema, theme }) {
 
 | Prop | What it does |
 | --- | --- |
-| `value` | Initial design. Passing a different design later replaces it and clears undo history. |
+| `defaultValue`, `designKey` | The design to start with. It is read once, so refetching or re-rendering your page never resets the email or its undo history. Change `designKey` (e.g. the template id) to load `defaultValue` again. `value` still works but is deprecated: any new object there replaces the design. |
+| `versions`, `versionsPageSize` | Your saved versions as a `VersionSource`. The editor then has a History button and panel: versions a page at a time (default 20), what changed, any two compared side by side, and Restore as an undoable, unsaved edit. It reloads after each save. |
+| `defaultComponentVersion`, `defaultThemeVersion` | The version new component links and theme picks ask for. Default `"latest"`; pass a tag such as `"stable"` so templates move only when your team moves the tag. Components and themes without that tag are linked at `"latest"`. |
 | `onChange(design, change)` | Called after every edit, undo and redo. `change` says what caused it (`source`: `'edit'`, `'undo'` or `'redo'`), which language version it went to (`language`, `null` for the main one), the design before it (`previous`), and what changed (`changes`, the same list the History panel shows, worked out the first time you read it). |
-| `onSave(design)` | Called on Ctrl+S (Cmd+S on a Mac) in the editor, and by `save()` on the ref. Store the design. When it returns, or its promise resolves, with anything but `false`, the email counts as saved; if it throws, the editor says the save failed and calls `onError`. Without `onSave`, Ctrl+S is left to the browser. |
+| `onSave(design)` | Called on Ctrl+S (Cmd+S on a Mac) in the editor, and by `save()` on the ref. Store the design. When it returns, or its promise resolves, with anything but `false`, the email counts as saved; if it throws, the editor says the save failed and calls `onError`. To refuse with a reason the person should read (someone else saved first), return `{ ok: false, message }`: the editor shows the message, keeps the email unsaved and doesn't call `onError`. A second Ctrl+S while a save runs gets that save's result. Without `onSave`, Ctrl+S is left to the browser. |
 | `onDirtyChange(dirty)` | Called when the email gets unsaved changes, and again when they are saved or undone back to the saved design. |
 | `onError({ source, message, error })` | Called when something the editor does for your app fails: `'upload'`, `'save'`, `'component'` (save, insert or detach), `'load'` (a component, theme or version from your catalog) or `'render'` (the preview). The editor still shows its own message. |
 | `onLanguageChange(language)` | Called when the canvas switches to a language version (its code), or back to the main language (`null`). |
@@ -82,6 +85,7 @@ export function TemplateEditor({ design, schema, theme }) {
 | `getSelection()`, `select(selection)` | Selection. |
 | `openCheck()`, `closeCheck()` | The check panel. |
 | `openShortcuts()` | The keyboard shortcuts dialog. |
+| `openVersions()`, `closeVersions()` | The History panel, when `versions` is passed. |
 
 The same work is available without React: `exportJson`, `importJson` (from a string or an object, repairs old shapes and reports problems), `renderEmail` / `renderEmailInBrowser` with `{ theme }` and the functional API.
 
@@ -118,7 +122,7 @@ const versions: VersionSource = {
   <button onClick={() => ref.current!.save()}>Save</button>
   <button onClick={() => setPreview(true)}>Preview</button>
 </header>
-<EmailEditor ref={ref} value={design} onSave={save} onChange={setCurrent} onLanguageChange={setLanguage} />
+<EmailEditor ref={ref} defaultValue={design} onSave={save} onChange={setCurrent} onLanguageChange={setLanguage} />
 {preview && <EmailPreview design={current} language={language} data={sample} onClose={() => setPreview(false)} />}
 {history && (
   <div className="mb-scope">

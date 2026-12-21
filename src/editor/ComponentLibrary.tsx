@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { insertComponent, instantiate } from '../api/components';
 import { getComponentAt } from '../library/manage';
+import { linkVersion } from '../library/versions';
 import { useEditor } from './context';
 import { useIcon, useT } from './config';
 import { useComponents } from './hooks';
@@ -9,7 +10,7 @@ import { EditorErrorSource, NodeKind } from '../types/enums';
 /** Central components from your store, inserted as a live link or as an editable copy. */
 export function ComponentLibrary() {
   const t = useT();
-  const { components, update, select, selection, design, readOnly, reportError } = useEditor();
+  const { components, update, select, selection, design, readOnly, reportError, defaultComponentVersion } = useEditor();
   const list = useComponents(components);
   const [error, setError] = useState('');
   if (!components) return null;
@@ -41,7 +42,7 @@ export function ComponentLibrary() {
                   onClick={() => {
                     let id = '';
                     update((d) => {
-                      const r = insertComponent(d, { componentId: c.id, version: 'latest', position: Math.min(after, d.rows.length) });
+                      const r = insertComponent(d, { componentId: c.id, version: linkVersion(c, defaultComponentVersion), position: Math.min(after, d.rows.length) });
                       id = r.id;
                       return r.design;
                     });
@@ -77,6 +78,12 @@ export function ComponentLibrary() {
           </div>
         ))}
       </div>
+      {list.hasMore && (
+        <button type="button" className="mb-btn" disabled={list.loadingMore} onClick={() => void list.loadMore()}>
+          {list.loadingMore ? t('Loading…') : t('Load more components')}
+        </button>
+      )}
+      {list.moreFailed && <p className="mb-error">{t('Couldn’t load more components.')}</p>}
       {error && <p className="mb-error">{error}</p>}
     </>
   );
