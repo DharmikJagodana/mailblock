@@ -1,6 +1,6 @@
 {
   "name": "@mailblock/mcp",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Stateless MCP server for mailblocks: let AI assistants design, theme, write, check and render HTML emails.",
   "license": "MIT",
   "type": "module",
@@ -48,7 +48,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@mailblock/core": "^0.2.1",
+    "@mailblock/core": "^0.3.0",
     "@modelcontextprotocol/sdk": "^1.32.3",
     "mjml": "^5.4.1",
     "zod": "^4.6.7"

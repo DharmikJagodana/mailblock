@@ -1,6 +1,6 @@
 {
   "name": "@mailblock/core",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Open-source drag-and-drop email builder: JSON design schema, data-bound blocks (fields, repeating tables and lists), MJML renderer for Node and the browser, React editor, Unlayer importer.",
   "license": "MIT",
   "type": "module",

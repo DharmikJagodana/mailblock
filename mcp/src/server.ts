@@ -24,7 +24,7 @@ import { normalizeDesign, validateDesign, type EmailDesign } from '@mailblock/co
 import { BASE_THEME } from '@mailblock/core/theme';
 import { GUIDE, PROMPTS } from './prompts';
 export const SERVER_NAME = 'mailblocks';
-export const SERVER_VERSION = '0.2.1';
+export const SERVER_VERSION = '0.3.0';
 
 interface Tool {
   name: string;
