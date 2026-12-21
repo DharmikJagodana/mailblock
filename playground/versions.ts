@@ -7,6 +7,7 @@ export const VERSIONS: Record<string, { name: string; text: Record<string, strin
     text: {
       'Your quote is ready': 'Ihr Angebot ist fertig',
       'Your quote for {{item.name}} is ready': 'Ihr Angebot für {{item.name}} ist fertig',
+      'Your quote for {{item.name}}': 'Ihr Angebot für {{item.name}}',
       'Hi there, here is the quote for {{item.name}}. It was prepared by {{item.person}} and is valid until {{item.close_date}}.':
         '<p>Hallo, hier ist das Angebot für <strong>{{item.name}}</strong>. Erstellt von {{item.person}}, gültig bis {{item.close_date}}.</p>',
       'This offer has ended.': 'Dieses Angebot ist abgelaufen.',
@@ -33,6 +34,7 @@ export const VERSIONS: Record<string, { name: string; text: Record<string, strin
     text: {
       'Your quote is ready': 'عرض السعر جاهز',
       'Your quote for {{item.name}} is ready': 'عرض السعر لـ {{item.name}} جاهز',
+      'Your quote for {{item.name}}': 'عرض السعر لـ {{item.name}}',
       'Hi there, here is the quote for {{item.name}}. It was prepared by {{item.person}} and is valid until {{item.close_date}}.':
         '<p>مرحبًا، هذا عرض السعر لـ <strong>{{item.name}}</strong>. أعدّه {{item.person}} وهو صالح حتى {{item.close_date}}.</p>',
       'This offer has ended.': 'انتهى هذا العرض.',
@@ -59,6 +61,7 @@ export const VERSIONS: Record<string, { name: string; text: Record<string, strin
     text: {
       'Your quote is ready': 'הצעת המחיר שלכם מוכנה',
       'Your quote for {{item.name}} is ready': 'הצעת המחיר עבור {{item.name}} מוכנה',
+      'Your quote for {{item.name}}': 'הצעת המחיר עבור {{item.name}}',
       'Hi there, here is the quote for {{item.name}}. It was prepared by {{item.person}} and is valid until {{item.close_date}}.':
         '<p>שלום, הנה הצעת המחיר עבור <strong>{{item.name}}</strong>. היא הוכנה על ידי {{item.person}} ותקפה עד {{item.close_date}}.</p>',
       'This offer has ended.': 'ההצעה הזו הסתיימה.',

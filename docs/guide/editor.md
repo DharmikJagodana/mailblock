@@ -9,22 +9,25 @@ import '@mailblock/core/editor/styles.css';
 
 export function TemplateEditor({ design, schema, theme }) {
   const ref = useRef<EmailEditorHandle>(null);
+  const [dirty, setDirty] = useState(false);
 
-  async function save() {
-    const json = ref.current!.exportJson();                  // store it in your database
-    const { html, text } = await ref.current!.exportHtml({ theme }); // or render it with a whole theme object
-    await myApi.saveTemplate({ json, html, text });
-    ref.current!.clearHistory();
+  // Ctrl+S (Cmd+S) in the editor and your own Save button both end up here.
+  async function save(design: EmailDesign) {
+    const { html, text } = await ref.current!.renderHtml(design, { theme });
+    await myApi.saveTemplate({ json: JSON.stringify(design), html, text }); // throw, or return false, if it failed
   }
 
   return (
     <div style={{ height: '100vh' }}>
-      <button onClick={save}>Save</button>  {/* your own UI, anywhere */}
+      <button onClick={() => ref.current!.save()} disabled={!dirty}>Save</button>  {/* your own UI, anywhere */}
       <EmailEditor
         ref={ref}
         value={design}
         dataSchema={schema}
-        onChange={(d) => setDirty(true)}
+        onSave={save}
+        onDirtyChange={setDirty}
+        onChange={(d, change) => console.log(change.source, change.changes.map((c) => c.summary))}
+        onError={(e) => myLogger.warn(e.source, e.message)}
         onUploadImage={async (file) => uploadAndReturnUrl(file)}
       />
     </div>
@@ -35,7 +38,11 @@ export function TemplateEditor({ design, schema, theme }) {
 | Prop | What it does |
 | --- | --- |
 | `value` | Initial design. Passing a different design later replaces it and clears undo history. |
-| `onChange(design)` | Called after every change, including undo and redo. |
+| `onChange(design, change)` | Called after every edit, undo and redo. `change` says what caused it (`source`: `'edit'`, `'undo'` or `'redo'`), which language version it went to (`language`, `null` for the main one), the design before it (`previous`), and what changed (`changes`, the same list the History panel shows, worked out the first time you read it). |
+| `onSave(design)` | Called on Ctrl+S (Cmd+S on a Mac) in the editor, and by `save()` on the ref. Store the design. When it returns, or its promise resolves, with anything but `false`, the email counts as saved; if it throws, the editor says the save failed and calls `onError`. Without `onSave`, Ctrl+S is left to the browser. |
+| `onDirtyChange(dirty)` | Called when the email gets unsaved changes, and again when they are saved or undone back to the saved design. |
+| `onError({ source, message, error })` | Called when something the editor does for your app fails: `'upload'`, `'save'`, `'component'` (save, insert or detach), `'load'` (a component, theme or version from your catalog) or `'render'` (the preview). The editor still shows its own message. |
+| `onLanguageChange(language)` | Called when the canvas switches to a language version (its code), or back to the main language (`null`). |
 | `onHistoryChange({ canUndo, canRedo })` | Called when undo or redo becomes available or unavailable, for your own buttons. |
 | `onSelectionChange(selection)` | Called when the user selects the body, a row, column, group or block. |
 | `viewport`, `defaultViewport`, `onViewportChange` | Canvas width: `'desktop'` (the email's width), `'mobile'` (375px) or `{ width: 820 }`. Below 480px the canvas shows the mobile layout (stacked columns, mobile-only blocks). `viewport` makes it controlled. |
@@ -53,7 +60,6 @@ export function TemplateEditor({ design, schema, theme }) {
 | `canLock` | Whether this user may lock and unlock rows and blocks (default `true`). When `false`, locked content can't be edited, moved, deleted or dropped into. |
 | `knownTags` | Merge tags your send pipeline fills, so the quality check doesn't flag them. |
 | `components`, `onEditComponent` | Your component store, for linked rows (see Central components). |
-| `subject`, `onSubjectChange` | The subject line, owned by your app. When given, Email settings shows it with a merge tag menu; the editor never stores it in the design. |
 | `onAppearanceChange` | Called when someone picks Light, Dark, System or Compact in the More menu, so your app can remember it. |
 | `themes`, `theme` | Your theme store, or one theme object to draw and export with (see Themes). |
 | `config` | Text (translations, keyed by English), icons, which blocks and panels show, and slots for your own UI. See [Configuring the editor](https://dharmikjagodana.github.io/mailblock/guide/config). |
@@ -68,6 +74,9 @@ export function TemplateEditor({ design, schema, theme }) {
 | `exportHtml(options)` | Render the current design: `{ html, text, mjml, warnings, errors, sizeKb }`. Options include `theme` (a whole theme object), `data`, `compact`, `templateLanguage`. |
 | `renderHtml(design, options)` | Render any design with the editor's custom blocks, components and themes. |
 | `undo()`, `redo()`, `canUndo()`, `canRedo()`, `clearHistory()` | History. |
+| `save()` | Call `onSave` with the current design, as Ctrl+S does. Resolves `true` when it saved. |
+| `isDirty()`, `markSaved(design?)` | Unsaved changes. `markSaved` counts the email as saved when your app stored it some other way; pass the design you stored if the user may have edited since. |
+| `getLanguage()`, `setLanguage(code \| null)` | The language version shown on the canvas. |
 | `getViewport()`, `setViewport(viewport)` | Desktop, mobile or a custom width. |
 | `getSelection()`, `select(selection)` | Selection. |
 | `openCheck()`, `closeCheck()` | The check panel. |
@@ -87,36 +96,49 @@ Keyboard shortcuts only act while the editor is in use (focus inside it, or a cl
 
 ## What the editor does, and what your app does
 
-The editor only edits. Saving, the subject line, preview, version history, test sends and templates belong to your app, around the editor:
+The editor only edits. Storing, preview, version history, test sends and templates belong to your app, around the editor:
 
-- **Your buttons read the editor:** `ref.current.getDesign()` for Save, `ref.current.renderHtml(design, { data })` or `exportHtml()` for your own preview or send, `ref.current.setDesign(design)` to load a version.
-- **Subject:** pass `subject` and `onSubjectChange` to show it in Email settings with a merge tag menu. Leave them out and the editor shows no subject.
-- **Parts you can reuse:** `EmailPreview` is the preview dialog (desktop and mobile, light, dark and inverted, HTML, plain text, Liquid, Handlebars). `device` and `colorScheme` choose how it opens, and `language` which language version. `HistoryPanel` lists versions, shows what changed and compares them side by side. Your app passes its versions as a `VersionSource`: `list()` returns `{ version, createdAt, note?, createdBy?, tags }` for each, and `get(version)` returns that version's design. Outside the editor give it `design` and `onSelect`. Wrap them in an element with the `mb-scope` class to get the editor's look.
+- **Saving:** pass `onSave`, and Ctrl+S or `ref.current.save()` hands you the design. `onDirtyChange` tells you when there are unsaved changes, for a "Save" button or a "leave without saving?" prompt.
+- **Your buttons read the editor:** `ref.current.getDesign()`, `ref.current.renderHtml(design, { data })` or `exportHtml()` for your own preview or send, `ref.current.setDesign(design)` to load a version.
+- **Subject:** the subject line lives in the design, as `design.meta.subject` (merge tags allowed). Email settings edits it with a merge tag menu, it is saved and versioned with the design, language versions translate it (content key `email.subject`), version compare shows when it changed, and `renderRequest` sends it. `setSubject(design, text)` from `@mailblock/core/schema` sets it in code.
+- **Parts you can reuse:** `EmailPreview` is the preview dialog (desktop and mobile, light, dark and inverted, HTML, plain text, Liquid, Handlebars). `device` and `colorScheme` choose how it opens, and `language` which language version. `HistoryPanel` lists versions, shows what changed and compares them side by side. Your app passes its versions as a `VersionSource`; see [Version history](#version-history). Outside the editor give it `design` and `onSelect`. Wrap them in an element with the `mb-scope` class to get the editor's look.
 - **Inputs you can reuse:** `MergeTagInput` is the text field the editor uses wherever merge tags are allowed: tags show as named chips (unknown ones in amber), `{ }` opens a searchable picker, and typing `{{` suggests tags. The value stays plain text with `{{tags}}`. Outside the editor pass `tags`. `LanguageInput` is a searchable language picker that stores a code such as `de` or `pt-BR`. Use them for your own subject or settings fields so they match the editor.
 
 ```tsx
 import { EmailEditor, EmailPreview, HistoryPanel, type VersionSource } from '@mailblock/core/editor';
 
-// Your versions, from your own API:
-const versions: VersionSource = { list: () => myApi.listVersions(id), get: (v) => myApi.getVersionDesign(id, v) };
+// Your versions, from your own API, a page at a time:
+const versions: VersionSource = {
+  list: ({ cursor, limit }) => myApi.listVersions(id, { before: cursor, limit }), // → { items, next }
+  get: (v) => myApi.getVersionDesign(id, v),
+};
 
 <header>
-  <button onClick={() => save(ref.current!.getDesign())}>Save</button>
+  <button onClick={() => ref.current!.save()}>Save</button>
   <button onClick={() => setPreview(true)}>Preview</button>
 </header>
-<EmailEditor ref={ref} value={design} subject={subject} onSubjectChange={setSubject} />
-{preview && <EmailPreview design={ref.current!.getDesign()} data={sample} onClose={() => setPreview(false)} />}
+<EmailEditor ref={ref} value={design} onSave={save} onChange={setCurrent} onLanguageChange={setLanguage} />
+{preview && <EmailPreview design={current} language={language} data={sample} onClose={() => setPreview(false)} />}
 {history && (
   <div className="mb-scope">
-    <HistoryPanel source={versions} design={current} onSelect={(s) => ref.current?.select(s)}
+    <HistoryPanel source={versions} design={current} language={language} onSelect={(s) => ref.current?.select(s)}
       render={(d, o) => ref.current!.renderHtml(d, o)} onRestore={(v, d) => ref.current?.setDesign(d)} onClose={() => setHistory(false)} />
   </div>
 )}
 ```
 
+### Version history
+
+Your app keeps the versions; `HistoryPanel` only reads them through a `VersionSource`:
+
+- `list({ cursor, limit })` returns a page, newest first: `{ items, next }`, where each item is `{ version, createdAt, note?, createdBy?, tags }` and `next` is the cursor for the next, older page (leave it out on the last page). "Load older versions" asks for it. `limit` is the panel's `pageSize` (default 20). Returning every version as a plain array still works; then the panel shows them all at once. `versionPage(all, request)` from `@mailblock/core/library` turns a full list into pages, if your store has no paging of its own.
+- `get(version)` returns that version's design.
+
+Pick a version to see what changed since it, compared with the current email. "Compare with" picks another version instead, so you can see what changed between any two versions (from the older to the newer), as a list or side by side. The comparison includes language versions, the subject and data notes, and the side-by-side view shows the language passed as `language` (the one on the canvas), where both versions have it. Restore always restores the picked version over the current email, and can be undone.
+
 The editor's bar holds only editing tools: undo and redo, Desktop/Mobile/Custom, a problems chip that jumps from problem to problem, sample data, the language shown on the canvas, Data, Check and More (appearance, density, shortcuts). Problems also show on the blocks themselves: a red or amber dot opens the message and its one-click fix.
 
-The same version comparison works without any UI: `diffDesigns(before, after)` from `@mailblock/core/schema` returns `{ kind: 'added' | 'removed' | 'changed' | 'moved', node, id, row, props, summary }[]`, matching rows and blocks by id.
+The same version comparison works without any UI: `diffDesigns(before, after)` from `@mailblock/core/schema` returns `{ kind: 'added' | 'removed' | 'changed' | 'moved', node, id, row, props, language, keys, summary }[]`, matching rows and blocks by id. `node` is `'body'`, `'row'`, `'block'`, `'group'`, `'theme'`, `'subject'`, `'translation'` (with `language` and the content `keys` that changed) or `'contract'` (data notes).
 
 **Blocks:** heading, text, image, button, divider, spacer, social icons, menu, video (thumbnail that links out), static table, HTML, countdown timer, data field, and repeating table or list.
 

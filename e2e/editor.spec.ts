@@ -20,6 +20,61 @@ test.describe('editing', () => {
     await expect.poll(() => blockCount(page)).toBe(before + 1);
   });
 
+  test('reports what changed, unsaved changes and Ctrl+S to the app', async ({ page }) => {
+    await openEditor(page);
+    const events = () => page.evaluate(() => ((window as unknown as { __mbEvents?: { type: string }[] }).__mbEvents ?? []).map((e) => JSON.stringify(e)));
+    await expect(page.locator('.pg-title')).toContainText('No unsaved changes');
+    await page.locator('.mb-palette-item', { hasText: 'Divider' }).click();
+    await expect(page.locator('.pg-title')).toContainText('Unsaved changes');
+    await expect.poll(events).toContainEqual(expect.stringContaining('"type":"change","source":"edit","language":null,"changes":["Row'));
+    expect(await events()).toContainEqual('{"type":"dirty","dirty":true}');
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    // Back to the design as loaded: nothing left to save.
+    await expect.poll(events).toContainEqual('{"type":"dirty","dirty":false}');
+    await expect.poll(events).toContainEqual(expect.stringContaining('"source":"undo"'));
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await page.locator('.mb-canvas').click({ position: { x: 6, y: 6 } });
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(page.locator('.pg-title')).toContainText(/Saved as v\d+/);
+    await expect.poll(events).toContainEqual(expect.stringMatching(/"type":"save"/));
+    expect((await events()).at(-1)).toBe('{"type":"dirty","dirty":false}');
+  });
+
+  test('history loads versions a page at a time and compares any two', async ({ page }) => {
+    await openEditor(page);
+    await page.getByRole('button', { name: 'History', exact: true }).click();
+    const panel = page.locator('.mb-history');
+    const versions = panel.locator('.mb-version');
+    // The playground asks for two at a time.
+    await expect(versions).toHaveCount(2);
+    await panel.getByRole('button', { name: 'Load older versions' }).click();
+    await expect(versions).toHaveCount(3);
+    await expect(panel.getByRole('button', { name: 'Load older versions' })).toHaveCount(0);
+    await versions.filter({ hasText: 'v1' }).click();
+    await expect(panel).toContainText('Changed since v1');
+    await panel.getByRole('combobox', { name: 'Compare with' }).selectOption('2');
+    await expect(panel).toContainText('Changes from v1 to v2');
+    await expect(panel.locator('.mb-changes li').first()).toBeVisible();
+    await panel.getByRole('button', { name: 'Compare side by side' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Compare versions' });
+    await expect(dialog.locator('figcaption').first()).toContainText('v1');
+    await expect(dialog.locator('figcaption').nth(1)).toContainText('v2');
+    await page.keyboard.press('Escape');
+  });
+
+  test('the subject is part of the design, translated with it, and switching language is reported', async ({ page }) => {
+    await openEditor(page);
+    const events = () => page.evaluate(() => ((window as unknown as { __mbEvents?: unknown[] }).__mbEvents ?? []).map((e) => JSON.stringify(e)));
+    await page.locator('.mb-lang-menu > button').click();
+    await page.getByRole('menuitemradio', { name: /Deutsch|German/ }).click();
+    await expect.poll(events).toContainEqual('{"type":"language","language":"de"}');
+    await selectBody(page);
+    await expect(page.locator('.mb-inspector [data-mb-field="Subject"]')).toContainText('Ihr Angebot für');
+    await page.getByRole('button', { name: /^Back to/ }).click();
+    await expect.poll(events).toContainEqual('{"type":"language","language":null}');
+    await expect(page.locator('.mb-inspector [data-mb-field="Subject"]')).toContainText('Your quote for');
+  });
+
   test('selecting a block shows its settings', async ({ page }) => {
     await openEditor(page);
     await page.locator('.mb-canvas .mb-block', { hasText: 'Your quote is ready' }).first().click();
@@ -39,7 +94,7 @@ test.describe('editing', () => {
     await panel.locator('[data-mb-field="Date format"] select').selectOption('long');
     await panel.getByRole('button', { name: 'Apply' }).click();
     await expect(subject.locator('.mb-tagchip.has-format')).toHaveText(/Close date · Long/);
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('mb-subject'))).toContain('{{item.close_date | date: "long"}}');
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mailblocks-playground-design-v7') ?? '{}').meta?.subject)).toContain('{{item.close_date | date: "long"}}');
     // Clicking the chip opens its format again with the saved value.
     await subject.locator('.mb-tagchip.has-format').click();
     await expect(panel.locator('[data-mb-field="Date format"] select')).toHaveValue('long');

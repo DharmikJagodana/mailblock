@@ -7,14 +7,18 @@ const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(n
 /** Key names that some keyboards print differently (Strg, Umschalt, Entf…). */
 const KEY_LABELS: Record<string, string> = { Ctrl: 'Ctrl', Shift: 'Shift', Alt: 'Alt', Esc: 'Esc', Tab: 'Tab', Enter: 'Enter', Delete: 'Delete' };
 
-/** The editor's shortcuts. Each entry lists alternatives; each alternative is the keys pressed together. */
-export function editorShortcuts(mac = isMac()): ShortcutGroup[] {
+/**
+ * The editor's shortcuts. Each entry lists alternatives; each alternative is the keys pressed together.
+ * `canSave` adds Save, which works when your app passes onSave.
+ */
+export function editorShortcuts(mac = isMac(), canSave = false): ShortcutGroup[] {
   const mod = mac ? '⌘' : 'Ctrl';
   const alt = mac ? '⌥' : 'Alt';
   return [
     {
       title: 'General',
       items: [
+        ...(canSave ? [{ keys: [[mod, 'S']], label: 'Save' }] : []),
         { keys: [[mod, 'Z']], label: 'Undo' },
         { keys: [[mod, 'Shift', 'Z'], [mod, 'Y']], label: 'Redo' },
         { keys: [['/']], label: 'Search blocks' },
@@ -45,7 +49,7 @@ export function editorShortcuts(mac = isMac()): ShortcutGroup[] {
   ];
 }
 
-export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+export function ShortcutsDialog({ onClose, canSave = false }: { onClose: () => void; /** List Ctrl+S (Save). */ canSave?: boolean }) {
   const t = useT();
   const icon = useIcon();
   const ref = useRef<HTMLDivElement>(null);
@@ -73,7 +77,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
           <button type="button" className="mb-icon-btn" onClick={onClose} aria-label={t('Close')}>{icon(EditorIcon.Close)}</button>
         </div>
         <div className="mb-modal-body mb-shortcuts-body">
-          {editorShortcuts().map((g) => (
+          {editorShortcuts(undefined, canSave).map((g) => (
             <section key={g.title}>
               <h3>{t(g.title)}</h3>
               <dl>

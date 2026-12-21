@@ -241,8 +241,35 @@ export const ChangeTarget = {
   Block: 'block',
   Group: 'group',
   Theme: 'theme',
+  Subject: 'subject',
+  Translation: 'translation',
+  Contract: 'contract',
 } as const;
 export type ChangeTarget = (typeof ChangeTarget)[keyof typeof ChangeTarget];
+
+/** What caused a change to the editor's design, as onChange reports it. */
+export const ChangeSource = {
+  /** Someone edited the design in the editor. */
+  Edit: 'edit',
+  Undo: 'undo',
+  Redo: 'redo',
+} as const;
+export type ChangeSource = (typeof ChangeSource)[keyof typeof ChangeSource];
+
+/** Which part of the editor an error reported through onError came from. */
+export const EditorErrorSource = {
+  /** onUploadImage rejected. */
+  Upload: 'upload',
+  /** onSave rejected. */
+  Save: 'save',
+  /** onSaveComponent rejected, or a component couldn't be inserted or detached. */
+  Component: 'component',
+  /** A component, theme or version couldn't be loaded from your catalog or version source. */
+  Load: 'load',
+  /** The preview couldn't be rendered. */
+  Render: 'render',
+} as const;
+export type EditorErrorSource = (typeof EditorErrorSource)[keyof typeof EditorErrorSource];
 
 /** Start or end of a list. */
 export const Edge = {

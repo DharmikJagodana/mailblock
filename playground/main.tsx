@@ -25,8 +25,6 @@ const DEMO_CONFIG: EditorConfig = {
 
 /** ?lang=he opens the Hebrew version with Hebrew sample data, to check a fully Hebrew email. */
 const START_LANG = new URLSearchParams(location.search).get('lang');
-/** The subject belongs to the app, so the Hebrew demo keeps its own. */
-const SUBJECT_KEY = START_LANG === 'he' ? 'mb-subject-he' : 'mb-subject';
 const renderData = START_LANG === 'he' ? renderDataHe : renderDataEn;
 const { locale: _l, timezone: _z, ...editorSample } = renderData;
 import { demoDesign } from './demo';
@@ -34,7 +32,7 @@ import { demoLibrary } from './library';
 import { withVersions } from './versions';
 import { BlockType, CustomFieldKind, Density, SidebarTab } from "../src/types/enums";
 
-const KEY = 'mailblocks-playground-design-v6';
+const KEY = 'mailblocks-playground-design-v7';
 
 /** Example plugin block: a promo code box. */
 const CUSTOM_BLOCKS: CustomBlockDef[] = [
@@ -98,9 +96,8 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
   const [look, setLook] = useState<string>(() => localStorage.getItem('mb-look') || new URLSearchParams(location.search).get('theme') || 'light');
   const [density, setDensity] = useState<'comfortable' | 'compact'>(() => (localStorage.getItem('mb-density') as any) || (new URLSearchParams(location.search).get('density') as any) || Density.Comfortable);
   const [brand, setBrand] = useState(false);
-  // The app owns the subject, saving, preview and history; the editor only edits.
-  const [subject, setSubject] = useState(() => localStorage.getItem(SUBJECT_KEY) ?? (START_LANG === 'he' ? 'הצעת המחיר עבור {{item.name}}' : 'Your quote for {{item.name}}'));
-  const [status, setStatus] = useState('All changes saved');
+  // The app owns saving, preview and history; the editor only edits. The subject is part of the design.
+  const [status, setStatus] = useState('No unsaved changes');
   const [panel, setPanel] = useState<'history' | 'preview' | null>(null);
   // Until someone picks a language, the editor follows the browser's ("auto").
   const [uiLocale, setUiLocale] = useState(() => localStorage.getItem('mb-ui-locale') || 'auto');
@@ -122,6 +119,8 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
     [demoConfig, uiLocale]
   );
   const [current, setCurrent] = useState<EmailDesign>(initial);
+  /** The language version on the canvas; history and preview follow it. */
+  const [language, setLanguage] = useState<string | null>(START_LANG);
   const hostTheme = look === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : look;
 
   useEffect(() => localStorage.setItem(ROWS_KEY, JSON.stringify(saved)), [saved]);
@@ -160,13 +159,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
         <button
           type="button"
           className="pg-btn pg-primary"
-          onClick={async () => {
-            const d = ref.current?.getDesign();
-            if (!d) return;
-            const v = await store.createTemplateVersion('welcome', d, { note: 'Saved from the playground', createdBy: 'You' });
-            setHistoryKey((k) => k + 1);
-            setStatus(`Saved as v${v.version}`);
-          }}
+          onClick={() => void ref.current?.save()}
         >
           Save<span className="pg-long"> version</span>
         </button>
@@ -176,15 +169,29 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
       <EmailEditor
         ref={ref}
         value={initial}
-        onChange={(d) => {
+        onChange={(d, change) => {
+          // A draft survives a reload; a version is made only when someone saves.
           localStorage.setItem(KEY, JSON.stringify(d));
           setCurrent(d);
-          setStatus('All changes saved');
+          log({ type: 'change', source: change.source, language: change.language, changes: change.changes.map((c) => c.summary) });
         }}
-        subject={subject}
-        onSubjectChange={(v) => {
-          setSubject(v);
-          localStorage.setItem(SUBJECT_KEY, v);
+        onSave={async (d) => {
+          const v = await store.createTemplateVersion('welcome', d, { note: 'Saved from the playground', createdBy: 'You' });
+          setHistoryKey((k) => k + 1);
+          setStatus(`Saved as v${v.version}`);
+          log({ type: 'save', version: v.version });
+        }}
+        onDirtyChange={(dirty) => {
+          if (dirty) setStatus('Unsaved changes');
+          log({ type: 'dirty', dirty });
+        }}
+        onLanguageChange={(l) => {
+          setLanguage(l);
+          log({ type: 'language', language: l });
+        }}
+        onError={(e) => {
+          console.warn(`[editor] ${e.source}: ${e.message}`);
+          log({ type: 'error', source: e.source, message: e.message });
         }}
         onAppearanceChange={(a) => {
           setLook(a.theme);
@@ -221,6 +228,9 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
         <div className="mb-scope pg-side" data-mb-theme={hostTheme}>
           <HistoryPanel
             source={versions}
+            // Small pages, so the demo shows "Load older versions".
+            pageSize={2}
+            language={language}
             design={current}
             onSelect={(sel) => ref.current?.select(sel)}
             onClose={() => setPanel(null)}
@@ -235,7 +245,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
       </div>
       {panel === 'preview' && (
         <div data-mb-theme={hostTheme}>
-          <EmailPreview design={current} data={renderData} language={START_LANG ?? undefined} components={store} themes={store} config={editorConfig} onClose={() => setPanel(null)} />
+          <EmailPreview design={current} data={renderData} language={language ?? undefined} components={store} themes={store} config={editorConfig} onClose={() => setPanel(null)} />
         </div>
       )}
       {json !== null && (
@@ -252,6 +262,11 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
       )}
     </div>
   );
+}
+
+/** What the editor reported, for the end-to-end tests to read. */
+function log(event: Record<string, unknown>) {
+  ((window as unknown as { __mbEvents?: unknown[] }).__mbEvents ??= []).push(event);
 }
 
 function confirmReset() {

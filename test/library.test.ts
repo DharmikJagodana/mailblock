@@ -122,3 +122,29 @@ describe('linked components in templates', () => {
     if (out.ok) expect(api.runOperation('list_component_refs', out.design, {})).toMatchObject({ ok: true, result: [{ componentId: 'footer', version: 'stable', overrides: { cta: 'Hi' } }] });
   });
 });
+
+describe('versionPage', () => {
+  const v = (n: number) => ({ version: n, createdAt: `2026-01-0${n}T00:00:00Z`, tags: [] });
+  it('pages a full list newest first, with a cursor for the next page', async () => {
+    const { versionPage } = await import('../src/library/versions');
+    const all = [v(1), v(4), v(2), v(5), v(3)];
+    const p1 = versionPage(all, { limit: 2 });
+    expect(p1.items.map((x) => x.version)).toEqual([5, 4]);
+    expect(p1.next).toBe('4');
+    const p2 = versionPage(all, { cursor: p1.next!, limit: 2 });
+    expect(p2.items.map((x) => x.version)).toEqual([3, 2]);
+    const p3 = versionPage(all, { cursor: p2.next!, limit: 2 });
+    expect(p3.items.map((x) => x.version)).toEqual([1]);
+    expect(p3.next).toBeNull();
+  });
+});
+
+describe('setSubject', () => {
+  it('keeps the subject in design.meta and drops an empty one', async () => {
+    const { setSubject } = await import('../src/schema/ops');
+    const { createDesign } = await import('../src/schema/defaults');
+    const d = setSubject({ ...createDesign(), meta: { source: 'test' } }, 'Hello {{item.name}}');
+    expect(d.meta).toEqual({ source: 'test', subject: 'Hello {{item.name}}' });
+    expect(setSubject(d, '').meta).toEqual({ source: 'test' });
+  });
+});

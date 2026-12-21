@@ -2,7 +2,9 @@ import type { VersionSpec } from "../types/design";
 import type { AsyncState } from "../types/editor";
 import type { ComponentCatalog, ComponentVersion, ThemeCatalog, ThemeVersion } from "../types/library";
 import type { ResolvedTheme } from "../types/theme";
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { EditorContext } from './context';
+import { EditorErrorSource } from '../types/enums';
 import { getThemeAt, loadTheme } from '../library/themes';
 import { getComponentAt } from '../library/manage';
 
@@ -12,6 +14,10 @@ export function useAsync<T>(load: (() => Promise<T>) | null, deps: unknown[]): A
   const [tick, setTick] = useState(0);
   const loadRef = useRef(load);
   loadRef.current = load;
+  // Inside the editor, a failed load from your catalog or version source also goes to onError.
+  const reportError = useContext(EditorContext)?.reportError;
+  const report = useRef(reportError);
+  report.current = reportError;
   useEffect(() => {
     const fn = loadRef.current;
     if (!fn) {
@@ -22,7 +28,11 @@ export function useAsync<T>(load: (() => Promise<T>) | null, deps: unknown[]): A
     setState((s) => ({ ...s, loading: true, error: null }));
     fn().then(
       (data) => live && setState({ data, loading: false, error: null }),
-      (error) => live && setState({ data: undefined, loading: false, error: error instanceof Error ? error : new Error(String(error)) })
+      (error) => {
+        if (!live) return;
+        report.current?.(EditorErrorSource.Load, error);
+        setState({ data: undefined, loading: false, error: error instanceof Error ? error : new Error(String(error)) });
+      }
     );
     return () => {
       live = false;

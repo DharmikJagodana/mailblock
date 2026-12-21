@@ -1,5 +1,6 @@
 import type { VersionSpec } from "../types/design";
-import type { Tags } from "../types/library";
+import type { Tags, VersionInfo } from "../types/library";
+import type { VersionPage, VersionPageRequest } from "../types/editor";
 import { MailblocksError } from '../api/functions';
 import { ErrorText } from '../catalog';
 import { ErrorCode } from '../types/enums';
@@ -24,3 +25,16 @@ export function resolveVersion(what: { id: string; latestVersion: number; tags: 
 
 /** "v3" style label for a version number. */
 export const versionLabel = (n: number) => `v${n}`;
+
+/**
+ * One page of a version list, newest first: what a VersionSource returns when
+ * your store hands back every version at once. The cursor is the version
+ * number to continue below.
+ */
+export function versionPage(versions: VersionInfo[], request: VersionPageRequest): VersionPage {
+  const sorted = [...versions].sort((a, b) => b.version - a.version);
+  const below = request.cursor ? Number(request.cursor) : Infinity;
+  const rest = sorted.filter((v) => v.version < below);
+  const items = rest.slice(0, Math.max(1, request.limit));
+  return { items, next: rest.length > items.length ? String(items[items.length - 1].version) : null };
+}

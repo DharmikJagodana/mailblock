@@ -11,7 +11,7 @@ import { EditorContext } from './context';
 import { ConfigContext, DEFAULT_RESOLVED_CONFIG, useIcon, useResolvedConfig, useT, useUiLocale } from './config';
 import { languageName } from './langCodes';
 import { useDialogFocus } from './dialog';
-import { Device, MissingComponentPolicy, PreviewScheme, PreviewTab, TemplateLanguage } from '../types/enums';
+import { Device, EditorErrorSource, MissingComponentPolicy, PreviewScheme, PreviewTab, TemplateLanguage } from '../types/enums';
 
 
 const TAB_LABELS: Record<PreviewTab, string> = { email: 'Email', html: 'HTML', text: 'Plain text', template: 'Template' };
@@ -55,7 +55,9 @@ function PreviewView({
   const t = useT();
   const [device, setDevice] = useState<Device>(deviceProp);
   const [theme, setTheme] = useState<PreviewScheme>(colorScheme);
-  const components = componentsProp ?? React.useContext(EditorContext)?.components ?? null;
+  const editorCtx = React.useContext(EditorContext);
+  const components = componentsProp ?? editorCtx?.components ?? null;
+  const reportError = editorCtx?.reportError;
   data = data ?? null;
   const [withData, setWithData] = useState(!!data);
   const [result, setResult] = useState<RenderResult | null>(null);
@@ -73,7 +75,11 @@ function PreviewView({
     setResult(null);
     renderEmailInBrowser(design, { data: withData ? data : null, language: shownLanguage, tokenPrefix, customBlocks, ...(themes ? { themes } : {}), ...(emailTheme ? { theme: emailTheme } : {}), ...(components ? { components, onMissingComponent: MissingComponentPolicy.Skip } : {}) })
       .then((r) => live && setResult(r))
-      .catch((e) => live && setError(e instanceof Error ? e.message : String(e)));
+      .catch((e) => {
+        if (!live) return;
+        reportError?.(EditorErrorSource.Render, e);
+        setError(e instanceof Error ? e.message : String(e));
+      });
     return () => {
       live = false;
     };
@@ -85,7 +91,11 @@ function PreviewView({
     setTemplate(null);
     renderEmailInBrowser(design, { data: null, language: shownLanguage, templateLanguage: lang, customBlocks, ...(themes ? { themes } : {}), ...(emailTheme ? { theme: emailTheme } : {}), ...(components ? { components, onMissingComponent: MissingComponentPolicy.Skip } : {}) })
       .then((r) => live && setTemplate(r))
-      .catch((e) => live && setError(e instanceof Error ? e.message : String(e)));
+      .catch((e) => {
+        if (!live) return;
+        reportError?.(EditorErrorSource.Render, e);
+        setError(e instanceof Error ? e.message : String(e));
+      });
     return () => {
       live = false;
     };

@@ -2,7 +2,7 @@
 
 import type * as React from 'react';
 import type { Text } from './text';
-import type { BlockGroup, BlockType, ClientId, Device, Direction, PreviewScheme, TemplateLanguage, NodeKind } from './enums';
+import type { BlockGroup, BlockType, ChangeSource, ClientId, Device, Direction, EditorErrorSource, PreviewScheme, TemplateLanguage, NodeKind } from './enums';
 import type { ComponentCatalog, ComponentSource, SaveComponentRequest, ThemeCatalog, ThemeSource } from './library';
 import type { CustomBlockDef, EditorConfig, FieldOptions, FontOption, IconName, MergeTag, SavedRow, Selection, Translate } from './editor';
 import type { DataSchema, RenderData, Scope } from './data';
@@ -57,9 +57,12 @@ export interface EditorCtx {
   /** The marker whose details are open. */
   openIssue?: string | null;
   setOpenIssue?: (id: string | null) => void;
-  /** The subject line when your app passes one (the editor never stores it). */
-  subject?: { value: string; onChange?: (subject: string) => void };
+  /** Pass a caught error to the host's onError. The caller still shows its own message. */
+  reportError?: (source: EditorErrorSource, error: unknown) => void;
 }
+
+/** Told about each change to a history: the new value, the one before it, and what caused it. */
+export type HistoryListener<T> = (value: T, previous: T, source: ChangeSource) => void;
 
 export interface History<T> {
   value: T;
