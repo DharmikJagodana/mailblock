@@ -20,7 +20,10 @@ import { ErrorText } from '../catalog';
  * the message when there is one. Works with plain fetch, so it needs no React.
  */
 export function httpCatalog(options: HttpCatalogOptions): HttpCatalog {
-  const base = options.baseUrl.replace(/\/+$/, '');
+  // A scan, not /\/+$/, so a long run of slashes can't make the match slow.
+  let end = options.baseUrl.length;
+  while (end > 0 && options.baseUrl[end - 1] === '/') end--;
+  const base = options.baseUrl.slice(0, end);
   const doFetch = options.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const enc = encodeURIComponent;
 
