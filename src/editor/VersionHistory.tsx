@@ -1,5 +1,6 @@
+import type { HistoryPanelProps } from "../types/internal";
 import type { DesignChange, EmailDesign } from "../types/design";
-import type { Selection, VersionPage, VersionSource } from "../types/editor";
+import type { EditorConfig, Selection, VersionPage, VersionSource } from "../types/editor";
 import type { VersionInfo } from "../types/library";
 import type { RenderOptions, RenderResult } from "../types/render";
 import React, { useEffect, useMemo, useState } from 'react';
@@ -7,15 +8,15 @@ import { diffDesigns } from '../schema/diff';
 import { normalizeDesign } from '../schema/normalize';
 import { versionLabel } from '../library/versions';
 import { EditorContext } from './context';
-import { useIcon, useT } from './config';
+import { ConfigContext, DEFAULT_RESOLVED_CONFIG, useIcon, useResolvedConfig, useT, useUiLocale } from './config';
 import { useAsync } from './hooks';
 import { useDialogFocus } from './dialog';
 import { ErrorText } from '../catalog';
 import { ChangeTarget, DesignChangeKind, Device, EditorErrorSource, EditorIcon, DateStyle } from '../types/enums';
 
-const when = (iso: string) => {
+const when = (iso: string, locale: string) => {
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: DateStyle.Medium, timeStyle: DateStyle.Short });
+  return isNaN(d.getTime()) ? iso : d.toLocaleString(locale, { dateStyle: DateStyle.Medium, timeStyle: DateStyle.Short });
 };
 
 const KIND_ICON: Record<DesignChange['kind'], string> = { added: '+', removed: '−', changed: '•', moved: '↕' };
@@ -86,7 +87,19 @@ function useVersionPages(source: VersionSource, pageSize: number, reloadKey: num
   return { first, list, hasMore: !!next, loadMore, loadingMore: more.loading, moreFailed: more.failed };
 }
 
-export function HistoryPanel({
+/** The versions of an email: what changed in each, compared side by side, and restore. */
+export function HistoryPanel(props: HistoryPanelProps) {
+  const outer = React.useContext(ConfigContext);
+  const own = useResolvedConfig(props.config);
+  if (!props.config && outer !== DEFAULT_RESOLVED_CONFIG) return <HistoryView {...props} />;
+  return (
+    <ConfigContext.Provider value={own}>
+      <HistoryView {...props} />
+    </ConfigContext.Provider>
+  );
+}
+
+function HistoryView({
   source,
   onClose,
   onRestore,
@@ -98,28 +111,10 @@ export function HistoryPanel({
   design: designProp,
   onSelect,
   canLock: canLockProp,
-}: {
-  source: VersionSource;
-  /** The current email, to compare versions with. Inside the editor it uses the editor's. */
-  design?: EmailDesign;
-  /** Called when someone clicks a change, with the row or block it is about. */
-  onSelect?: (selection: Selection) => void;
-  /** May restore over locked content. Default true outside the editor. */
-  canLock?: boolean;
-  /** Change it to load the list again. */
-  reloadKey?: number;
-  /** How many versions to ask the source for at a time. Default 20. */
-  pageSize?: number;
-  /** Show side-by-side comparisons in this language version (e.g. the one on the canvas). */
-  language?: string | null;
-  /** False in read-only editors. */
-  canRestore?: boolean;
-  onClose: () => void;
-  onRestore: (version: number, design: EmailDesign) => void;
-  render: (design: EmailDesign, opts?: RenderOptions) => Promise<RenderResult>;
-}) {
+}: HistoryPanelProps) {
   const t = useT();
   const ctx = React.useContext(EditorContext);
+  const { dir, locale } = useUiLocale();
   const design = designProp ?? ctx?.design;
   if (!design) throw new Error(ErrorText.historyNeedsDesign());
   const select = (sel: Selection) => (onSelect ?? ctx?.select)?.(sel);
@@ -163,11 +158,11 @@ export function HistoryPanel({
   const labelOf = (v: number | null) => {
     if (v === null) return t('Current email');
     const i = list.find((x) => x.version === v);
-    return i ? `${versionLabel(v)} · ${when(i.createdAt)}` : versionLabel(v);
+    return i ? `${versionLabel(v)} · ${when(i.createdAt, locale)}` : versionLabel(v);
   };
 
   return (
-    <aside className="mb-inspector mb-history" aria-label={t('Version history')}>
+    <aside className="mb-inspector mb-history" dir={dir} lang={locale} aria-label={t('Version history')}>
       <div className="mb-inspector-head">
         <span>{t('Version history')}</span>
         <button type="button" className="mb-link-btn" onClick={onClose}>{t('Close')}</button>
@@ -187,7 +182,7 @@ export function HistoryPanel({
                 <span className="mb-version-top">
                   <strong>{versionLabel(v.version)}</strong>
                   {v.tags.map((tag) => <span key={tag} className="mb-version-tag">{tag}</span>)}
-                  <span className="mb-version-date">{when(v.createdAt)}</span>
+                  <span className="mb-version-date">{when(v.createdAt, locale)}</span>
                 </span>
                 {(v.note || v.createdBy) && <span className="mb-version-note">{[v.note, v.createdBy && t('by {name}', { name: v.createdBy })].filter(Boolean).join(' · ')}</span>}
               </button>

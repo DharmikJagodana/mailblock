@@ -89,6 +89,8 @@ The editor adapts to its own width, not the window's, so it works inside any hos
 
 The editor is built for 300px and up; `e2e/widths.spec.ts` checks it from 300 to 1500px.
 
+Text in the interface uses only the font, sizes and weights of these tokens; `e2e/typography.spec.ts` checks it. In a right-to-left interface the whole editor mirrors, while the email on the canvas keeps its own direction.
+
 On touch screens controls grow to 44px so they are easier to tap. Animations are turned off when the system asks for reduced motion.
 
 ## Your own UI in the same style

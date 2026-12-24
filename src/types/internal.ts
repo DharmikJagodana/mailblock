@@ -4,13 +4,13 @@ import type * as React from 'react';
 import type { Text } from './text';
 import type { BlockGroup, BlockType, ChangeSource, ClientId, Device, Direction, EditorErrorSource, PreviewScheme, TemplateLanguage, NodeKind, SidebarTab } from './enums';
 import type { ComponentCatalog, ComponentSource, SaveComponentRequest, ThemeCatalog, ThemeSource } from './library';
-import type { CustomBlockDef, EditorConfig, FieldOptions, FontOption, IconName, MergeTag, SavedRow, Selection, Translate } from './editor';
+import type { CustomBlockDef, EditorConfig, FieldOptions, FontOption, IconName, MergeTag, SavedRow, Selection, Translate, VersionSource } from './editor';
 import type { DataSchema, RenderData, Scope } from './data';
 import type { Block, BodyProps, Column, EmailDesign, Row, RowGroup, VersionSpec } from './design';
 import type { Issue, IssueFix } from './quality';
 import type { ResolvedTheme } from './theme';
 import type { CompatIssue } from './compat';
-import type { CustomBlockRenderer, ToMjmlOptions } from './render';
+import type { CustomBlockRenderer, RenderOptions, RenderResult, ToMjmlOptions } from './render';
 import type { LinkRewriter, LinkOptions, FillTagsOptions } from './send';
 
 export interface EditorCtx {
@@ -192,6 +192,32 @@ export type PreviewProps = {
   device?: Device;
   /** How it opens: light, the email's own dark colours, or colours inverted by the mail app. Default: light. */
   colorScheme?: PreviewScheme;
+};
+
+export type HistoryPanelProps = {
+  source: VersionSource;
+  /** The current email, to compare versions with. Inside the editor it uses the editor's. */
+  design?: EmailDesign;
+  /** Called when someone clicks a change, with the row or block it is about. */
+  onSelect?: (selection: Selection) => void;
+  /** May restore over locked content. Default true outside the editor. */
+  canLock?: boolean;
+  /** Change it to load the list again. */
+  reloadKey?: number;
+  /** How many versions to ask the source for at a time. Default 20. */
+  pageSize?: number;
+  /** Show side-by-side comparisons in this language version (e.g. the one on the canvas). */
+  language?: string | null;
+  /** False in read-only editors. */
+  canRestore?: boolean;
+  onClose: () => void;
+  onRestore: (version: number, design: EmailDesign) => void;
+  render: (design: EmailDesign, opts?: RenderOptions) => Promise<RenderResult>;
+  /**
+   * Interface language and wording, as for the editor. Outside an editor the
+   * panel follows the browser's language by default; inside one it uses the editor's.
+   */
+  config?: EditorConfig;
 };
 
 export interface RichTextProps {

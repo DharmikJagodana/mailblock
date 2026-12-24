@@ -40,6 +40,40 @@ test.describe('editor language and direction', () => {
     });
   }
 
+  test('the panel mirrors exactly when the interface turns right to left', async ({ page }) => {
+    await openEditor(page);
+    // Same words, both directions: every control must land on the mirrored spot.
+    const places = () =>
+      page.evaluate(() => {
+        const box = document.querySelector('.mb-editor')!.getBoundingClientRect();
+        const rtl = document.querySelector('.mb-editor')!.getAttribute('dir') === 'rtl';
+        return [...document.querySelectorAll<HTMLElement>('.mb-topbar button, .mb-dock button, .mb-dock .mb-label')]
+          .filter((el) => el.checkVisibility({ visibilityProperty: true }))
+          .map((el) => {
+            const r = el.getBoundingClientRect();
+            return `${el.getAttribute('aria-label') ?? el.textContent}: ${Math.round((rtl ? box.right - r.right : r.left - box.left) / 3)}`;
+          });
+      });
+    const turn = (dir: string) => page.locator('.mb-editor').evaluate((el, d) => el.setAttribute('dir', d), dir);
+    for (const tab of ['Content', 'Rows', 'Body']) {
+      await page.getByRole('tab', { name: tab }).click();
+      await turn('ltr');
+      const before = await places();
+      await turn('rtl');
+      expect(await places(), tab).toEqual(before);
+      await turn('ltr');
+    }
+  });
+
+  test('an Arabic interface translates and turns the history panel too, and keeps letters joined', async ({ page }) => {
+    await openEditor(page, { 'mb-ui-locale': 'ar' });
+    await expect(page.locator('.mb-palette-title').first()).toHaveCSS('letter-spacing', /^(normal|0px)$/);
+    await page.getByRole('button', { name: 'History' }).click();
+    const history = page.locator('.mb-history');
+    await expect(history).toHaveAttribute('dir', 'rtl');
+    await expect(history).toHaveAttribute('lang', 'ar');
+  });
+
   test('English stays left to right', async ({ page }) => {
     await openEditor(page);
     const dock = await page.locator('.mb-dock').boundingBox();

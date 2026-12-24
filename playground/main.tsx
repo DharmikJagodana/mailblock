@@ -234,6 +234,7 @@ function App({ store, linked }: { store: Awaited<ReturnType<typeof demoLibrary>>
             design={current}
             onSelect={(sel) => ref.current?.select(sel)}
             onClose={() => setPanel(null)}
+            config={editorConfig}
             render={(d, opts) => renderEmailInBrowser(d, { components: store, themes: store, ...opts })}
             onRestore={(v, d) => {
               ref.current?.restore(d);

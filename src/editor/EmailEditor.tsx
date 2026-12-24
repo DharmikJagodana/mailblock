@@ -991,8 +991,9 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               />
             )}
             {lang && (
-              <button type="button" className="mb-btn mb-btn-primary mb-lang-back" onClick={() => setEditLang(null)} title={t('Show the main language again')}>
-                {t('Back to {name}', { name: languageName(mainLang, undefined, uiLocale) })}
+              <button type="button" className="mb-btn mb-btn-primary mb-lang-back" onClick={() => setEditLang(null)} title={t('Show the main language again')} aria-label={t('Back to {name}', { name: languageName(mainLang, undefined, uiLocale) })}>
+                <span className="mb-lang-back-icon" aria-hidden="true">{icon(EditorIcon.Close)}</span>
+                <span className="mb-lang-back-label">{t('Back to {name}', { name: languageName(mainLang, undefined, uiLocale) })}</span>
               </button>
             )}
             <span className="mb-topbar-sep" aria-hidden="true" />

@@ -1233,7 +1233,7 @@ function ItemCard({ title, raw, head, index, count, onMove, onRemove, children }
   return (
     <div className="mb-item-card" role="group" aria-label={name}>
       <div className="mb-item-card-head">
-        {head ? <div className="mb-item-card-pick">{head}</div> : <span className="mb-item-card-title" dir="auto">{name}</span>}
+        {head ? <div className="mb-item-card-pick">{head}</div> : <span className="mb-item-card-title"><bdi>{name}</bdi></span>}
         <button type="button" className="mb-icon-btn" title={t('Move up')} aria-label={t('Move up')} disabled={index === 0} onClick={() => onMove(index - 1)}>
           {icon(EditorIcon.MoveUp)}
         </button>
