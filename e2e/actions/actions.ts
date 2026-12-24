@@ -10,7 +10,6 @@ export const KEY = 'mailblocks-playground-design-v7';
 export const design = (page: Page): Promise<EmailDesign> => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), KEY);
 export const blocksOf = (d: EmailDesign): Block[] => d.rows.flatMap((r) => r.columns.flatMap((c) => c.blocks));
 export const lastOf = <T = Record<string, unknown>>(d: EmailDesign, type: string): Block & { props: T } => blocksOf(d).filter((b) => b.type === type).at(-1) as never;
-export const text = (html: unknown) => String(html).replace(/<[^>]+>/g, '');
 
 /** The email a reader gets for this design. Ids and times that differ per render are dropped. */
 export async function sent(d: EmailDesign): Promise<string> {
