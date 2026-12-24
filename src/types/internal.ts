@@ -2,15 +2,15 @@
 
 import type * as React from 'react';
 import type { Text } from './text';
-import type { BlockGroup, BlockType, ChangeSource, ClientId, Device, Direction, EditorErrorSource, PreviewScheme, TemplateLanguage, NodeKind } from './enums';
+import type { BlockGroup, BlockType, ChangeSource, ClientId, Device, Direction, EditorErrorSource, PreviewScheme, TemplateLanguage, NodeKind, SidebarTab } from './enums';
 import type { ComponentCatalog, ComponentSource, SaveComponentRequest, ThemeCatalog, ThemeSource } from './library';
-import type { CustomBlockDef, EditorConfig, FieldOptions, FontOption, IconName, MergeTag, SavedRow, Selection, Translate } from './editor';
+import type { CustomBlockDef, EditorConfig, FieldOptions, FontOption, IconName, MergeTag, SavedRow, Selection, Translate, VersionSource } from './editor';
 import type { DataSchema, RenderData, Scope } from './data';
 import type { Block, BodyProps, Column, EmailDesign, Row, RowGroup, VersionSpec } from './design';
 import type { Issue, IssueFix } from './quality';
 import type { ResolvedTheme } from './theme';
 import type { CompatIssue } from './compat';
-import type { CustomBlockRenderer, ToMjmlOptions } from './render';
+import type { CustomBlockRenderer, RenderOptions, RenderResult, ToMjmlOptions } from './render';
 import type { LinkRewriter, LinkOptions, FillTagsOptions } from './send';
 
 export interface EditorCtx {
@@ -21,6 +21,12 @@ export interface EditorCtx {
   update: (fn: (d: EmailDesign) => EmailDesign, mergeKey?: string) => void;
   selection: Selection;
   select: (s: Selection) => void;
+  /** Open the selected node's settings (on the canvas only; the panel can be folded away). */
+  openSettings?: () => void;
+  /** Bring back the block picker with this block still selected, so the next block lands below it. */
+  openPicker?: () => void;
+  /** Small screens: where the text formatting bar goes, instead of floating over the block. */
+  formatSlot?: HTMLElement | null;
   /** 'mobile' when the canvas is narrower than the email's mobile breakpoint (480px). */
   device: Device;
   /** Canvas width in px for the current viewport. */
@@ -98,7 +104,41 @@ export interface ResolvedField extends FieldOptions {
   name: string;
 }
 
+/** Lets the sections of a settings panel show one at a time, picked from the strip on small screens. */
+export interface SectionStrip {
+  /** The one section to show, or null when all of them show. */
+  only: string | null;
+  register: (title: string, el: HTMLElement) => () => void;
+}
+
+export interface DockProps {
+  /** Small screens: the rail lies along the bottom, and the panel is a sheet above it. */
+  small: boolean;
+  /** Small screens, with a block selected: go back to the tabs, or to the block picker to add below it. */
+  onDeselect: () => void;
+  onAdd?: () => void;
+  /** Tabs on the rail, in order. The rail shows when there is more than one. */
+  tabs: (SidebarTab | 'body')[];
+  /** The tab whose content shows, or null while settings or a tool panel take its place. */
+  tab: SidebarTab | 'body' | null;
+  /** Names what the panel shows; focus is kept inside when it changes. */
+  view: string;
+  /** Cover the rail too (settings of a selected block). */
+  wide: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Escape inside the panel. Returns true when it was handled. */
+  onEscape: () => boolean;
+  /** A selected block's settings are waiting behind the closed panel. */
+  hasHidden: boolean;
+  onTab: (tab: SidebarTab | 'body') => void;
+  children: React.ReactNode;
+}
+
 export interface SidebarProps {
+  /** The tab to show; null when the dock shows none of these. */
+  tab: SidebarTab | null;
+  hidden?: boolean;
   onAddBlock: (type: BlockType | `custom:${string}`) => void;
   onAddRow: (cells: number[]) => void;
   onAddSaved: (id: string) => void;
@@ -152,6 +192,32 @@ export type PreviewProps = {
   device?: Device;
   /** How it opens: light, the email's own dark colours, or colours inverted by the mail app. Default: light. */
   colorScheme?: PreviewScheme;
+};
+
+export type HistoryPanelProps = {
+  source: VersionSource;
+  /** The current email, to compare versions with. Inside the editor it uses the editor's. */
+  design?: EmailDesign;
+  /** Called when someone clicks a change, with the row or block it is about. */
+  onSelect?: (selection: Selection) => void;
+  /** May restore over locked content. Default true outside the editor. */
+  canLock?: boolean;
+  /** Change it to load the list again. */
+  reloadKey?: number;
+  /** How many versions to ask the source for at a time. Default 20. */
+  pageSize?: number;
+  /** Show side-by-side comparisons in this language version (e.g. the one on the canvas). */
+  language?: string | null;
+  /** False in read-only editors. */
+  canRestore?: boolean;
+  onClose: () => void;
+  onRestore: (version: number, design: EmailDesign) => void;
+  render: (design: EmailDesign, opts?: RenderOptions) => Promise<RenderResult>;
+  /**
+   * Interface language and wording, as for the editor. Outside an editor the
+   * panel follows the browser's language by default; inside one it uses the editor's.
+   */
+  config?: EditorConfig;
 };
 
 export interface RichTextProps {

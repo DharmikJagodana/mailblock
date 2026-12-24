@@ -15,7 +15,8 @@ const scan = async (page: Page) => {
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`accessibility (${theme}) @phone`, () => {
     test('editor states meet WCAG 2.2 AA', async ({ page }) => {
-      await openEditor(page, { 'mb-look': JSON.stringify({ theme }) });
+      await openEditor(page, { 'mb-look': theme });
+      await expect(page.locator('.mb-editor')).toHaveAttribute('data-mb-theme', theme);
       await page.waitForTimeout(400); // theme transition
       expect(await scan(page), 'start').toEqual([]);
       if ((page.viewportSize()?.width ?? 0) > 900) {

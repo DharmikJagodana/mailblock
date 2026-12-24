@@ -121,7 +121,7 @@ function PreviewView({
   return (
     <div className="mb-modal mb-scope" ref={onTop} dir={uiDir} lang={uiLocale} onClick={onClose}>
       <div className="mb-modal-panel" role="dialog" aria-modal="true" aria-label={t('Preview')} ref={dialog.ref} onKeyDown={dialog.onKeyDown} onClick={(e) => e.stopPropagation()}>
-        <div className="mb-modal-head">
+        <div className="mb-modal-head mb-preview-head">
           <div className="mb-segmented">
             {([PreviewTab.Email, PreviewTab.Html, PreviewTab.Text, PreviewTab.Template] as PreviewTab[]).map((k) => (
               <button key={k} type="button" className={tab === k ? 'is-active' : ''} aria-pressed={tab === k} onClick={() => setTab(k)}>

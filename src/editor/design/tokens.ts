@@ -10,7 +10,7 @@ const shared = {
   },
   radius: { xs: '4px', sm: '6px', md: '8px', lg: '10px', xl: '14px', full: '999px' },
   space: { 1: '4px', 2: '8px', 3: '12px', 4: '16px', 5: '20px', 6: '24px', 8: '32px', 10: '40px' },
-  layout: { sidebarWidth: '272px', inspectorWidth: '336px', topbarHeight: '52px', drawerWidth: '340px' },
+  layout: { sidebarWidth: '272px', inspectorWidth: '336px', railWidth: '72px', topbarHeight: '52px', drawerWidth: '340px' },
   control: { height: '36px', paddingX: '12px', paddingY: '6px' },
   motion: { fast: '.12s', base: '.18s', slow: '.26s' },
 };
@@ -121,7 +121,7 @@ export const darkTokens: EditorTokens = {
 export const compactOverrides: EditorTokenOverrides = {
   font: { size: { xs: '11px', sm: '11.5px', md: '12px', base: '13px', lg: '14px', xl: '16px' } },
   control: { height: '28px', paddingX: '8px', paddingY: '4px' },
-  layout: { sidebarWidth: '232px', inspectorWidth: '288px', topbarHeight: '44px' },
+  layout: { sidebarWidth: '232px', inspectorWidth: '288px', railWidth: '60px', topbarHeight: '44px' },
 };
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);

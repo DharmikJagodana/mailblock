@@ -50,6 +50,7 @@ export const SVG_ICONS = {
   check: svg('check', <><path d="M12 3 4.5 6v5.5c0 4.5 3.2 8.3 7.5 9.5 4.3-1.2 7.5-5 7.5-9.5V6z" /><path d="m9 12 2 2 4-4" /></>),
   preview: svg('preview', <><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></>),
   drag: svg('drag', <><circle cx="9" cy="6" r="1.4" /><circle cx="15" cy="6" r="1.4" /><circle cx="9" cy="12" r="1.4" /><circle cx="15" cy="12" r="1.4" /><circle cx="9" cy="18" r="1.4" /><circle cx="15" cy="18" r="1.4" /></>, true),
+  move: svg('move', <><path d="M12 3v18" /><path d="M3 12h18" /><path d="m9.5 5.5 2.5-2.5 2.5 2.5" /><path d="m9.5 18.5 2.5 2.5 2.5-2.5" /><path d="m5.5 9.5-2.5 2.5 2.5 2.5" /><path d="m18.5 9.5 2.5 2.5-2.5 2.5" /></>),
   moveUp: svg('move-up', <><path d="M12 19V5" /><path d="m6 11 6-6 6 6" /></>),
   moveDown: svg('move-down', <><path d="M12 5v14" /><path d="m18 13-6 6-6-6" /></>),
   duplicate: svg('duplicate', <><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>),

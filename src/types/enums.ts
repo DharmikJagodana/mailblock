@@ -642,6 +642,7 @@ export const EditorIcon = {
   Check: 'check',
   Preview: 'preview',
   Drag: 'drag',
+  Move: 'move',
   MoveUp: 'moveUp',
   MoveDown: 'moveDown',
   Duplicate: 'duplicate',
@@ -680,13 +681,6 @@ export const EditorIcon = {
   AlignJustify: 'alignJustify',
 } as const;
 export type EditorIcon = (typeof EditorIcon)[keyof typeof EditorIcon];
-
-/** Drawers the editor opens on narrow screens. */
-export const EditorDrawer = {
-  Sidebar: 'sidebar',
-  Inspector: 'inspector',
-} as const;
-export type EditorDrawer = (typeof EditorDrawer)[keyof typeof EditorDrawer];
 
 /** Which format controls a merge tag gets. */
 export const FormatKind = {

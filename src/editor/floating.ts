@@ -92,6 +92,8 @@ export function useFloating<T extends HTMLElement>(also?: MutableRefObject<T | n
     };
     window.addEventListener('scroll', later, true);
     window.addEventListener('resize', later);
+    // The on-screen keyboard only changes the visual viewport.
+    window.visualViewport?.addEventListener('resize', later);
     const resize = typeof ResizeObserver === 'function' ? new ResizeObserver(later) : null;
     resize?.observe(el);
     resize?.observe(anchor);
@@ -99,6 +101,7 @@ export function useFloating<T extends HTMLElement>(also?: MutableRefObject<T | n
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', later, true);
       window.removeEventListener('resize', later);
+      window.visualViewport?.removeEventListener('resize', later);
       resize?.disconnect();
     };
   }, [also]);

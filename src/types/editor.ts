@@ -50,10 +50,10 @@ export interface EditorConfig {
    * "custom:<kind>". Default: all of them. Blocks already in a design still render.
    */
   blocks?: (BlockType | `custom:${string}`)[];
-  /** Left sidebar: false hides it; tabs picks and orders the tabs. */
+  /** The panel's Content, Rows and Layers tabs: false hides them; tabs picks and orders them. */
   sidebar?: false | { tabs?: SidebarTab[]; defaultTab?: SidebarTab };
   /**
-   * Right inspector: false hides it. hiddenSections hides sections by their English
+   * The settings (the Body tab, and the panel for a selected block): false hides them. hiddenSections hides sections by their English
    * title; fields sets how each field looks, by its English label (see FieldOptions):
    * `{ Subject: { maxChars: 50 }, Preheader: { hidden: true } }`.
    */
@@ -558,10 +558,14 @@ export interface EditorTokens {
   /** sm: controls; md: floating toolbars; lg: menus and drawers; xl: modals. */
   shadow: { sm: string; md: string; lg: string; xl: string };
   layout: {
+    /** @deprecated No longer used: the editor has one panel, `inspectorWidth` wide. */
     sidebarWidth: string;
+    /** Width of the side panel, without its rail of tabs. */
     inspectorWidth: string;
+    /** Width of the rail of tabs at the panel's edge. */
+    railWidth: string;
     topbarHeight: string;
-    /** Width of the sidebar and inspector when they slide over the canvas on narrow screens. */
+    /** @deprecated No longer used: the panel keeps `inspectorWidth` on narrow screens. */
     drawerWidth: string;
   };
   control: { height: string; paddingX: string; paddingY: string };

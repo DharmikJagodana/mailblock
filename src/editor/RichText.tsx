@@ -1,6 +1,7 @@
 import type { RichTextProps } from '../types/internal';
 import { focusIntent } from './focus';
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { sanitizeRichText } from '../render/sanitize';
 import { useEditor } from './context';
 import { useIcon, useT } from './config';
@@ -118,7 +119,7 @@ export function RichText({ html, onChange, style, tag = 'div', inline }: RichTex
 function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLElement | null>; onChange: () => void; inline?: boolean }) {
   const icon = useIcon();
   const t = useT();
-  const { mergeTags } = useEditor();
+  const { mergeTags, formatSlot } = useEditor();
   const [tagsOpen, setTagsOpen] = useState(false);
   const savedRange = useRef<Range | null>(null);
 
@@ -155,8 +156,7 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
     onChange();
   };
 
-
-  return (
+  const bar = (
     <div className="mb-rt-toolbar" onMouseDown={saveSelection}>
       {/* The buttons scroll sideways on narrow screens; the tag menu sits outside that scroller so it isn't cut off. */}
       <div className="mb-rt-toolbar-scroll">
@@ -176,6 +176,8 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
           <button
             type="button"
             className="mb-tags-btn"
+            title={t('Merge tags')}
+            aria-label={t('Merge tags')}
             aria-expanded={tagsOpen}
             onMouseDown={(e) => {
               e.preventDefault();
@@ -183,7 +185,7 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
               setTagsOpen(!tagsOpen);
             }}
           >
-            {'{{ }}'} {t('Merge tags')}
+            {'{{ }}'} <span className="mb-tags-label">{t('Merge tags')}</span>
           </button>
         )}
       </div>
@@ -199,4 +201,6 @@ function Toolbar({ target, onChange, inline }: { target: React.RefObject<HTMLEle
       )}
     </div>
   );
+  // Clicks in the bar are not clicks on the block it belongs to.
+  return formatSlot ? createPortal(<div onClick={(e) => e.stopPropagation()}>{bar}</div>, formatSlot) : bar;
 }

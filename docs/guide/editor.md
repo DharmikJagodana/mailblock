@@ -97,7 +97,7 @@ The same work is available without React: `exportJson`, `importJson` (from a str
 
 Keyboard shortcuts only act while the editor is in use (focus inside it, or a click in it last), so keys typed elsewhere in your app never edit the email.
 
-**Phones:** below 600px the side panels are bottom sheets with a grip; drag one down to close it. While someone types in a field or text block on a touch screen, a Done bar sits on top of the keyboard to close it.
+**Small screens:** up to 720px wide the tabs lie along the bottom and open a sheet, so the email keeps the full width and stays in view. Tap a block and the bottom line becomes its settings: tap one to edit it, or the plus to add a block below. While someone types in a field or text block on a touch screen, a Done bar sits on top of the keyboard to close it.
 
 ## What the editor does, and what your app does
 
@@ -106,7 +106,7 @@ The editor only edits. Storing, preview, version history, test sends and templat
 - **Saving:** pass `onSave`, and Ctrl+S or `ref.current.save()` hands you the design. `onDirtyChange` tells you when there are unsaved changes, for a "Save" button or a "leave without saving?" prompt.
 - **Your buttons read the editor:** `ref.current.getDesign()`, `ref.current.renderHtml(design, { data })` or `exportHtml()` for your own preview or send, `ref.current.setDesign(design)` to load a version.
 - **Subject:** the subject line lives in the design, as `design.meta.subject` (merge tags allowed). Email settings edits it with a merge tag menu, it is saved and versioned with the design, language versions translate it (content key `email.subject`), version compare shows when it changed, and `renderRequest` sends it. `setSubject(design, text)` from `@mailblock/core/schema` sets it in code.
-- **Parts you can reuse:** `EmailPreview` is the preview dialog (desktop and mobile, light, dark and inverted, HTML, plain text, Liquid, Handlebars). `device` and `colorScheme` choose how it opens, and `language` which language version. `HistoryPanel` lists versions, shows what changed and compares them side by side. Your app passes its versions as a `VersionSource`; see [Version history](#version-history). Outside the editor give it `design` and `onSelect`. Wrap them in an element with the `mb-scope` class to get the editor's look.
+- **Parts you can reuse:** `EmailPreview` is the preview dialog (desktop and mobile, light, dark and inverted, HTML, plain text, Liquid, Handlebars). `device` and `colorScheme` choose how it opens, and `language` which language version. `HistoryPanel` lists versions, shows what changed and compares them side by side. Your app passes its versions as a `VersionSource`; see [Version history](#version-history). Outside the editor give it `design` and `onSelect`, and `config` for its language and wording, as for the editor. Wrap them in an element with the `mb-scope` class to get the editor's look.
 - **Inputs you can reuse:** `MergeTagInput` is the text field the editor uses wherever merge tags are allowed: tags show as named chips (unknown ones in amber), `{ }` opens a searchable picker, and typing `{{` suggests tags. The value stays plain text with `{{tags}}`. Outside the editor pass `tags`. `LanguageInput` is a searchable language picker that stores a code such as `de` or `pt-BR`. Use them for your own subject or settings fields so they match the editor.
 
 ```tsx

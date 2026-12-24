@@ -349,7 +349,7 @@ function ColumnView({ column, widthPct, locked }: { column: Column; widthPct: nu
 function BlockWrapper({ block }: { block: Block }) {
   const t = useT();
   const icon = useIcon();
-  const { selection, select, update, device, readOnly: ro, design, isLocked, customBlocks, linked } = useEditor();
+  const { selection, select, openSettings, openPicker, update, device, readOnly: ro, design, isLocked, customBlocks, linked } = useEditor();
   const locked = isLocked(block.id);
   const readOnly = ro || locked;
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `block:${block.id}`, disabled: readOnly });
@@ -438,7 +438,7 @@ function BlockWrapper({ block }: { block: Block }) {
       onKeyDown={onKeyDown}
       onClick={(e) => {
         stop(e);
-        if (!selected) select({ kind: 'block', id: block.id });
+        select({ kind: 'block', id: block.id });
       }}
     >
       <IssueMarker nodeId={block.id} kind="block" />
@@ -457,7 +457,8 @@ function BlockWrapper({ block }: { block: Block }) {
       {selected && !readOnly && (
         <div className="mb-node-toolbar mb-block-toolbar" onClick={stop}>
           <span className="mb-node-label">{label}</span>
-          <button type="button" className="mb-drag" title={t('Drag block')} aria-label={t('Drag block')} {...attributes} {...listeners}>{icon(EditorIcon.Drag)}</button>
+          {openPicker && <button type="button" className="mb-add-below" title={t('Add a block below')} aria-label={t('Add a block below')} onClick={openPicker}>{icon(EditorIcon.Plus)}</button>}
+          {openSettings && <button type="button" className="mb-open-settings" title={t('Settings')} aria-label={t('Settings')} onClick={openSettings}>{icon(EditorIcon.Settings)}</button>}
           <button type="button" title={t('Select row')} aria-label={t('Select row')} onClick={() => { const r = design.rows.find((x) => x.columns.some((c) => c.blocks.some((bb) => bb.id === block.id))); if (r) select({ kind: 'row', id: r.id }); }}>{icon(EditorIcon.Group)}</button>
           <button type="button" title={t('Move up')} aria-label={t('Move up')} onClick={() => move(-1)}>{icon(EditorIcon.MoveUp)}</button>
           <button type="button" title={t('Move down')} aria-label={t('Move down')} onClick={() => move(1)}>{icon(EditorIcon.MoveDown)}</button>
@@ -487,9 +488,9 @@ function BlockWrapper({ block }: { block: Block }) {
           </button>
         </div>
       )}
-      {!selected && !readOnly && (
+      {!readOnly && (
         <button type="button" className="mb-hover-drag" title={t('Drag block')} aria-label={t('Drag block')} {...attributes} {...listeners} onClick={stop}>
-          {icon(EditorIcon.Drag)}
+          {icon(EditorIcon.Move)}
         </button>
       )}
       <BlockView block={block} selected={selected && !locked} key={design.body.fontFamily} />

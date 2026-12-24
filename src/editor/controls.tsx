@@ -1,20 +1,36 @@
 import type { Border, Padding } from "../types/design";
-import React, { useRef, useState } from 'react';
+import React, { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { FONT_STACKS } from '../schema/defaults';
-import { useEditor } from './context';
+import { SectionStripContext, useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
 import { FieldOptionsContext, useFieldOptions } from './fields';
 import { Align, BorderStyle, EditorErrorSource, EditorIcon, FormatKind, RepeaterLayout } from '../types/enums';
 import { onTop } from './floating';
 
 /** `aliases` are earlier titles of the same section, so `hiddenSections` written for them keep working. */
+/** A part of a settings panel that the strip on small screens can show on its own. */
+export function useStripSection(title: string, on = true) {
+  const strip = useContext(SectionStripContext);
+  const ref = useRef<HTMLDivElement>(null);
+  const register = strip?.register;
+  useLayoutEffect(() => (on && register && ref.current ? register(title, ref.current) : undefined), [register, title, on]);
+  return { ref, alone: !!strip, shown: !strip || strip.only === title };
+}
+
 export function Section({ title, children, defaultOpen = true, aliases }: { title: string; children: React.ReactNode; defaultOpen?: boolean; aliases?: string[] }) {
   const [open, setOpen] = useState(defaultOpen);
   const t = useT();
   const icon = useIcon();
   const config = useConfig();
   const hidden = config.inspector ? config.inspector.hiddenSections : undefined;
-  if (hidden && (hidden.includes(title) || aliases?.some((a) => hidden.includes(a)))) return null;
+  const left = !!hidden && (hidden.includes(title) || !!aliases?.some((a) => hidden.includes(a)));
+  const strip = useStripSection(title, !left);
+  if (left) return null;
+  if (strip.alone) return (
+    <div className="mb-section is-alone" data-mb-section={title} ref={strip.ref} hidden={!strip.shown}>
+      <div className="mb-section-body">{children}</div>
+    </div>
+  );
   return (
     <div className="mb-section" data-mb-section={title}>
       <button type="button" className="mb-section-head" onClick={() => setOpen(!open)} aria-expanded={open}>
