@@ -333,17 +333,25 @@ export function BorderInput({ value, onChange }: { value: Border | null; onChang
   );
 }
 
+/** The first font of a font list, without quotes. */
+const fontName = (stack: string) => stack.split(',')[0].replace(/['"]/g, '').trim();
+
 export function FontSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const { fonts, update } = useEditor();
+  const { fonts, update, design } = useEditor();
   const options: { value: string; label: string; raw?: boolean }[] = [{ value: '', label: 'Email default' }, ...fonts.map((f) => ({ value: f.value, label: f.label, raw: true })), ...FONT_STACKS.filter((s) => !fonts.some((f) => f.value === s.value)).map((s) => ({ ...s, raw: true }))];
   if (value && !options.some((o) => o.value === value)) options.push({ value, label: value.split(',')[0], raw: true });
+  // Fonts added under Web fonts, unless the list has that font already.
+  for (const w of design.body.webFonts ?? []) {
+    const name = fontName(w.name);
+    if (name && w.url && !options.some((o) => fontName(o.value).toLowerCase() === name.toLowerCase())) options.push({ value: `'${name}', Arial, Helvetica, sans-serif`, label: name, raw: true });
+  }
   return (
     <Select
       value={value || ''}
       onChange={(v) => {
         const f = fonts.find((x) => x.value === v);
         if (f?.url) {
-          const name = f.value.split(',')[0].trim().replace(/^['"]|['"]$/g, '');
+          const name = fontName(f.value);
           update((d) => {
             const list = d.body.webFonts ?? [];
             if (list.some((w) => w.url === f.url)) return d;

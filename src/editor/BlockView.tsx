@@ -1,7 +1,7 @@
 import type { Block, EmailDesign } from "../types/design";
 import type { CustomBlockDef } from "../types/editor";
 import React, { useEffect, useMemo, useState } from 'react';
-import { safeUrl } from '../data/format';
+import { safeImageUrl, safeUrl } from '../data/format';
 import { blockPreviewHtml, videoThumbnail } from '../render/toMjml';
 import { parseEnd, timerImageUrl } from '../render/timer';
 import { updateBlockProps } from '../schema/ops';
@@ -102,7 +102,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
     }
     case BlockType.Image: {
       const p = block.props;
-      const src = safeUrl(p.src);
+      const src = safeImageUrl(p.src);
       return (
         <div style={{ ...wrap, textAlign: p.align as any }}>
           {src ? (
@@ -185,7 +185,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
     }
     case BlockType.Video: {
       const p = block.props;
-      const thumb = safeUrl(p.thumbnail) || videoThumbnail(p.url);
+      const thumb = safeImageUrl(p.thumbnail) || videoThumbnail(p.url);
       return (
         <div style={{ ...wrap, textAlign: p.align as any }}>
           {thumb ? (

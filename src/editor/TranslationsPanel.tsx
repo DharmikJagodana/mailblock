@@ -1,6 +1,6 @@
 import type { EmailDesign } from "../types/design";
 import type { TranslationField } from "../types/translations";
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   addLanguage,
   confirmTranslations,
@@ -58,8 +58,11 @@ export function TranslationsPanel({
   const [removing, setRemoving] = useState<string | null>(null);
   const [filter, setFilter] = useState<TranslationFilter>(TranslationFilter.Todo);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Fields typed in since the list was opened stay in "To do", so a box doesn't go away while someone types in it.
+  const [typed, setTyped] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => setTyped(new Set()), [current, filter]);
   const status = useMemo(() => (current ? translationStatus(design, current) : null), [design, current]);
-  const fields = (status?.fields ?? []).filter((f) => plain(f.source) && (filter === TranslationFilter.All || f.state !== TranslationState.Done));
+  const fields = (status?.fields ?? []).filter((f) => plain(f.source) && (filter === TranslationFilter.All || f.state !== TranslationState.Done || typed.has(f.key)));
 
   const add = () => {
     const c = code.trim();
@@ -82,7 +85,11 @@ export function TranslationsPanel({
     if (picked === c) setPicked(null);
     setMessage({ text: t('{name} removed.', { name: languageName(c, design.translations?.[c]?.name, uiLocale) }) });
   };
-  const write = (f: TranslationField, value: unknown) => current && change((d) => setTranslation(d, { language: current, content: { [f.key]: value } }).design, `tr:${current}:${f.key}`);
+  const write = (f: TranslationField, value: unknown) => {
+    if (!current) return;
+    setTyped((s) => (s.has(f.key) ? s : new Set(s).add(f.key)));
+    change((d) => setTranslation(d, { language: current, content: { [f.key]: value } }).design, `tr:${current}:${f.key}`);
+  };
   const keep = (f: TranslationField) => current && change((d) => confirmTranslations(d, { language: current, keys: [f.key] }).design);
   const show = (f: TranslationField) => {
     if (!current) return;

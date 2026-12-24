@@ -24,6 +24,19 @@ export function safeUrl(url: unknown): string {
   return '';
 }
 
+const IMAGE_DATA = /^data:image\/(?:png|jpe?g|gif|webp);base64,/i;
+/** An image stored in the design itself, as an upload handler without a server returns it. */
+export function isImageData(url: unknown): boolean {
+  const u = String(url ?? '').trim();
+  const head = IMAGE_DATA.exec(u)?.[0];
+  return !!head && !/[^a-z0-9+/=]/i.test(u.slice(head.length));
+}
+
+/** Like safeUrl, for the address of a picture. SVG data is refused, because it can hold scripts. */
+export function safeImageUrl(url: unknown): string {
+  return isImageData(url) ? String(url).trim() : safeUrl(url);
+}
+
 export function autoRenderer(type: FieldType): Exclude<FieldRenderer, 'auto'> {
   switch (type) {
     case KnownFieldType.Number:

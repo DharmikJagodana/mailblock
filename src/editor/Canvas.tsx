@@ -5,6 +5,7 @@ import { useDndMonitor, useDraggable, useDroppable } from '@dnd-kit/core';
 import { duplicateBlock, duplicateRow, insertRow, moveBlock, moveRow, removeBlock, removeGroup, removeRow, rowRuns, ungroup } from '../schema/ops';
 import { BlockView } from './BlockView';
 import { StarterScreen } from './Starter';
+import { atBaseSize } from '../schema/baseSize';
 import { createRow } from '../schema/defaults';
 import { EditorContext, useEditor, useWithin, WithinContext } from './context';
 import { useConfig, useIcon, useT } from './config';
@@ -67,14 +68,13 @@ export function Canvas() {
           <EmptyDrop>{config.slots?.emptyCanvas ?? (
           <StarterScreen
             onStart={(rows) => {
-              update((d) => ({ ...d, rows }));
+              update((d) => ({ ...d, rows: rows.map((r) => ({ ...r, columns: r.columns.map((c) => ({ ...c, blocks: c.blocks.map((x) => atBaseSize(x, d.body.fontSize)) })) })) }));
               const first = rows[0]?.columns[0]?.blocks[0];
               if (first) select({ kind: 'block', id: first.id });
             }}
             onBlank={() => {
-              const row = createRow([1]);
-              update((d) => insertRow(d, row, 0));
-              select({ kind: 'row', id: row.id });
+              // Nothing is selected, so the list of blocks stays open; the first one goes into this row.
+              update((d) => insertRow(d, createRow([1]), 0));
             }}
           />
         )}</EmptyDrop>

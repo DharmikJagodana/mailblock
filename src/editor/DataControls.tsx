@@ -92,7 +92,7 @@ export function ConditionEditor({ value, onChange, options, emptyLabel = 'Always
           </div>
         );
       })}
-      <button type="button" className="mb-btn" onClick={() => set({ ...cond, rules: [...cond.rules, { path: options[0]?.value ?? 'name', op: ConditionOp.NotEmpty, value: '' }] })}>
+      <button type="button" className="mb-btn" aria-label={t('Add rule')} onClick={() => set({ ...cond, rules: [...cond.rules, { path: options[0]?.value ?? 'name', op: ConditionOp.NotEmpty, value: '' }] })}>
         + {t('Add rule')}
       </button>
     </div>

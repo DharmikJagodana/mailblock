@@ -63,7 +63,8 @@ export function StarterScreen({ onStart, onBlank }: { onStart: (rows: Row[]) => 
   const starters = (config.starters === false ? [] : config.starters ?? DEFAULT_STARTERS).filter((s) => !s.needsData || schema);
   if (!starters.length) return <div className="mb-empty">{t('Drag a block or a column layout here to start.')}</div>;
   return (
-    <div className="mb-starter">
+    // Picking a layout selects its first block; without this the click would go on to the canvas, which selects the email.
+    <div className="mb-starter" onClick={(e) => e.stopPropagation()}>
       <h2 className="mb-starter-title">{t('Start your email')}</h2>
       <p className="mb-muted">{t('Pick a layout to begin from, or drag a block or a column layout here.')}</p>
       <div className="mb-starter-grid">

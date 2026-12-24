@@ -1,20 +1,21 @@
 import type { Block, EmailDesign, Row } from "../types/design";
 import type { Selection } from "../types/editor";
-import { cloneWithNewIds } from '../schema/defaults';
-import { findBlock, findColumn, findRow, insertBlock, insertRow } from '../schema/ops';
+import { cloneWithNewIds, createRow } from '../schema/defaults';
+import { endOfContent, findBlock, findColumn, findRow, insertBlock, insertRow } from '../schema/ops';
 import { NodeKind } from '../types/enums';
 
-let memory: { kind: typeof NodeKind.Row; row: Row } | { kind: typeof NodeKind.Block; block: Block } | null = null;
+/** `from` is where a cut took the block or row away, so a paste with nothing selected puts it back there. */
+let memory: { kind: typeof NodeKind.Row; row: Row; from?: number } | { kind: typeof NodeKind.Block; block: Block; from?: { columnId: string; index: number } } | null = null;
 
-export function copySelection(design: EmailDesign, sel: Selection): boolean {
+export function copySelection(design: EmailDesign, sel: Selection, cut = false): boolean {
   if (sel.kind === NodeKind.Block) {
     const loc = findBlock(design, sel.id);
     if (!loc) return false;
-    memory = { kind: 'block', block: loc.block };
+    memory = { kind: 'block', block: loc.block, from: cut ? { columnId: loc.column.id, index: loc.blockIndex } : undefined };
   } else if (sel.kind === NodeKind.Row) {
     const r = findRow(design, sel.id);
     if (!r) return false;
-    memory = { kind: 'row', row: { ...r.row, group: null } };
+    memory = { kind: 'row', row: { ...r.row, group: null }, from: cut ? r.index : undefined };
   } else return false;
   return true;
 }
@@ -29,7 +30,7 @@ export function pasteClipboard(design: EmailDesign, sel: Selection): { design: E
       const row = sel.kind === 'block' ? findBlock(design, sel.id)?.row : findColumn(design, sel.id)?.row;
       if (row) return design.rows.indexOf(row) + 1;
     }
-    return design.rows.length;
+    return clip.kind === 'row' && clip.from !== undefined ? Math.min(clip.from, design.rows.length) : endOfContent(design);
   };
   if (clip.kind === 'row') {
     const row = cloneWithNewIds(clip.row);
@@ -51,5 +52,7 @@ export function pasteClipboard(design: EmailDesign, sel: Selection): { design: E
       return { design: insertBlock(design, col.id, col.blocks.length, block), selection: { kind: 'block', id: block.id } };
     }
   }
-  return null;
+  const from = clip.from && findColumn(design, clip.from.columnId);
+  if (from) return { design: insertBlock(design, clip.from!.columnId, Math.min(clip.from!.index, from.column.blocks.length), block), selection: { kind: 'block', id: block.id } };
+  return { design: insertRow(design, createRow([1], [[block]]), rowIndexAfter()), selection: { kind: 'block', id: block.id } };
 }
