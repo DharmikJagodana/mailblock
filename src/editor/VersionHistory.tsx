@@ -12,6 +12,7 @@ import { useAsync } from './hooks';
 import { useDialogFocus } from './dialog';
 import { ErrorText } from '../catalog';
 import { ChangeTarget, DesignChangeKind, Device, EditorErrorSource, EditorIcon, DateStyle } from '../types/enums';
+import { onTop } from './floating';
 
 const when = (iso: string) => {
   const d = new Date(iso);
@@ -278,7 +279,7 @@ function CompareDialog({ before, after, beforeLabel, afterLabel, changes, render
   const width = device === Device.Mobile ? 375 : '100%';
   const dialog = useDialogFocus<HTMLDivElement>();
   return (
-    <div className="mb-modal" onClick={onClose}>
+    <div className="mb-modal" ref={onTop} onClick={onClose}>
       <div className="mb-modal-panel mb-compare" role="dialog" aria-modal="true" aria-label={t('Compare versions')} ref={dialog.ref} onKeyDown={dialog.onKeyDown} onClick={(e) => e.stopPropagation()}>
         <div className="mb-modal-head">
           <strong>{t('Compare versions')}</strong>

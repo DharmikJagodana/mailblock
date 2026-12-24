@@ -5,6 +5,7 @@ import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
 import { FieldOptionsContext, useFieldOptions } from './fields';
 import { Align, BorderStyle, EditorErrorSource, EditorIcon, FormatKind, RepeaterLayout } from '../types/enums';
+import { onTop } from './floating';
 
 /** `aliases` are earlier titles of the same section, so `hiddenSections` written for them keep working. */
 export function Section({ title, children, defaultOpen = true, aliases }: { title: string; children: React.ReactNode; defaultOpen?: boolean; aliases?: string[] }) {
@@ -418,7 +419,7 @@ export function CropModal({ file, onDone, onCancel, maxWidth = 1200 }: { file: F
   };
 
   return (
-    <div className="mb-modal" role="dialog" aria-modal="true" aria-label={t('Crop image')} onClick={onCancel}>
+    <div className="mb-modal" ref={onTop} role="dialog" aria-modal="true" aria-label={t('Crop image')} onClick={onCancel}>
       <div className="mb-modal-panel mb-crop" onClick={(e) => e.stopPropagation()}>
         <div className="mb-modal-head">
           <strong>{t('Crop and resize')}</strong>
