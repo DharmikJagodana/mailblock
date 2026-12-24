@@ -9,13 +9,11 @@ import { BLOCK_META } from './meta';
 import { useConfig, useIcon, useT } from './config';
 import { BlockGroup, BlockType, EditorIcon, SidebarTab } from '../types/enums';
 
-export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup, searchTick = 0 }: SidebarProps) {
+/** What the dock's Content, Rows and Layers tabs show. It stays mounted while hidden, so a search and the scroll position are kept. */
+export function Sidebar({ tab, hidden, onAddBlock, onAddRow, onAddSaved, onAddGroup, searchTick = 0 }: SidebarProps) {
   const config = useConfig();
   const t = useT();
   const icon = useIcon();
-  const tabs: SidebarTab[] = (config.sidebar && config.sidebar.tabs) || [SidebarTab.Blocks, SidebarTab.Rows, SidebarTab.Layers];
-  const [tabState, setTab] = useState<SidebarTab>((config.sidebar && config.sidebar.defaultTab) || tabs[0] || SidebarTab.Blocks);
-  const tab = tabs.includes(tabState) ? tabState : tabs[0];
   const { savedRows, schema, customBlocks } = useEditor();
   const customs = Object.values(customBlocks);
   // Palette entries in config order (or the default order), with their group.
@@ -34,29 +32,17 @@ export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup, searchTi
   const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!searchTick) return;
-    if (tabs.includes(SidebarTab.Blocks)) setTab(SidebarTab.Blocks);
     const id = setTimeout(() => searchRef.current?.focus(), 60);
     return () => clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchTick]);
   const q = query.trim().toLowerCase();
   const matches = (e: SidebarEntry) => !q || e.label.toLowerCase().includes(q) || (BLOCK_ALIASES[e.key] ?? '').includes(q) || e.key.toLowerCase().includes(q);
   const shown = entries.filter(matches);
   const content = shown.filter((e) => e.group === BlockGroup.Content);
   const data = shown.filter((e) => e.group === BlockGroup.Data);
-  const TAB_LABEL: Record<SidebarTab, string> = { blocks: 'Blocks', rows: 'Rows', layers: 'Layers' };
   return (
-    <aside className="mb-sidebar">
+    <div className="mb-sidebar" hidden={hidden}>
       {config.slots?.sidebarTop}
-      {tabs.length > 1 && (
-        <div className="mb-tabs" role="tablist">
-          {tabs.map((k) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'is-active' : ''} onClick={() => setTab(k)}>
-              {t(TAB_LABEL[k])}
-            </button>
-          ))}
-        </div>
-      )}
       {tab === SidebarTab.Layers ? (
         <Layers />
       ) : tab === 'blocks' ? (
@@ -100,7 +86,7 @@ export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup, searchTi
           )}
           <p className="mb-hint">{t('Drag onto the email, or click to add below the selection.')}</p>
         </div>
-      ) : (
+      ) : tab === null ? null : (
         <div className="mb-palette">
           <ComponentLibrary />
           <div className="mb-palette-title">{t('Column layouts')}</div>
@@ -140,7 +126,7 @@ export function Sidebar({ onAddBlock, onAddRow, onAddSaved, onAddGroup, searchTi
         </div>
       )}
       {config.slots?.sidebarBottom}
-    </aside>
+    </div>
   );
 }
 

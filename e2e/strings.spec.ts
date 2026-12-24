@@ -76,7 +76,7 @@ test.describe('every editor string goes through the translation lookup', () => {
     const tryDo = async (f: () => Promise<unknown>) => f().catch(() => {});
 
     await collect('start');
-    for (const tab of await page.locator('.mb-sidebar [role=tab]:visible').all()) {
+    for (const tab of await page.locator('.mb-rail [role=tab]:visible').all()) {
       await tab.click({ timeout: 1500 }).catch(() => {});
       await collect('sidebar tab');
     }

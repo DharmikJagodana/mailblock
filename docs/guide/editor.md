@@ -97,7 +97,7 @@ The same work is available without React: `exportJson`, `importJson` (from a str
 
 Keyboard shortcuts only act while the editor is in use (focus inside it, or a click in it last), so keys typed elsewhere in your app never edit the email.
 
-**Phones:** below 600px the side panels are bottom sheets with a grip; drag one down to close it. While someone types in a field or text block on a touch screen, a Done bar sits on top of the keyboard to close it.
+**Small screens:** up to 720px wide the tabs lie along the bottom and open a sheet, so the email keeps the full width and stays in view. Tap a block and the bottom line becomes its settings: tap one to edit it, or the plus to add a block below. While someone types in a field or text block on a touch screen, a Done bar sits on top of the keyboard to close it.
 
 ## What the editor does, and what your app does
 

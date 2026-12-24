@@ -28,9 +28,9 @@ test.describe('mount() for pages without React', () => {
 
     // update() changes some options and keeps the rest (onSave still works).
     await page.evaluate(() => window.mb.update({ readOnly: true }));
-    await expect(page.getByRole('button', { name: 'Add content' })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Content' })).toHaveCount(0);
     await page.evaluate(() => window.mb.update({ readOnly: false }));
-    await expect(page.getByRole('button', { name: 'Add content' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Content' })).toBeVisible();
 
     // The renderer loads on first use.
     const html = await page.evaluate(() => window.mb.exportHtml().then((r) => r.html));

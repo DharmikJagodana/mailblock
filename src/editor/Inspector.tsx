@@ -1,14 +1,14 @@
 import type { Block, BodyProps, EmailDesign, RepeatSpec, Row, RowGroup } from "../types/design";
 import type { PathOption } from '../types/internal';
 import React from 'react';
-import { canLeaveGroup, findBlock, findColumn, findRow, removeGroup, repeatOf, setRepeatMode, setRowCells, setRowGroup, ungroup, updateBlock, updateBlockProps, updateBody, setSubject, updateColumn, updateGroup, updateRow } from '../schema/ops';
+import { canLeaveGroup, duplicateBlock, duplicateRow, findBlock, findColumn, findRow, removeBlock, removeGroup, removeRow, repeatOf, setRepeatMode, setRowCells, setRowGroup, ungroup, updateBlock, updateBlockProps, updateBody, setSubject, updateColumn, updateGroup, updateRow } from '../schema/ops';
 import { defaultProps, ROW_LAYOUTS } from '../schema/defaults';
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
 import { DateTimeInput, LanguageInput, MergeTagInput, TimeZoneInput } from './inputs';
 import { FieldDialog } from './FieldDialog';
 import { FormatsEditor } from './formats';
-import { AlignInput, BorderInput, ColorInput, Field, FontSelect, ImageInput, NumberInput, PaddingInput, Section, Segmented, Select, TextInput, Toggle } from './controls';
+import { AlignInput, BorderInput, ColorInput, Field, FontSelect, ImageInput, NumberInput, PaddingInput, Section, Segmented, Select, TextInput, Toggle, useStripSection } from './controls';
 import { ConditionEditor, FormatFields, PathPicker, RENDERERS, RepeatEditor, RepeaterColumnsEditor } from './DataControls';
 import { itemPathOptions, sourcePathOptions } from './dataOptions';
 import { BLOCK_META } from './meta';
@@ -22,7 +22,7 @@ import { BlockType, BorderStyle, CustomFieldKind, Device, Direction, EditorError
 export function Inspector() {
   const t = useT();
   const icon = useIcon();
-  const { selection, design, select, isLocked, customBlocks } = useEditor();
+  const { selection, design, select, isLocked, customBlocks, update } = useEditor();
   const body = React.useRef<HTMLDivElement>(null);
   const selectedId = selection.kind === NodeKind.Body ? 'body' : `${selection.kind}:${selection.id}`;
   // A new selection starts at the top of its settings, where its main field is.
@@ -84,14 +84,34 @@ export function Inspector() {
     );
   }
   const config = useConfig();
+  const isRow = selection.kind === NodeKind.Row;
+  const remove = () => {
+    if (!nodeId) return;
+    update((d) => (isRow ? removeRow(d, nodeId) : removeBlock(d, nodeId)));
+    select({ kind: 'body' });
+  };
+  const duplicate = () => {
+    if (!nodeId) return;
+    update((d) => {
+      const copy = isRow ? duplicateRow(d, nodeId) : duplicateBlock(d, nodeId);
+      if (copy.newId) setTimeout(() => select({ kind: isRow ? NodeKind.Row : NodeKind.Block, id: copy.newId! }));
+      return copy.design;
+    });
+  };
   return (
-    <aside className="mb-inspector">
+    <div className="mb-inspector">
       <div className="mb-inspector-head">
         <span>{t(title)}</span>
-        {title !== 'Email settings' && (
-          <button type="button" className="mb-link-btn" onClick={() => select({ kind: 'body' })}>
-            {t('Email settings')}
-          </button>
+        {nodeId && (
+          <span className="mb-inspector-actions">
+            {(selection.kind === NodeKind.Block || selection.kind === NodeKind.Row) && !isLocked(nodeId) && (
+              <>
+                <button type="button" className="mb-icon-btn" title={t('Delete')} aria-label={t('Delete')} onClick={remove}>{icon(EditorIcon.Delete)}</button>
+                <button type="button" className="mb-icon-btn" title={t('Duplicate')} aria-label={t('Duplicate')} onClick={duplicate}>{icon(EditorIcon.Duplicate)}</button>
+              </>
+            )}
+            <button type="button" className="mb-icon-btn mb-inspector-close" title={t('Close')} aria-label={t('Close')} onClick={() => select({ kind: 'body' })}>{icon(EditorIcon.Close)}</button>
+          </span>
         )}
       </div>
       <div className="mb-inspector-body" ref={body}>
@@ -99,7 +119,7 @@ export function Inspector() {
         {content}
         {config.slots?.inspectorBottom}
       </div>
-    </aside>
+    </div>
   );
 }
 
@@ -114,12 +134,12 @@ function tagPath(value: string | undefined): string {
 function LockSection({ kind, id }: { kind: typeof NodeKind.Row | typeof NodeKind.Block; id: string }) {
   const { design, update, canLock } = useEditor();
   const t = useT();
-  if (!canLock) return null;
   const node = kind === 'row' ? findRow(design, id)?.row : findBlock(design, id)?.block;
-  if (!node) return null;
+  const strip = useStripSection('Lock', canLock && !!node);
+  if (!canLock || !node) return null;
   const locked = !!node.locked;
   return (
-    <div className={`mb-lock-bar${locked ? ' is-locked' : ''}`}>
+    <div className={`mb-lock-bar${locked ? ' is-locked' : ''}`} ref={strip.ref} hidden={!strip.shown}>
       <Toggle
         value={locked}
         onChange={(v) => update((d) => (kind === 'row' ? updateRow(d, id, { locked: v }) : updateBlock(d, id, { locked: v } as Partial<Block>)))}

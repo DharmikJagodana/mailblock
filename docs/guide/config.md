@@ -86,9 +86,9 @@ const config = {
 
 | Option | What it does |
 | --- | --- |
-| `sidebar: false` | Hides the left sidebar. |
-| `sidebar: { tabs, defaultTab }` | Picks and orders the tabs: `blocks`, `rows`, `layers`. |
-| `inspector: false` | Hides the right panel. Your app can still change the design through the ref and the functional API. |
+| `sidebar: false` | Hides the panel's Content, Rows and Layers tabs. |
+| `sidebar: { tabs, defaultTab }` | Picks and orders the tabs: `blocks` (shown as Content), `rows`, `layers`. |
+| `inspector: false` | Hides the settings: the Body tab, and the panel for a selected block. Your app can still change the design through the ref and the functional API. |
 | `inspector: { hiddenSections }` | Hides inspector sections by their English title, e.g. `'Visibility'`, `'Spacing'`, `'Theme style'`, `'Colours'`, `'Repeat for each…'`. Earlier titles still work: `'Theme'` hides only the theme picker, and `'Repeat row for each item'`, `'Repeating group'` and `'Repeat for each item'` hide **Repeat for each…**. |
 | `inspector: { fields }` | Sets how each field looks, by its English label. See [Field options](#field-options). |
 
@@ -127,6 +127,6 @@ Built in: `Subject` (2 rows, 60 characters, inbox preview), `Preheader` (2 rows,
 | Slot | Where it goes |
 | --- | --- |
 | `toolbarStart` | Left side of the top bar, before undo and redo |
-| `sidebarTop`, `sidebarBottom` | Above and below the sidebar's content |
+| `sidebarTop`, `sidebarBottom` | Above and below what the Content, Rows and Layers tabs show |
 | `inspectorTop`, `inspectorBottom` | Above and below the inspector's sections |
 | `emptyCanvas` | Shown instead of the starter screen when the email has no rows |

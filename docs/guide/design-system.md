@@ -59,7 +59,7 @@ const css = tokensToCss(acme, '.mb-editor[data-mb-theme="acme"]');
 | `radius` | `xs`, `sm`, `md`, `lg`, `xl`, `full` | `--mb-radius-md` |
 | `space` | `1` (4px) to `10` (40px) | `--mb-space-4` |
 | `shadow` | `sm`, `md`, `lg`, `xl` | `--mb-shadow-lg` |
-| `layout` | `sidebarWidth`, `inspectorWidth`, `topbarHeight`, `drawerWidth` | `--mb-layout-sidebar-width` |
+| `layout` | `inspectorWidth` (the side panel), `railWidth` (its rail of tabs), `topbarHeight` | `--mb-layout-inspector-width` |
 | `control` | `height` (36px), `paddingX`, `paddingY` | `--mb-control-height` |
 | `motion` | `fast`, `base`, `slow` | `--mb-motion-base` |
 
@@ -82,10 +82,12 @@ The editor adapts to its own width, not the window's, so it works inside any hos
 
 | Editor width | Layout |
 | --- | --- |
-| Any width | One top bar row: your controls on the left, icon tools (sample data, languages, data, history, check, More) and Preview on the right. Every icon has a tooltip. Undo/redo, the Desktop/Mobile/Custom switch and the canvas width sit in a bar across the top of the editing area |
-| 1240px or less | Narrower sidebar and inspector |
-| 960px or less | The sidebar and inspector slide over the canvas. **Add** and **Settings** buttons open them; the backdrop or Escape closes them. Sample data, Languages, Data and History move into the **More** menu, and Preview shows its icon only |
-| 600px or less | Panels open as bottom sheets, and the custom width button is hidden |
+| Any width | One side panel at the end, with a rail of tabs: **Content**, **Rows**, **Layers** and **Body** (the email's own settings). The settings of a selected block, row or column take the panel's place, with Delete, Duplicate and Close at the top. The plus under a selected block opens **Content**, to add the next block below it. The round handle on the panel's edge folds it away and leaves the rail. The top bar sits above the email and drops labels, then moves tools into **More**, as its own width shrinks |
+| 1240px or less | Narrower panel |
+| 960px or less | The open panel lies over the email instead of squeezing it. Dragging a block out of it folds it away until the drop |
+| 720px or less | The email takes the full width. The tabs lie along the bottom, and the panel opens as a sheet above them with the same content. A selected block turns the tabs into a strip: close, add a block below, and one chip per group of settings. Text formatting gets its own line above it. Adding a block closes the sheet. Picking **Desktop** shows the email at its full width, scrolled sideways |
+
+The editor is built for 300px and up; `e2e/widths.spec.ts` checks it from 300 to 1500px.
 
 On touch screens controls grow to 44px so they are easier to tap. Animations are turned off when the system asks for reduced motion.
 

@@ -112,7 +112,7 @@ export function BlockView({ block, selected }: { block: Block; selected: boolean
           ) : (
             <div className="mb-placeholder mb-placeholder-image">
               <span>🖼</span>
-              <span>{t('Add an image in the panel on the right')}</span>
+              <span>{t('Add an image in its settings')}</span>
             </div>
           )}
         </div>

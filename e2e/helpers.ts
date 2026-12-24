@@ -18,9 +18,10 @@ export async function openEditor(page: Page, settings: Record<string, string> = 
   return errors;
 }
 
-/** Select the email itself (body settings) by clicking the canvas margin. */
+/** Deselect by clicking the canvas margin, then open the email's own settings on the Body tab. */
 export async function selectBody(page: Page) {
   await page.locator('.mb-canvas').click({ position: { x: 6, y: 6 } });
+  await page.getByRole('tab', { name: 'Body' }).click();
   await expect(page.locator('.mb-inspector [data-mb-field="Subject"]')).toBeVisible();
 }
 

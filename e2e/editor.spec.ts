@@ -188,8 +188,13 @@ test.describe('editing', () => {
   });
   test('list items, table cells and the countdown date get controls that fit', async ({ page }) => {
     await openEditor(page);
+    // The editor takes keys once it has been clicked.
+    await page.getByRole('tab', { name: 'Content' }).click();
     const add = async (name: string) => {
-      await page.locator('.mb-palette-item', { hasText: new RegExp(`^\\s*${name}`) }).first().focus();
+      // "/" brings the block search back, also from the settings of the block added before.
+      await page.keyboard.press('/');
+      await expect(page.locator('.mb-palette-search')).toBeFocused();
+      await page.keyboard.type(name);
       await page.keyboard.press('Enter');
     };
     await add('Menu');
@@ -209,13 +214,45 @@ test.describe('editing', () => {
     await when.fill('2027-01-15T09:30');
     await expect(when).toHaveValue('2027-01-15T09:30');
   });
-  test('the right panel has tabs, and new blocks land above the footer', async ({ page }) => {
+  test('one panel: tabs, block settings in their place, and a handle that folds it away', async ({ page }) => {
     await openEditor(page);
-    await page.getByRole('tab', { name: /^Check/ }).click();
-    await expect(page.locator('.mb-panel .mb-quality')).toBeVisible();
-    await page.getByRole('tab', { name: 'Settings' }).click();
-    await expect(page.locator('.mb-panel .mb-inspector-head')).toContainText('Email settings');
-    await selectBody(page);
+    const dock = page.locator('.mb-dock');
+    await expect(page.getByRole('tab')).toHaveText(['Content', 'Rows', 'Layers', 'Body']);
+    const open = (await dock.boundingBox())!.width;
+    // A selected block's settings replace the tabs, at the same width.
+    await page.locator('.mb-canvas .mb-block', { hasText: 'Your quote is ready' }).first().click();
+    await expect(page.locator('.mb-inspector-head')).toContainText('Heading');
+    await expect(page.locator('.mb-rail')).toBeHidden();
+    expect((await dock.boundingBox())!.width).toBe(open);
+    await dock.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page.locator('.mb-palette-item').first()).toBeVisible();
+    // Folded away, only the rail is left; a tab brings the panel back.
+    const canvas = (await page.locator('.mb-canvas').boundingBox())!.width;
+    await page.getByRole('button', { name: 'Hide panel' }).click();
+    await expect(page.locator('.mb-palette-item').first()).toBeHidden();
+    expect((await page.locator('.mb-canvas').boundingBox())!.width).toBeGreaterThan(canvas + 200);
+    await page.getByRole('tab', { name: 'Rows' }).click();
+    await expect(page.getByRole('button', { name: '2 columns' }).first()).toBeVisible();
+  });
+  test('a tool panel gives way to the settings of a clicked block', async ({ page }) => {
+    await openEditor(page);
+    await page.getByRole('button', { name: /^Check/ }).click();
+    await expect(page.locator('.mb-quality')).toBeVisible();
+    await page.locator('.mb-canvas .mb-block', { hasText: 'Your quote is ready' }).first().click();
+    await expect(page.locator('.mb-quality')).toBeHidden();
+    await expect(page.locator('.mb-inspector-head')).toContainText('Heading');
+  });
+  test('on a tablet the open panel lies over the email without squeezing it', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await openEditor(page);
+    const width = async () => (await page.locator('.mb-email').boundingBox())!.width;
+    const before = await width();
+    expect(before).toBe(600);
+    await page.getByRole('button', { name: 'Hide panel' }).click();
+    expect(await width()).toBe(before);
+  });
+  test('new blocks land above the footer', async ({ page }) => {
+    await openEditor(page);
     await page.locator('.mb-palette-item', { hasText: /^\s*Divider/ }).first().focus();
     await page.keyboard.press('Enter');
     const rows = page.locator('.mb-canvas .mb-row');

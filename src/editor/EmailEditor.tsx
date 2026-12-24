@@ -6,7 +6,7 @@ import type { Issue } from "../types/quality";
 import type { RenderOptions, RenderResult } from "../types/render";
 import type { ResolvedTheme, ThemeContent } from "../types/theme";
 import type { EditorCtx } from '../types/internal';
-import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DndContext, DragEndEvent, DragOverlay, DragStartEvent, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useSensor, useSensors, KeyboardSensor, CollisionDetection, Modifier } from '@dnd-kit/core';
 import { sampleData as makeSampleData } from '../data/sample';
 import { renderEmailLazily as renderEmailInBrowser } from '../render/lazy';
@@ -32,19 +32,24 @@ import { Sidebar } from './Sidebar';
 import { applyTheme, designUsesTokens, resolveTheme } from '../theme/apply';
 import { useResolvedTheme } from './hooks';
 import { ShortcutsDialog } from './Shortcuts';
-import { useSheetSwipe, useTypingBar } from './mobile';
+import { useTypingBar } from './mobile';
+import { Dock } from './Dock';
 import { TranslationsPanel } from './TranslationsPanel';
 import { HistoryPanel } from './VersionHistory';
 import { DataPanel } from './DataPanel';
 import { defaultLanguage, editInLanguage, listLanguages, localizeDesign } from '../api/translations';
 import { ToolbarMenu } from './Menu';
 import { languageName } from './langCodes';
-import { trapTab } from './dialog';
-import { BlockType, Density, Device, EditorColorScheme, EditorDrawer, EditorErrorSource, EditorIcon, EditorPanel, IssueLevel, NodeKind } from '../types/enums';
+import { BlockType, Density, Device, EditorColorScheme, EditorErrorSource, EditorIcon, EditorPanel, IssueLevel, NodeKind, SidebarTab } from '../types/enums';
 
 /** Width below which emails switch to their mobile layout (stacked columns, mobile-only blocks). */
 export const MOBILE_BREAKPOINT = 480;
 export const MOBILE_WIDTH = 375;
+
+/** Editor widths (its own, not the window's) at which the panel stops pushing the canvas aside, and at which it starts closed. The same numbers are in styles.css. */
+const OVERLAY_WIDTH = 960;
+/** Up to here the panel is a sheet at the bottom, under a full-width email. */
+const SMALL_WIDTH = 720;
 
 export function viewportWidth(viewport: EditorViewport, emailWidth: number): number {
   if (viewport === Device.Mobile) return MOBILE_WIDTH;
@@ -100,12 +105,15 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const uiLocale = cfg.locale;
   const customBlocks = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, d])), [customList]);
   const renderers = useMemo(() => Object.fromEntries((customList ?? []).map((d) => [d.kind, { toHtml: d.toHtml, toMjml: d.toMjml }])), [customList]);
-  /** The right-hand panel when it isn't the inspector. */
+  /** The tool panel shown in the dock (Check, Data...), over its tabs and settings. */
   const [panel, setPanel] = useState<EditorPanel | null>(null);
   /** The language version shown and edited on the canvas; null is the main language. */
   const [editLang, setEditLang] = useState<string | null>(null);
   const checkOpen = panel === EditorPanel.Check;
-  const setCheckOpen = (open: boolean) => setPanel(open ? EditorPanel.Check : null);
+  const openPanel = useCallback((p: EditorPanel) => {
+    setPanel(p);
+    setDockOpen(true);
+  }, []);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   /** Bumped to move focus into the palette search. */
   const [searchTick, setSearchTick] = useState(0);
@@ -164,13 +172,37 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   const [selection, setSelectionState] = useState<Selection>({ kind: 'body' });
   const selectionCb = useRef(onSelectionChange);
   selectionCb.current = onSelectionChange;
+  const selectedRef = useRef<Selection>(selection);
+  /** The dock's tab when no block, row or column is selected. */
+  const [dockTab, setDockTab] = useState<SidebarTab | 'body'>(() => (cfg.config.sidebar && cfg.config.sidebar.defaultTab) || (cfg.config.sidebar && cfg.config.sidebar.tabs?.[0]) || SidebarTab.Blocks);
+  /** Shows the dock's tabs while something stays selected, so new blocks can be added below it. */
+  const [browsing, setBrowsing] = useState(false);
   const setSelection = useCallback((s: Selection) => {
+    if (s.kind !== NodeKind.Body) setBrowsing(false);
+    const now = selectedRef.current;
+    if (now.kind === s.kind && (now.kind === NodeKind.Body || now.id === (s as { id?: string }).id)) return;
+    selectedRef.current = s;
     setSelectionState(s);
     selectionCb.current?.(s);
   }, []);
+  /** The email's own settings: nothing selected, on the Body tab. */
+  const showBody = useCallback(() => {
+    setSelection({ kind: 'body' });
+    setBrowsing(false);
+    setDockTab('body');
+  }, [setSelection]);
+  /** A click on the canvas: its settings take over from an open tool panel. The backdrop deselects, and a second click opens the email's settings. */
+  const selectOnCanvas = useCallback((s: Selection) => {
+    setPanel(null);
+    if (s.kind === NodeKind.Body && selectedRef.current.kind === NodeKind.Body) showBody();
+    else setSelection(s);
+  }, [setSelection, showBody]);
   const [ownViewport, setOwnViewport] = useState<EditorViewport>(defaultViewport);
   const viewport = viewportProp ?? ownViewport;
+  /** Desktop was picked, not just the default: on a phone the canvas then shows the full width and scrolls sideways. */
+  const [askedDesktop, setAskedDesktop] = useState(false);
   const setViewport = useCallback((v: EditorViewport) => {
+    setAskedDesktop(v === Device.Desktop);
     if (viewportProp === undefined) setOwnViewport(v);
     onViewportChange?.(v);
   }, [viewportProp, onViewportChange]);
@@ -192,7 +224,8 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     return () => ro.disconnect();
   }, []);
   const wanted = viewportWidth(viewport, history.value.body.width);
-  const canvasWidth = viewport !== Device.Mobile && room && room > 200 && room < wanted ? room : wanted;
+  const keepDesktop = viewport === Device.Desktop && askedDesktop && !!room && room < MOBILE_BREAKPOINT;
+  const canvasWidth = viewport !== Device.Mobile && !keepDesktop && room && room > 200 && room < wanted ? room : wanted;
   const device: Device = canvasWidth < MOBILE_BREAKPOINT ? Device.Mobile : Device.Desktop;
   const show = (k: keyof ToolbarOptions) => toolbar !== false && toolbar[k] !== false && (k !== EditorPanel.Versions || !!versions);
   const [showData, setShowData] = useState(true);
@@ -205,9 +238,30 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     onAppearanceChange?.(next as { theme: string; density: Density });
   };
   const [dragLabel, setDragLabel] = useState<string | null>(null);
-  /** On narrow screens the sidebar and inspector slide over the canvas; this is the open one. */
-  const [drawer, setDrawer] = useState<EditorDrawer | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  /** Whether the dock's panel shows next to its rail. Starts closed on small screens, where it takes half the height. */
+  const [dockOpen, setDockOpen] = useState(true);
+  const [small, setSmall] = useState(false);
+  const [formatSlot, setFormatSlot] = useState<HTMLDivElement | null>(null);
+  const editorWidth = () => rootRef.current?.offsetWidth ?? Infinity;
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let was: boolean | null = null;
+    const measure = () => {
+      if (!el.offsetWidth) return;
+      const now = el.offsetWidth <= SMALL_WIDTH;
+      if (now !== was) {
+        setSmall(now);
+        setDockOpen(!now);
+      }
+      was = now;
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   /** Polite announcement for screen readers, and an optional visible toast with Undo. */
   const [notice, setNotice] = useState<{ text: string; undo?: boolean; key: number } | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -226,23 +280,6 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     if (!langRef.current) return false;
     announce(cfg.t('Layout and style are shared by all languages. Switch to the main language to change them.'));
     return true;
-  };
-  // Drawers (narrow screens) behave as dialogs: focus moves in, Tab stays inside, and focus returns on close.
-  const drawerOpener = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    if (!drawer) {
-      const back = drawerOpener.current;
-      drawerOpener.current = null;
-      if (back && rootRef.current?.contains(back)) back.focus({ preventScroll: true });
-      return;
-    }
-    if (!drawerOpener.current) drawerOpener.current = document.activeElement as HTMLElement | null;
-    const panel = rootRef.current?.querySelector<HTMLElement>(drawer === EditorDrawer.Sidebar ? '.mb-drawer-start' : '.mb-drawer-end');
-    const id = setTimeout(() => panel?.querySelector<HTMLElement>('.mb-drawer-head button')?.focus({ preventScroll: true }), 40);
-    return () => clearTimeout(id);
-  }, [drawer]);
-  const trapFocus = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (drawer) trapTab(e, e.currentTarget);
   };
   /** Set before undo/redo so the change isn't reported as an add or delete. */
   const fromHistory = useRef(false);
@@ -434,19 +471,19 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     getViewport: () => viewport,
     setViewport,
     getSelection: () => selection,
-    select: setSelection,
-    openCheck: () => setPanel(EditorPanel.Check),
+    select: (x) => (x.kind === NodeKind.Body ? showBody() : setSelection(x)),
+    openCheck: () => openPanel(EditorPanel.Check),
     closeCheck: () => setPanel((p) => (p === EditorPanel.Check ? null : p)),
     openShortcuts: () => setShortcutsOpen(true),
-    openLanguages: () => setPanel(EditorPanel.Languages),
+    openLanguages: () => openPanel(EditorPanel.Languages),
     closeLanguages: () => setPanel((p) => (p === EditorPanel.Languages ? null : p)),
     getLanguage: () => lang,
     setLanguage: (l) => setEditLang(l && l !== defaultLanguage(design) ? l : null),
-    openData: () => setPanel(EditorPanel.Data),
-    openVersions: () => setPanel(EditorPanel.Versions),
+    openData: () => openPanel(EditorPanel.Data),
+    openVersions: () => openPanel(EditorPanel.Versions),
     closeVersions: () => setPanel((p) => (p === EditorPanel.Versions ? null : p)),
     closeData: () => setPanel((p) => (p === EditorPanel.Data ? null : p)),
-  }), [design, lang, history, renderWith, viewport, setViewport, selection, setSelection, load, save, saved, restoreDesign]);
+  }), [design, lang, history, renderWith, viewport, setViewport, selection, setSelection, showBody, openPanel, load, save, saved, restoreDesign]);
 
   const isLocked = useCallback(
     (id: string) => {
@@ -532,9 +569,19 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   // Mouse drags start after 4px; touch drags after a short press, so a swipe still scrolls the palette and canvas.
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 4 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }), useSensor(KeyboardSensor));
 
+  /** Set while a drag from the palette has closed the panel, to open it again after the drop. */
+  const reopenDock = useRef(false);
+  const afterDrag = () => {
+    if (reopenDock.current) setDockOpen(true);
+    reopenDock.current = false;
+  };
   const onDragStart = (e: DragStartEvent) => {
     const id = String(e.active.id);
-    setDrawer(null);
+    // Where the panel covers the canvas, it makes room for the drop.
+    if (id.startsWith('palette-') && dockOpen && editorWidth() <= OVERLAY_WIDTH) {
+      reopenDock.current = !small;
+      setDockOpen(false);
+    }
     if (id.startsWith('palette-block:custom:')) setDragLabel(customBlocks[id.slice(21)]?.label ?? 'Block');
     else if (id.startsWith('palette-block:')) setDragLabel(cfg.t(BLOCK_META[id.slice(14) as BlockType]?.label ?? 'Block'));
     else if (id.startsWith('palette-row:') || id.startsWith('palette-saved-row:')) setDragLabel('Row');
@@ -734,7 +781,10 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
         setShortcutsOpen(true);
       } else if (e.key === '/' && !typing && !mod && !readOnly && config?.sidebar !== false) {
         e.preventDefault();
-        if (rootRef.current && rootRef.current.offsetWidth <= 960) setDrawer(EditorDrawer.Sidebar);
+        setPanel(null);
+        setDockTab(SidebarTab.Blocks);
+        setBrowsing(true);
+        setDockOpen(true);
         setSearchTick((n) => n + 1);
       } else if (e.key === 'Escape' && !typing) setSelection(parentOf(design, selection));
     };
@@ -804,23 +854,11 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   };
 
   const { t, icon } = cfg;
-  const closeDrawer = useCallback(() => setDrawer(null), []);
-  const swipe = useSheetSwipe(closeDrawer);
-  const typingBar = useTypingBar(rootRef);
+  const typingBar = useTypingBar(rootRef, SMALL_WIDTH);
   const slots = config?.slots ?? {};
-  const panelTitle = checkOpen ? t('Check') : panel === EditorPanel.Languages ? t('Languages') : panel === 'data' ? t('Data this email needs') : panel === 'versions' ? t('Version history') : t('Settings');
-  /** The right panel's tabs: settings, then each tool panel the toolbar offers. */
-  const panelTabs: { id: typeof panel; label: string }[] = [
-    { id: null, label: t('Settings') },
-    ...(show(EditorPanel.Check) ? [{ id: 'check' as const, label: t('Check') }] : []),
-    ...(show(EditorPanel.Data) ? [{ id: 'data' as const, label: t('Data') }] : []),
-    ...(show(EditorPanel.Languages) ? [{ id: 'languages' as const, label: t('Languages') }] : []),
-    ...(show(EditorPanel.Versions) ? [{ id: 'versions' as const, label: t('History') }] : []),
-  ];
   const togglePanel = (p: EditorPanel) => {
-    const open = panel !== p;
-    setPanel(open ? p : null);
-    setDrawer(open ? EditorDrawer.Inspector : null);
+    if (panel === p && dockOpen) setPanel(null);
+    else openPanel(p);
   };
   const change = useCallback((fn: (d: EmailDesign) => EmailDesign, mergeKey?: string) => !readOnly && history.set(fn, mergeKey), [history, readOnly]);
   const mainLang = defaultLanguage(design);
@@ -835,7 +873,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
       onSelect: () => setEditLang(l.isDefault ? null : l.code),
     })),
     { kind: 'separator' },
-    { label: langSummaries.length > 1 ? t('Manage languages…') : t('Add a language…'), icon: icon(EditorIcon.Globe), onSelect: () => { setPanel(EditorPanel.Languages); setDrawer(EditorDrawer.Inspector); } },
+    { label: langSummaries.length > 1 ? t('Manage languages…') : t('Add a language…'), icon: icon(EditorIcon.Globe), onSelect: () => openPanel(EditorPanel.Languages) },
   ];
   // The More menu: the editor's own settings; on narrow screens also the tools that don't fit the bar.
   const narrow = 'mb-narrow-only';
@@ -844,14 +882,6 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     ...(show(EditorPanel.Languages) ? [{ label: lang ? `${t('Languages')} (${lang})` : t('Languages'), icon: icon(EditorIcon.Globe), onSelect: () => togglePanel(EditorPanel.Languages), className: narrow }] : []),
     ...(show(EditorPanel.Data) ? [{ label: t('Data this email needs'), icon: icon(EditorIcon.DataContract), onSelect: () => togglePanel(EditorPanel.Data), className: narrow }] : []),
     ...(show(EditorPanel.Versions) ? [{ label: t('Version history'), icon: icon(EditorIcon.History), onSelect: () => togglePanel(EditorPanel.Versions), className: narrow }] : []),
-    ...(show('viewport')
-      ? [
-          { kind: 'heading' as const, label: t('View'), className: 'mb-phone-only' },
-          { kind: 'radio' as const, label: t('Desktop'), checked: viewport === Device.Desktop, onSelect: () => setViewport(Device.Desktop), className: 'mb-phone-only' },
-          { kind: 'radio' as const, label: t('Mobile'), checked: viewport === Device.Mobile, onSelect: () => setViewport(Device.Mobile), className: 'mb-phone-only' },
-          { kind: 'separator' as const, className: 'mb-phone-only' },
-        ]
-      : []),
     ...(show('appearance')
       ? [
           { kind: 'heading' as const, label: t('Editor appearance') },
@@ -864,9 +894,33 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
   ];
   while (moreItems.length && (moreItems[moreItems.length - 1] as { kind?: string }).kind === 'separator') moreItems.pop();
   /** The More button shows on wide screens only when it holds something there. */
-  const moreWide = moreItems.some((i) => !('className' in i && (i.className === narrow || i.className === 'mb-phone-only')) && (i as { kind?: string }).kind !== 'separator' && (i as { kind?: string }).kind !== 'heading');
+  const moreWide = moreItems.some((i) => !('className' in i && i.className === narrow) && (i as { kind?: string }).kind !== 'separator' && (i as { kind?: string }).kind !== 'heading');
   const hasSidebar = !readOnly && config?.sidebar !== false;
   const hasInspector = !readOnly && config?.inspector !== false;
+  const sidebarTabs = (config?.sidebar && config.sidebar.tabs) || [SidebarTab.Blocks, SidebarTab.Rows, SidebarTab.Layers];
+  const dockTabs: (SidebarTab | 'body')[] = [...(hasSidebar ? sidebarTabs : []), ...(hasInspector ? ['body' as const] : [])];
+  const currentTab = dockTabs.includes(dockTab) ? dockTab : dockTabs[0];
+  /** Settings of the selected block, row or column fill the whole dock, rail included. */
+  const showsNode = !panel && hasInspector && selection.kind !== NodeKind.Body && (!browsing || !hasSidebar);
+  const closePanel = () => setPanel(null);
+  const canPick = hasSidebar && sidebarTabs.includes(SidebarTab.Blocks);
+  const openPicker = () => {
+    setPanel(null);
+    setDockTab(SidebarTab.Blocks);
+    setBrowsing(true);
+    setDockOpen(true);
+  };
+  // The sheet takes the lower half of a small screen: keep the selected block in the half that is left.
+  useEffect(() => {
+    if (!small || !dockOpen || selection.kind === NodeKind.Body) return;
+    const id = requestAnimationFrame(() => canvasWrapRef.current?.querySelector('.mb-block.is-selected, .mb-row.is-selected, .mb-column.is-selected')?.scrollIntoView({ block: 'nearest' }));
+    return () => cancelAnimationFrame(id);
+  }, [small, dockOpen, selection]);
+  /** After a click adds something: on a small screen the panel gets out of the way, so the result shows. */
+  const added = () => {
+    if (small) setDockOpen(false);
+  };
+  const deviceShown = typeof viewport === 'object' ? null : room && room < MOBILE_BREAKPOINT ? device : viewport;
   const tokenStyle = useMemo(() => (appearance?.tokens ? (tokensToCssVars(appearance.tokens) as React.CSSProperties) : null), [appearance?.tokens]);
 
   return (
@@ -874,22 +928,20 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     <EditorContext.Provider value={ctx}>
       <div
         ref={rootRef}
-        className={`mb-editor${className ? ` ${className}` : ''}`}
+        className={`mb-editor${small ? ' is-small' : ''}${typingBar ? ' is-typing' : ''}${className ? ` ${className}` : ''}`}
         dir={cfg.dir}
         lang={cfg.locale}
         data-mb-theme={look.theme}
         data-mb-density={look.density}
-        onKeyDown={drawer ? (e) => { if (e.key === 'Escape') setDrawer(null); } : undefined}
         style={{ ...tokenStyle, ...style, ...(typingBar ? ({ '--mb-keyboard-offset': `${typingBar.bottom}px` } as React.CSSProperties) : {}) }}
       >
+        <DndContext accessibility={dragAccessibility} sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={(e) => { onDragEnd(e); afterDrag(); }} onDragCancel={() => { setDragLabel(null); afterDrag(); }}>
+        <div className="mb-main">
+        <div className="mb-stage">
         {toolbar !== false && (
+        <div className="mb-topbar-wrap">
         <div className={`mb-topbar${lang ? ' is-translating' : ''}`}>
           <div className="mb-topbar-group mb-topbar-start">
-            {hasSidebar && (
-              <button type="button" className={`mb-btn mb-btn-ghost mb-drawer-toggle${drawer === EditorDrawer.Sidebar ? ' is-active' : ''}`} onClick={() => setDrawer(drawer === EditorDrawer.Sidebar ? null : EditorDrawer.Sidebar)} aria-expanded={drawer === EditorDrawer.Sidebar} title={t('Add content')} aria-label={t('Add content')}>
-                {icon(EditorIcon.Blocks)}
-              </button>
-            )}
             {slots.toolbarStart}
             {show('history') && (
               <>
@@ -902,8 +954,8 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
           {show('viewport') && (
             <div className="mb-topbar-group mb-topbar-center">
               <div className="mb-segmented" role="group" aria-label={t('Viewport')}>
-                <button type="button" className={viewport === Device.Desktop ? 'is-active' : ''} aria-pressed={viewport === Device.Desktop} onClick={() => setViewport(Device.Desktop)} title={t('Desktop')} aria-label={t('Desktop')}>{icon('desktop')}</button>
-                <button type="button" className={viewport === Device.Mobile ? 'is-active' : ''} aria-pressed={viewport === Device.Mobile} onClick={() => setViewport(Device.Mobile)} title={t('Mobile')} aria-label={t('Mobile')}>{icon('mobile')}</button>
+                <button type="button" className={deviceShown === Device.Desktop ? 'is-active' : ''} aria-pressed={deviceShown === Device.Desktop} onClick={() => setViewport(Device.Desktop)} title={t('Desktop')} aria-label={t('Desktop')}>{icon('desktop')}</button>
+                <button type="button" className={deviceShown === Device.Mobile ? 'is-active' : ''} aria-pressed={deviceShown === Device.Mobile} onClick={() => setViewport(Device.Mobile)} title={t('Mobile')} aria-label={t('Mobile')}>{icon('mobile')}</button>
                 <button type="button" className={`mb-viewport-custom${typeof viewport === 'object' ? ' is-active' : ''}`} aria-pressed={typeof viewport === 'object'} onClick={() => setViewport({ width: typeof viewport === "object" ? viewport.width : wanted })} title={t('Custom width')} aria-label={t('Custom')}>{icon(EditorIcon.CustomWidth)}</button>
               </div>
               {typeof viewport === 'object' && (
@@ -966,73 +1018,16 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               )}
               {moreItems.length > 0 && <ToolbarMenu className={moreWide ? '' : 'mb-narrow-only'} icon={icon(EditorIcon.More)} label={t('More')} items={moreItems} />}
             </div>
-            {hasInspector && (
-              <button type="button" className={`mb-btn mb-btn-ghost mb-drawer-toggle${drawer === EditorDrawer.Inspector ? ' is-active' : ''}${selection.kind !== NodeKind.Body ? ' has-dot' : ''}`} onClick={() => setDrawer(drawer === EditorDrawer.Inspector ? null : EditorDrawer.Inspector)} aria-expanded={drawer === EditorDrawer.Inspector} title={t('Settings')} aria-label={t('Settings')}>
-                {icon(EditorIcon.Settings)}
-              </button>
-            )}
           </div>
         </div>
+        </div>
         )}
-        <DndContext accessibility={dragAccessibility} sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragLabel(null)}>
-          <div className={`mb-main${drawer ? ` has-drawer is-${drawer}-open` : ''}`}>
-            {hasSidebar && (
-              <div className={`mb-drawer mb-drawer-start${drawer === EditorDrawer.Sidebar ? ' is-open' : ''}`} {...swipe} {...(drawer === EditorDrawer.Sidebar ? { role: 'dialog', 'aria-modal': true, 'aria-label': t('Add content'), onKeyDown: trapFocus } : {})}>
-                <div className="mb-drawer-head">
-                  <span>{t('Add content')}</span>
-                  <button type="button" className="mb-icon-btn" onClick={() => setDrawer(null)} aria-label={t('Close')}>{icon(EditorIcon.Close)}</button>
-                </div>
-                <div className="mb-sheet-grip" aria-hidden="true" />
-                <Sidebar searchTick={searchTick} onAddBlock={(x) => { addBlock(x); setDrawer(null); }} onAddRow={(c) => { addRow(c); setDrawer(null); }} onAddSaved={(id) => { addSaved(id); setDrawer(null); }} onAddGroup={() => { addGroup(); setDrawer(null); }} />
-              </div>
-            )}
-            <EditorContext.Provider value={{ ...ctx, design: view }}>
+            <EditorContext.Provider value={{ ...ctx, design: view, select: selectOnCanvas, openSettings: hasInspector && !small ? () => { setPanel(null); setBrowsing(false); setDockOpen(true); } : undefined, openPicker: canPick && !small ? openPicker : undefined, formatSlot: small ? formatSlot : null }}>
               <div className="mb-canvas-wrap" ref={canvasWrapRef}>
                 <Canvas />
               </div>
             </EditorContext.Provider>
-            {(panel || hasInspector) && (
-              <div className={`mb-drawer mb-drawer-end${drawer === EditorDrawer.Inspector ? ' is-open' : ''}`} {...swipe} {...(drawer === EditorDrawer.Inspector ? { role: 'dialog', 'aria-modal': true, 'aria-label': panelTitle, onKeyDown: trapFocus } : {})}>
-                <div className="mb-sheet-grip" aria-hidden="true" />
-                <div className="mb-drawer-head">
-                  <span>{panelTitle}</span>
-                  <button type="button" className="mb-icon-btn" onClick={() => setDrawer(null)} aria-label={t('Close')}>{icon(EditorIcon.Close)}</button>
-                </div>
-                <div className="mb-panel">
-                {panelTabs.length > 1 && (
-                  <div className="mb-tabs mb-panel-tabs" role="tablist">
-                    {panelTabs.map((tab) => (
-                      <button key={tab.id ?? 'settings'} type="button" role="tab" aria-selected={panel === tab.id} className={panel === tab.id ? 'is-active' : ''} onClick={() => setPanel(tab.id)}>
-                        {tab.label}
-                        {tab.id === EditorPanel.Check && problemCount.length > 0 && <span className={`mb-count${errorCount ? ' is-error' : ''}`} data-count={problemCount.length} aria-hidden="true" />}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {checkOpen ? (
-                  <QualityPanel tokenPrefix={tokenPrefix} knownTags={allKnownTags} renderers={renderers} onShowSettings={() => setPanel(null)} onClose={() => { setPanel(null); setDrawer(null); }} />
-                ) : panel === EditorPanel.Languages ? (
-                  <TranslationsPanel design={design} change={change} editing={lang} onEdit={setEditLang} readOnly={readOnly} onClose={() => { setPanel(null); setDrawer(null); }} />
-                ) : panel === 'versions' && versions ? (
-                  <HistoryPanel
-                    source={versions}
-                    reloadKey={versionsKey}
-                    pageSize={versionsPageSize}
-                    language={lang}
-                    canRestore={!readOnly}
-                    render={renderWith}
-                    onRestore={(_v, d) => restoreDesign(d)}
-                    onClose={() => { setPanel(null); setDrawer(null); }}
-                  />
-                ) : panel === 'data' ? (
-                  <DataPanel design={design} change={change} schema={dataSchema} tokenPrefix={tokenPrefix} knownTags={allKnownTags} sample={sample} readOnly={readOnly} onClose={() => { setPanel(null); setDrawer(null); }} />
-                ) : (
-                  <Inspector />
-                )}
-                </div>
-              </div>
-            )}
-            {drawer && <div className="mb-drawer-backdrop" onClick={() => setDrawer(null)} aria-hidden="true" />}
+            {small && <div className="mb-format-slot" ref={setFormatSlot} />}
             {notice?.undo && (
               <div className="mb-toast" key={notice.key}>
                 <span>{notice.text}</span>
@@ -1040,6 +1035,67 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
               </div>
             )}
             <div className="mb-sr-only" role="status" aria-live="polite">{notice?.text ?? ''}</div>
+          </div>
+          {(dockTabs.length > 0 || panel) && (
+            <Dock
+              small={small}
+              onDeselect={() => { setSelection({ kind: 'body' }); setDockOpen(false); }}
+              onAdd={canPick ? openPicker : undefined}
+              tabs={dockTabs}
+              tab={panel || showsNode ? null : currentTab}
+              view={panel ?? (showsNode ? `node:${selection.kind}` : 'tabs')}
+              wide={showsNode}
+              open={dockOpen}
+              onOpenChange={setDockOpen}
+              onEscape={() => {
+                if (!small) return false;
+                setDockOpen(false);
+                return true;
+              }}
+              hasHidden={selection.kind !== NodeKind.Body && hasInspector}
+              onTab={(x) => {
+                setPanel(null);
+                setDockOpen(true);
+                if (x === 'body') showBody();
+                else {
+                  setDockTab(x);
+                  setBrowsing(true);
+                }
+              }}
+            >
+              {hasSidebar && (
+                <Sidebar
+                  tab={currentTab === 'body' ? null : currentTab}
+                  hidden={!!panel || showsNode || currentTab === 'body'}
+                  searchTick={searchTick}
+                  onAddBlock={(x) => { addBlock(x); added(); }}
+                  onAddRow={(c) => { addRow(c); added(); }}
+                  onAddSaved={(id) => { addSaved(id); added(); }}
+                  onAddGroup={() => { addGroup(); added(); }}
+                />
+              )}
+              {checkOpen ? (
+                <QualityPanel tokenPrefix={tokenPrefix} knownTags={allKnownTags} renderers={renderers} onShowSettings={() => { closePanel(); if (selectedRef.current.kind === NodeKind.Body) showBody(); else setBrowsing(false); }} onClose={closePanel} />
+              ) : panel === EditorPanel.Languages ? (
+                <TranslationsPanel design={design} change={change} editing={lang} onEdit={setEditLang} readOnly={readOnly} onClose={closePanel} />
+              ) : panel === 'versions' && versions ? (
+                <HistoryPanel
+                  source={versions}
+                  reloadKey={versionsKey}
+                  pageSize={versionsPageSize}
+                  language={lang}
+                  canRestore={!readOnly}
+                  render={renderWith}
+                  onRestore={(_v, d) => restoreDesign(d)}
+                  onClose={closePanel}
+                />
+              ) : panel === 'data' ? (
+                <DataPanel design={design} change={change} schema={dataSchema} tokenPrefix={tokenPrefix} knownTags={allKnownTags} sample={sample} readOnly={readOnly} onClose={closePanel} />
+              ) : showsNode || currentTab === 'body' ? (
+                <Inspector />
+              ) : null}
+            </Dock>
+          )}
             {typingBar && (
               <div className="mb-typing-bar" style={{ bottom: typingBar.bottom }}>
                 <button type="button" className="mb-btn mb-btn-primary" onMouseDown={(e) => e.preventDefault()} onClick={typingBar.done}>{t('Done')}</button>
