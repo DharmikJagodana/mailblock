@@ -1,5 +1,6 @@
 import type { ToolbarMenuItem } from "../types/editor";
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { useFloating } from './floating';
 
 export function ToolbarMenu({
   icon,
@@ -23,9 +24,9 @@ export function ToolbarMenu({
   title?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const pop = useFloating<HTMLDivElement>();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
   const id = useId();
   const entries = () => [...(root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([disabled])') ?? [])].filter((el) => el.offsetParent !== null);
 
@@ -38,27 +39,6 @@ export function ToolbarMenu({
       document.removeEventListener('pointerdown', onDown, true);
       clearTimeout(t);
     };
-  }, [open]);
-
-  // Keep the open menu inside the editor and the screen: move it sideways, and let it scroll when it is too tall.
-  useLayoutEffect(() => {
-    const el = pop.current;
-    if (!open || !el) return;
-    const fit = () => {
-      el.style.translate = '';
-      el.style.maxHeight = '';
-      const r = el.getBoundingClientRect();
-      const box = el.closest('.mb-editor')?.getBoundingClientRect();
-      const left = Math.max(0, box?.left ?? 0) + 8;
-      const right = Math.min(document.documentElement.clientWidth, box?.right ?? Infinity) - 8;
-      const bottom = Math.min(window.innerHeight, box?.bottom ?? Infinity) - 8;
-      const dx = r.left < left ? left - r.left : r.right > right ? Math.max(right - r.right, left - r.left) : 0;
-      if (dx) el.style.translate = `${dx}px 0`;
-      if (r.bottom > bottom) el.style.maxHeight = `${Math.max(120, bottom - r.top)}px`;
-    };
-    fit();
-    window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
   }, [open]);
 
   const close = (focusButton = true) => {

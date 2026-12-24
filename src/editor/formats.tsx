@@ -8,6 +8,7 @@ import { Field, Select, Segmented, TextInput } from './controls';
 import { CurrencyInput, LocaleInput, TimeZoneInput } from './inputs';
 import { CALENDARS, NUMBERINGS, formatDateIn, formatNumberIn, isDateStyle, localeTag } from '../data/dates';
 import { NumberStyle, FormatKind } from '../types/enums';
+import { useFloating } from './floating';
 
 /** The locale, time zone and defaults the editor previews with. */
 export function useFormatLocale(): { locale: string; timezone: string; dateFormat?: string; currency?: string } {
@@ -153,6 +154,7 @@ export function TagFormatPanel({
   onClose: () => void;
 }) {
   const t = useT();
+  const pop = useFloating<HTMLDivElement>();
   const { locale, timezone, currency: emailCurrency } = useFormatLocale();
   const dateF = filters.find((f) => f.name === 'date');
   const numF = filters.find((f) => NUMBER_FILTERS.includes(f.name));
@@ -199,7 +201,7 @@ export function TagFormatPanel({
   }, [numStyle, decimals, code, unit, locale, emailCurrency]);
 
   return (
-    <div className="mb-tagformat" role="dialog" aria-label={t('Format of {tag}').replace('{tag}', label)} onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => {
+    <div className="mb-tagformat" ref={pop} role="dialog" aria-label={t('Format of {tag}').replace('{tag}', label)} onMouseDown={(e) => e.stopPropagation()} onKeyDown={(e) => {
       e.stopPropagation();
       if (e.key === 'Escape') onClose();
     }}>

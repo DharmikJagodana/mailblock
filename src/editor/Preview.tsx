@@ -12,6 +12,7 @@ import { ConfigContext, DEFAULT_RESOLVED_CONFIG, useIcon, useResolvedConfig, use
 import { languageName } from './langCodes';
 import { useDialogFocus } from './dialog';
 import { Device, EditorErrorSource, MissingComponentPolicy, PreviewScheme, PreviewTab, TemplateLanguage } from '../types/enums';
+import { onTop } from './floating';
 
 
 const TAB_LABELS: Record<PreviewTab, string> = { email: 'Email', html: 'HTML', text: 'Plain text', template: 'Template' };
@@ -118,7 +119,7 @@ function PreviewView({
   const copyText = tab === PreviewTab.Html ? result?.html : tab === PreviewTab.Text ? result?.text : tab === 'template' ? template?.html : undefined;
 
   return (
-    <div className="mb-modal mb-scope" dir={uiDir} lang={uiLocale} onClick={onClose}>
+    <div className="mb-modal mb-scope" ref={onTop} dir={uiDir} lang={uiLocale} onClick={onClose}>
       <div className="mb-modal-panel" role="dialog" aria-modal="true" aria-label={t('Preview')} ref={dialog.ref} onKeyDown={dialog.onKeyDown} onClick={(e) => e.stopPropagation()}>
         <div className="mb-modal-head mb-preview-head">
           <div className="mb-segmented">

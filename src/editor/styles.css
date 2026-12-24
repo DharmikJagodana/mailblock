@@ -1061,3 +1061,8 @@ textarea.mb-tr-input { resize: vertical; min-height: 64px; }
 /* Toolbars and menus over the email follow the interface's direction, not the email's (an Arabic email in an English editor keeps B I U in order). */
 .mb-editor[dir="ltr"] :is(.mb-node-toolbar, .mb-rt-toolbar, .mb-tags-menu, .mb-row-badges, .mb-block-badges, .mb-group-head, .mb-issue-pop) { direction: ltr; }
 .mb-editor[dir="rtl"] :is(.mb-node-toolbar, .mb-rt-toolbar, .mb-tags-menu, .mb-row-badges, .mb-block-badges, .mb-group-head, .mb-issue-pop) { direction: rtl; }
+
+/* Dialogs and popovers are drawn in the browser's top layer (src/editor/floating.ts), above
+   everything on the page. Undo the browser's own popover box for the dialog backdrop. */
+.mb-modal[popover] { width: auto; height: auto; max-width: none; max-height: none; margin: 0; border: 0; overflow: visible; }
+.mb-floating[popover] { margin: 0; }

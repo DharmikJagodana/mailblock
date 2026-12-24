@@ -11,6 +11,7 @@ import { Field, FieldLabelContext } from './controls';
 import { InFieldDialogContext, useCurrentField, visibleLength } from './fields';
 import { FieldDialog, InboxEditor, useTagText } from './FieldDialog';
 import { EditorIcon, FormatKind } from '../types/enums';
+import { useFloating } from './floating';
 
 /* ------------------------------------------------------------------ */
 /* Merge tag picker                                                    */
@@ -32,6 +33,7 @@ export function MergeTagMenu({
   autoFocus?: boolean;
 }) {
   const t = useT();
+  const pop = useFloating<HTMLDivElement>();
   const [own, setOwn] = useState('');
   const q = (controlledQuery ?? own).trim().toLowerCase();
   const shown = useMemo(() => tags.filter((m) => !q || `${m.label} ${m.value}`.toLowerCase().includes(q)), [tags, q]);
@@ -65,7 +67,7 @@ export function MergeTagMenu({
   const groups = Array.from(new Set(shown.map((m) => m.group ?? t('Merge tags'))));
   let i = -1;
   return (
-    <div className="mb-tags-menu mb-tagpick" onMouseDown={(e) => e.preventDefault()}>
+    <div className="mb-tags-menu mb-tagpick" ref={pop} onMouseDown={(e) => e.preventDefault()}>
       {controlledQuery === undefined && (
         <input
           className="mb-input"
@@ -530,6 +532,7 @@ export function ComboInput({
   const [active, setActive] = useState(0);
   const listId = useId();
   const listRef = useRef<HTMLDivElement>(null);
+  const floatingList = useFloating(listRef);
   const ex = new Set(exclude.map((c) => c.toLowerCase()));
   const q = (text ?? '').trim().toLowerCase();
   const shown = useMemo(
@@ -617,7 +620,7 @@ export function ComboInput({
         }}
       />
       {open && shown.length > 0 && (
-        <div className="mb-combo-list" role="listbox" id={listId} ref={listRef} aria-label={t(listLabel)} onMouseDown={(e) => e.preventDefault()}>
+        <div className="mb-combo-list" role="listbox" id={listId} ref={floatingList} aria-label={t(listLabel)} onMouseDown={(e) => e.preventDefault()}>
           {shown.map(([c, n], i) => (
             <div
               key={c}

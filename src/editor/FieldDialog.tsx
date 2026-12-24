@@ -11,6 +11,7 @@ import { InFieldDialogContext } from './fields';
 import { setSubject, updateBody } from '../schema/ops';
 import { rootScope, replaceTokensText } from '../data/scope';
 import { EditorIcon } from '../types/enums';
+import { onTop } from './floating';
 
 /**
  * The text a reader sees for a value with merge tags: sample values when the
@@ -57,6 +58,7 @@ export function FieldDialog({ title, anchor, onClose, initial, children, classNa
   const root = (anchor?.closest('.mb-editor') as HTMLElement | null) ?? document.body;
   return createPortal(
     <div
+      ref={onTop}
       className="mb-modal mb-scope mb-field-modal"
       dir={dir}
       lang={locale}
