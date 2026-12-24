@@ -24,6 +24,7 @@ import { EditorContext } from './context';
 import { QualityPanel } from './QualityPanel';
 import { checkDesign } from '../quality/check';
 import { copySelection, pasteClipboard } from './clipboard';
+import { atBaseSize } from '../schema/baseSize';
 import { buildMergeTags } from './dataOptions';
 import { useHistory } from './history';
 import { Inspector } from './Inspector';
@@ -501,7 +502,8 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
     [design, canLock]
   );
 
-  // Where a click-to-add block goes: after the selected block, into the selected column, or a new row.
+  // Where a click-to-add block goes: after the selected block, into the selected column, into an empty column
+  // of the selected row (or of the only row), or a new row.
   const target = (): { columnId: string; index: number } | null => {
     if (selection.kind === NodeKind.Block) {
       const loc = findBlock(design, selection.id);
@@ -511,6 +513,9 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
       const c = findColumn(design, selection.id);
       if (c) return { columnId: selection.id, index: c.column.blocks.length };
     }
+    const row = selection.kind === NodeKind.Row ? findRow(design, selection.id)?.row : design.rows.length === 1 ? design.rows[0] : null;
+    const empty = row && !row.component && !isLocked(row.id) ? row.columns.find((c) => !c.blocks.length && !isLocked(c.id)) : null;
+    if (empty) return { columnId: empty.id, index: 0 };
     return null;
   };
   const rowIndexAfterSelection = () => {
@@ -529,7 +534,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
       const def = customBlocks[type.slice(7)];
       if (!def) return;
       block = createBlock('custom', { kind: def.kind, values: JSON.parse(JSON.stringify(def.defaults ?? {})) });
-    } else block = createBlock(type as BlockType);
+    } else block = atBaseSize(createBlock(type as BlockType), design.body.fontSize);
     if (at && isLocked(at.columnId)) return;
     const t = at ?? target();
     if (t) update((d) => insertBlock(d, t.columnId, t.index, block));
@@ -726,7 +731,7 @@ export const EmailEditor = forwardRef<EmailEditorHandle, EmailEditorProps>(funct
         }
         if (selection.kind !== NodeKind.Block && selection.kind !== NodeKind.Row) return;
         e.preventDefault();
-        if (k === 'c' || k === 'x') copySelection(design, selection);
+        if (k === 'c' || k === 'x') copySelection(design, selection, k === 'x' && !isLocked(selection.id));
         if (k === 'x' && !isLocked(selection.id)) {
           update((d) => (selection.kind === 'block' ? removeBlock(d, selection.id) : removeRow(d, selection.id)));
           setSelection({ kind: 'body' });

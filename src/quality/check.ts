@@ -9,6 +9,7 @@ import type { DataSchema } from "../types/data";
 import type { Block, EmailDesign, Row } from "../types/design";
 import type { CheckOptions, Issue, IssueFix } from "../types/quality";
 import type { Text } from "../types/text";
+import { isImageData } from '../data/format';
 import { GMAIL_CLIP_KB } from '../render/render';
 import { translationStatus } from '../api/translations';
 import { FILTER_NAMES, isFormatFilter, mergeTagRe, parseFilters } from '../data/filters';
@@ -347,6 +348,7 @@ export function checkDesign(design: EmailDesign, opts: CheckOptions = {}): Issue
           case BlockType.Image: {
             images++;
             if (!b.props.src) push({ level: IssueLevel.Error, code: IssueCode.ImageSrc, text: tx('Image has no source.'), nodeId: id, nodeKind: 'block' });
+            else if (isImageData(b.props.src)) push({ level: IssueLevel.Warning, code: IssueCode.ImageSrc, text: tx("This image is stored inside the email. Gmail and some other apps won't show it; use an image with a web address."), nodeId: id, nodeKind: 'block' });
             if (!b.props.decorative && !b.props.alt.trim()) push({ level: IssueLevel.Warning, code: IssueCode.ImageAlt, text: tx('Image has no alt text. Screen readers, and readers with images off, get nothing. If it is decorative, mark it so.'), nodeId: id, nodeKind: 'block', fix: { label: tx('Mark as decorative'), patch: { decorative: true } } });
             else if (!b.props.decorative && /\.(png|jpe?g|gif|webp|svg)$/i.test(b.props.alt.trim())) push({ level: IssueLevel.Warning, code: IssueCode.ImageAlt, text: tx('Alt text "{alt}" looks like a file name; describe the image instead.', { alt: b.props.alt }), nodeId: id, nodeKind: 'block' });
             if (b.props.href) {

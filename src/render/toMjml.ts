@@ -2,7 +2,7 @@ import type { RenderData, Scope } from "../types/data";
 import type { Block, BodyProps, Border, ButtonProps, Column, EmailDesign, FieldProps, RepeatSpec, RepeaterColumn, RepeaterProps, Row, RowRun, TableStyle } from "../types/design";
 import type { CustomBlockContext, ToMjmlOptions, ToMjmlResult } from "../types/render";
 import type { TemplateState, RenderContext } from '../types/internal';
-import { escapeHtml, formatValue, safeUrl } from '../data/format';
+import { escapeHtml, formatValue, safeImageUrl, safeUrl } from '../data/format';
 import {
   childScope,
   evalCondition,
@@ -316,7 +316,7 @@ function renderRowOnce(row: Row, ctx: RenderContext, scope: Scope | null): strin
   const sectionBg = p.contentBackgroundColor || ctx.body.contentBackgroundColor;
   const section = `<mj-section${attr('background-color', sectionBg)}${attr('padding', p.padding)}${attr(
     'background-url',
-    safeUrl(p.backgroundImage)
+    safeImageUrl(p.backgroundImage)
   )}${p.backgroundImage ? ' background-size="cover" background-repeat="no-repeat"' : ''}${attr(
     'border-radius',
     p.borderRadius ? px(p.borderRadius) : ''
@@ -410,7 +410,7 @@ function renderBlockOnce(b: Block, ctx: RenderContext, scope: Scope | null): str
     }
     case BlockType.Image: {
       const p = b.props;
-      const src = resolveUrl(p.src, scope);
+      const src = safeImageUrl(rText(p.src, scope));
       if (!src) return `<mj-text${c} align="center" color="#6b7280">[image]</mj-text>`;
       return `<mj-image${c}${attr('src', src)} alt="${p.decorative ? '' : escapeHtml(rText(p.alt, scope))}"${attr(
         'href',
@@ -498,7 +498,7 @@ function renderBlockOnce(b: Block, ctx: RenderContext, scope: Scope | null): str
     case BlockType.Video: {
       const p = b.props;
       const url = resolveUrl(p.url, scope);
-      const thumb = safeUrl(p.thumbnail) || videoThumbnail(url);
+      const thumb = safeImageUrl(p.thumbnail) || videoThumbnail(url);
       if (!thumb) return `<mj-text${c} align="center" color="#6b7280">[video]</mj-text>`;
       return `<mj-image${c}${attr('src', thumb)}${attr('href', url)} alt="${escapeHtml(p.alt || 'Play video')}"${attr(
         'width',

@@ -2,6 +2,7 @@ import type { Block, BodyProps, EmailDesign, RepeatSpec, Row, RowGroup } from ".
 import type { PathOption } from '../types/internal';
 import React from 'react';
 import { canLeaveGroup, duplicateBlock, duplicateRow, findBlock, findColumn, findRow, removeBlock, removeGroup, removeRow, repeatOf, setRepeatMode, setRowCells, setRowGroup, ungroup, updateBlock, updateBlockProps, updateBody, setSubject, updateColumn, updateGroup, updateRow } from '../schema/ops';
+import { baseSizeBlocks, setBaseSize } from '../schema/baseSize';
 import { defaultProps, ROW_LAYOUTS } from '../schema/defaults';
 import { useEditor } from './context';
 import { useConfig, useIcon, useT } from './config';
@@ -222,9 +223,16 @@ function DarkModeEditor() {
 
 function BodyPanel() {
   const t = useT();
-  const { design, update } = useEditor();
+  const { design, update, isLocked } = useEditor();
   const b = design.body;
   const set = (patch: Partial<BodyProps>, key?: string) => update((d) => updateBody(d, patch), key);
+  // Which blocks follow the base size is settled at the first change. Stepping from 14 to 18
+  // would otherwise pick up a block set to 16 on the way.
+  const followers = React.useRef<string[] | null>(null);
+  const setSize = (fontSize: number) => {
+    const ids = (followers.current ??= baseSizeBlocks(design).filter((id) => !isLocked(id)));
+    update((d) => setBaseSize(d, fontSize, ids), 'body-fs');
+  };
   return (
     <>
       <Section title="Inbox">
@@ -254,8 +262,8 @@ function BodyPanel() {
         <Field label="Font">
           <FontSelect value={b.fontFamily} onChange={(fontFamily) => set({ fontFamily: fontFamily || defaultFont() })} />
         </Field>
-        <Field label="Base size">
-          <NumberInput value={b.fontSize} min={10} max={24} unit="px" onChange={(fontSize) => set({ fontSize }, 'body-fs')} />
+        <Field label="Base size" hint="Text, buttons, menus and data fields at this size change with it. Headings and tables keep their own size.">
+          <NumberInput value={b.fontSize} min={10} max={24} unit="px" onChange={setSize} />
         </Field>
       </Section>
       <Section title="Web fonts" defaultOpen={false}>
